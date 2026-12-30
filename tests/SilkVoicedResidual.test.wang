@@ -1,0 +1,51 @@
+import "../src/SilkVoicedResidual.wang" as V;
+import "../src/SilkLsfLpc.wang" as L;
+import "../src/SilkLtp.wang" as T;
+import Binary;
+fn Context(a:[int32])->V.SilkVoicedContext{return new V.SilkVoicedContext{Rate:a[0],DurationMs:a[1],Subframe:a[2],EffectiveWeightQ2:a[3],PitchLag:a[4],LtpScaleQ14:a[5],LogGain:a[6],PeriodicityIndex:a[7],FilterIndex:a[8]};}
+fn Order(rate:int32)->int32{if(rate==16000){return 16;}return 10;}
+fn Value(i:int32,profile:int32)->int64{
+ if(profile==0){return (((i as int64)+400)*104729%33554431)-16777215;}
+ if(profile==1){return (((i as int64)+400)*999983%134217727)-67108863;}
+ if((i+400)%2==0){return 1099511627775;}return -1099511627775;
+}
+fn History(c:V.SilkVoicedContext,profile:int32)->V.SilkVoicedHistory{
+ const order=Order(c.Rate);const j=c.Subframe*c.Rate/200;const past=c.PitchLag+2;const a=Bytes.New((past+order)*4);const b=Bytes.New((j+order)*8);
+ for k in 0..past+order{var v=Value(j-past-order+k,profile);if(v< -16777216){v= -16777216;}else if(v>16777216){v=16777216;}Binary.write_signed_le(a,k*4,4,v);}
+ for k in 0..j+order{Binary.write_signed_le(b,k*8,8,Value(k-order,profile));}
+ return new V.SilkVoicedHistory{ClampedQ24:a,UnclampedQ24:b};
+}
+fn Lsf(rate:int32)->L.SilkLsfQ15{if(rate==16000){return L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("2608940a5e11d71bce286d322c3c02404046724c7d5201587b5e0068806e0077"),16);}return L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("df05ab0db01d7f25b3368d3c224efb53ab613d73"),10);}
+fn Exc(rate:int32)->bytes{const n=rate/200;const b=Bytes.New(n*4);for i in 0..n{Binary.write_signed_le(b,i*4,4,((i*7919+13)%8193-4096) as int64);}return b;}
+fn Digest(b:bytes)->string{return Crypto.Sha256Hex(Crypto.HexEncode(b));}
+fn Fixture(c:V.SilkVoicedContext,profile:int32,hsha:string,dsha:string,known:[int32]){
+ const h=History(c,profile);const l=Lsf(c.Rate);const e=Exc(c.Rate);const cap=(c.PitchLag+2+c.Rate/200)*8;
+ const bh=Digest(h.ClampedQ24);const bu=Digest(h.UnclampedQ24);const be=Digest(e);
+ AssertEq(V.ReconstructSilkVoicedResidualQ24(c,h,l,e,cap-1).Error,"Extent");
+ const r=V.ReconstructSilkVoicedResidualQ24(c,h,l,e,cap);Assert(r.Ok&&r.Samples==c.Rate/200&&r.PitchLag==c.PitchLag);
+ AssertEq(r.EffectiveScaleQ14,known[0]);AssertEq(r.OldPathSamples,known[1]);AssertEq(r.CurrentPathSamples,known[2]);AssertEq(Digest(r.HistoryQ24),hsha);AssertEq(Digest(r.DataQ24),dsha);
+ AssertEq(r.HistoryQ24.Len(),(c.PitchLag+2)*8);AssertEq(r.DataQ24.Len(),c.Rate/200*8);
+ AssertEq(Digest(h.ClampedQ24),bh);AssertEq(Digest(h.UnclampedQ24),bu);AssertEq(Digest(e),be);
+ h.ClampedQ24[0]=0;h.UnclampedQ24[0]=0;e[0]=0;AssertEq(Digest(r.HistoryQ24),hsha);AssertEq(Digest(r.DataQ24),dsha);
+}
+@Test
+fn SixIndependentRewhiteningAndFiveTapVectors(){
+ Fixture(Context([8000,10,0,4,16,8192,0,0,0]),0,"32df27435cfdc25cd7550eb8a022a8a10ad0c8ae407db34b5388a4a1c23566d5","209c9b788fc8b7945121df60415b6c0ef40a195f1b201de249e1c92aed1c57be",[8192,18,0]);
+ Fixture(Context([8000,10,1,4,16,15565,2,0,3]),1,"2172a8617432c775153b2d8be393e4fa99434ab88c72634a8fef827e085e61d3","6ba5b64629e7d674a9f09c1cfc9be589030f7dac5ca4acfcaaf45cf54373eccb",[15565,0,18]);
+ Fixture(Context([12000,20,1,2,216,12288,20,1,15]),1,"ba50bd678c075a5fe5d0911d773416bb2f084b17fd9c5b0f91614b336a9ba9f0","56147b70bb21d071fc73845f73053dfa05aeaa3297d02e51fd9624e37f02ca3e",[12288,158,60]);
+ Fixture(Context([16000,20,2,1,288,8192,63,2,28]),1,"506284cf413d7a50c83075d2bc3c022915fc5bd9d0e6bd683be9a6c6774580d0","f9dcc8f2de3e968b47c94c6db48d3494ba83ef57df07d40a0bfe469ee09945d5",[16384,290,0]);
+ Fixture(Context([16000,20,3,1,96,12288,11,2,12]),1,"deb0c055375ed864dd3674f344fd42061150f41f2c479e2ad194179fdf8a8f4d","d19416f4588e18c9d5085fc9ba2db80003705c55fcf9dd9d2b97addee0160807",[16384,18,80]);
+ Fixture(Context([16000,20,3,4,288,15565,3,2,31]),1,"983ab82a3682ace8c2d43a705205db4cb8eacca3823376f06e9f803ebcd3f6af","4c541e0fbd19dc8a3cb390aaa7b723cd275756c73409290175d5e20509c86df1",[15565,50,240]);
+}
+@Test
+fn ExactHistoryGeometryAndResidualBounds(){
+ const c=Context([8000,10,1,4,16,15565,0,0,0]);const l=Lsf(8000);const e=Exc(8000);
+ const huge=History(c,2);const old=Digest(huge.ClampedQ24);const internal=Digest(huge.UnclampedQ24);AssertEq(V.ReconstructSilkVoicedResidualQ24(c,huge,l,e,464).Error,"ResidualBound");AssertEq(Digest(huge.ClampedQ24),old);AssertEq(Digest(huge.UnclampedQ24),internal);
+ const h=History(c,1);Binary.write_signed_le(h.ClampedQ24,0,4,0);AssertEq(V.ReconstructSilkVoicedResidualQ24(c,h,l,e,464).Error,"HistoryMismatch");
+ const good=History(c,1);const badExc=Exc(8000);Binary.write_signed_le(badExc,0,4,4194304);AssertEq(V.ReconstructSilkVoicedResidualQ24(c,good,l,badExc,464).Error,"ExcitationRange");
+ const shortH=new V.SilkVoicedHistory{ClampedQ24:good.ClampedQ24.Slice(0,good.ClampedQ24.Len()-1),UnclampedQ24:good.UnclampedQ24.Slice(0,good.UnclampedQ24.Len())};AssertEq(V.ReconstructSilkVoicedResidualQ24(c,shortH,l,e,464).Error,"Extent");
+ c.PitchLag=15;AssertEq(V.ReconstructSilkVoicedResidualQ24(c,good,l,e,464).Error,"Geometry");c.PitchLag=16;
+ c.LtpScaleQ14=16384;AssertEq(V.ReconstructSilkVoicedResidualQ24(c,good,l,e,464).Error,"Scale");c.LtpScaleQ14=15565;
+ c.LogGain=64;AssertEq(V.ReconstructSilkVoicedResidualQ24(c,good,l,e,464).Error,"Gain");c.LogGain=0;
+ c.FilterIndex=8;AssertEq(V.ReconstructSilkVoicedResidualQ24(c,good,l,e,464).Error,"Ltp");AssertEq(T.SilkLtpTapRow(-1,0).Len(),0);AssertEq(T.SilkLtpTapRow(0,8).Len(),0);AssertEq(Crypto.HexEncode(T.SilkLtpTapRow(2,28)),"00fa7837dc");
+}

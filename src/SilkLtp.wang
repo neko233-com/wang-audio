@@ -28,3 +28,12 @@ pub fn DecodeSilkScaleSeed(reader:Entropy.OpusEntropyReader,signalType:int32,dur
  const seed=reader.DecodePdf([64,64,64,64]);if(seed<0||seed>3){return NoScaleSeed();}
  return new SilkScaleSeed{Ok:true,ScalePresent:present,ScaleQ14:scale,Seed:seed};
 }
+
+// Exact detached signed-Q7 five-tap row from the existing normative
+// codebook authority; empty means invalid selector. No prediction here.
+pub fn SilkLtpTapRow(periodicity:int32,index:int32)->bytes{
+ if(periodicity<0||periodicity>2){return Bytes.New(0);}
+ const pdf=FilterPdf(periodicity);if(index<0||index>=pdf.Len()){return Bytes.New(0);}
+ const table=FilterTaps(periodicity);if(table.Len()!=pdf.Len()*5){return Bytes.New(0);}
+ return table.Slice(index*5,index*5+5);
+}

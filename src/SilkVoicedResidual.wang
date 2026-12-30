@@ -1,0 +1,83 @@
+// RFC6716 §4.2.7.9.1 voiced residual, explicitly rounded Q24 numerical
+// reference for one subframe, NOT voiced packet/sample decoder.
+// Caller supplies current stabilized LSF and aligned explicit history.
+import "SilkGain.wang" as Gain;
+import "SilkLsfLpc.wang" as Lsf;
+import "SilkLtp.wang" as Ltp;
+import Binary;
+const Bound:int64=1099511627775;
+const One:int64=16777216;
+pub class SilkVoicedContext{
+ Rate:int32;DurationMs:int32;Subframe:int32;EffectiveWeightQ2:int32;PitchLag:int32;
+ LtpScaleQ14:int32;LogGain:int32;PeriodicityIndex:int32;FilterIndex:int32;
+}
+pub class SilkVoicedHistory{
+ // Oldest-first signed32LE Q24, closed [-1,+1], length lag+order+2.
+ // Exact span [j-lag-order-2,j), from already clamped output samples.
+ ClampedQ24:bytes;
+ // Oldest-first signed64LE Q24 internal history, |x|<=2^40-1,
+ // exact span [-order,j), with frame beginning at index0.
+ UnclampedQ24:bytes;
+}
+pub class SilkVoicedResidual{
+ Ok:bool;Error:string;Samples:int32;PitchLag:int32;EffectiveScaleQ14:int32;
+ OldPathSamples:int32;CurrentPathSamples:int32;HistoryQ24:bytes;DataQ24:bytes;
+}
+fn Bad(e:string)->SilkVoicedResidual{return new SilkVoicedResidual{Ok:false,Error:e,Samples:0,PitchLag:0,EffectiveScaleQ14:0,OldPathSamples:0,CurrentPathSamples:0,HistoryQ24:Bytes.New(0),DataQ24:Bytes.New(0)};}
+fn Floor(x:int64,d:int64)->int64{if(x<0){return -((-x+d-1)/d);}return x/d;}
+// q*m and remainder*m separately bounded; no wide intermediate x*m
+// from an unclamped LPC difference (which can approach 2^47).
+fn ScaleFloor(x:int64,m:int64,d:int64)->int64{const q=x/d;const r=x-q*d;return q*m+Floor(r*m,d);}
+fn DiffAt(data:bytes,at:int32,width:int32,coef:bytes,order:int32)->int64{
+ const cur=Binary.read_signed_le(data,at*width,width);var sum:int64=0;
+ for k in 0..order{sum+=Binary.read_signed_le(data,(at-1-k)*width,width)*Binary.read_signed_le(coef,k*2,2);}
+ return Floor(cur*4096-sum,4096);
+}
+// Caller chooses current subframe coefficients by passing its actual
+// stabilized LSF (first-half or current vector); this function never
+// chooses a packet state, consumes entropy, or mutates caller history.
+pub fn ReconstructSilkVoicedResidualQ24(context:SilkVoicedContext,history:SilkVoicedHistory,lsf:Lsf.SilkLsfQ15,excitationQ23:bytes,maxOutputBytes:int32)->SilkVoicedResidual{
+ const rate=context.Rate;const ms=context.DurationMs;const s=context.Subframe;const w=context.EffectiveWeightQ2;const lag=context.PitchLag;
+ if((rate!=8000&&rate!=12000&&rate!=16000)||(ms!=10&&ms!=20)||s<0||s>=ms/5||w<0||w>4||(ms==10&&w!=4)||lag<rate/500||lag>rate/500*9){return Bad("Geometry");}
+ const scale=context.LtpScaleQ14;if(scale!=8192&&scale!=12288&&scale!=15565){return Bad("Scale");}
+ const gain=Gain.SilkGainFromLogQ16(context.LogGain);if(gain<81920||gain>1686110208){return Bad("Gain");}
+ var order:int32=10;if(rate==16000){order=16;}const n=rate/200;const j=s*n;const past=lag+2;const total=past+n;
+ if(lsf.Order!=order||history.ClampedQ24.Len()!=(past+order)*4||history.UnclampedQ24.Len()!=(j+order)*8||excitationQ23.Len()!=n*4||maxOutputBytes<total*8){return Bad("Extent");}
+ for i in 0..past+order{const v=Binary.read_signed_le(history.ClampedQ24,i*4,4);if(v< -One||v>One){return Bad("ClampedRange");}}
+ for i in 0..j+order{const v=Binary.read_signed_le(history.UnclampedQ24,i*8,8);if(v< -Bound||v>Bound){return Bad("UnclampedRange");}}
+ for i in 0..n{const v=Binary.read_signed_le(excitationQ23,i*4,4);if(v< -4194304||v>4194303){return Bad("ExcitationRange");}}
+ // Adjacent clamped and unclamped histories overlap in time. Require the
+ // same normalized sample for every overlapping index before synthesis.
+ var overlap=past+order;if(j+order<overlap){overlap=j+order;}
+ for i in 0..overlap{
+  const cAt=past+order-overlap+i;const uAt=j+order-overlap+i;
+  var u=Binary.read_signed_le(history.UnclampedQ24,uAt*8,8);if(u< -One){u= -One;}else if(u>One){u=One;}
+  if(Binary.read_signed_le(history.ClampedQ24,cAt*4,4)!=u){return Bad("HistoryMismatch");}
+ }
+ const lpc=Lsf.ConvertSilkLsfToLpc(lsf);if(!lpc.Ok||lpc.Order!=order){return Bad("Lsf");}
+ const taps=Ltp.SilkLtpTapRow(context.PeriodicityIndex,context.FilterIndex);if(taps.Len()!=5){return Bad("Ltp");}
+ var outEnd:int32=0;var effective=scale;if(ms==20&&s>=2&&w<4){outEnd=2*n;effective=16384;}
+ const scratch=Bytes.New(total*8);var oldCount:int32=0;
+ // Only the residual history actually used by this current LTP subframe
+ // [j-lag-2,j). Earlier clamped path uses current Q12 filter and clamp;
+ // later current-frame path preserves unclamped LPC history.
+ for z in 0..past{
+  const i=j-past+z;var v:int64=0;
+  if(i<outEnd){
+   var diff=DiffAt(history.ClampedQ24,z+order,4,lpc.Data,order);if(diff< -One){diff= -One;}else if(diff>One){diff=One;}
+   v=ScaleFloor(diff,4*(effective as int64),gain);oldCount+=1;
+  }else{
+   const diff=DiffAt(history.UnclampedQ24,i+order,8,lpc.Data,order);v=ScaleFloor(diff,65536,gain);
+  }
+  if(v< -Bound||v>Bound){return Bad("ResidualBound");}Binary.write_signed_le(scratch,z*8,8,v);
+ }
+ for t in 0..n{
+  var sum:int64=0;for k in 0..5{
+   const idx=t+4-k;const tap=Binary.read_signed_le(taps,k,1);sum+=Binary.read_signed_le(scratch,idx*8,8)*tap;
+  }
+  const v=2*Binary.read_signed_le(excitationQ23,t*4,4)+Floor(sum,128);
+  if(v< -Bound||v>Bound){return Bad("ResidualBound");}Binary.write_signed_le(scratch,(past+t)*8,8,v);
+ }
+ const before=scratch.Slice(0,past*8);const result=scratch.Slice(past*8,total*8);
+ return new SilkVoicedResidual{Ok:true,Error:"",Samples:n,PitchLag:lag,EffectiveScaleQ14:effective,OldPathSamples:oldCount,CurrentPathSamples:past-oldCount,HistoryQ24:before,DataQ24:result};
+}
