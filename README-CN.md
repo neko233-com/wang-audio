@@ -64,3 +64,11 @@ CWANG=0 wang test --native tests/*.test.wang
 开发版 `DecodeFlac24`/`DecodeFlac24Window` 与现有16位入口支持有界固定/可变块（可变块要求STREAMINFO最小最大值不同），规范连续帧/样本编号，短末块，25位side中间值与24位Q31精确×256，已知MD5按3字节有符号小端交错校验。仍要求已知正样本数、单/双声道，不宣称PCM24编码、其余位宽或流式随机读取。官方独立14项测试各Source VM/WBC/Native通过（原12+两组16/24变块控制）。
 
 公共入口严格所有权零诊断，4项各Source/WBC/Native通过。独立合成变块16/24位文件经开发专用FFmpeg对照解码，652/978字节PCM与数学参考逐字节相同；无外部程序运行时、设备或实时性能承诺。
+
+## Q31 声道与采样率转换
+
+`ConvertQ31Channels` 8–192k单/双声道交错有符号Q31，单声道复制、双声道向零平均、同声道独立拷贝。`ResampleQ31Linear` 仅线性预览（无抗混叠），有理数相位、精确向下取输出帧数、端点延拓。`ResampleQ31Bandlimited` 四个固定配置48→16/24k与44.1↔48k（同采样率精确直通），48-tap Blackman窗sinc、Q30系数和精确单位增益、有符号64位安全累计、最近舍入及饱和。独立数学系数、DC、冲激、12k→16k抗混叠控制；不宣称通用质量或实时性能。
+
+`NewQ31LinearStream` 线性流式预览与完整输入逐字节一致，最多26帧固定历史，显式generation，`Feed` 输出预算不足不消费输入，`Finish` 精确末帧，Cancel/Reset仅同步所有者控制。每块64MiB有界，总逻辑1e12输入帧；无带限流式、并发回调、设备或网络承诺。官方独立7项各Source VM/WBC/Native通过。
+
+公共Q31转换、流式与带限直流增益入口严格零诊断，1项各Source/WBC/Native通过；无设备性能或外部程序运行时。

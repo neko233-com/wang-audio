@@ -56,3 +56,5 @@ Complete bounded single logical stream, CRC/serial/order/lacing/continuation/BOS
 `NewOggPageAssembler` caller feeds chunks with explicit generation and reads one complete detached page at a time; `NewOggIncrementalDemux` validates complete pages transactionally and returns completed packet batches. Preserve exact stale generation, malformed retry, pending continuation/cumulative limits and explicit cancellation; no codec DSP or network claim. Test `tests/OggStream.test.wang`.
 
 Development `DecodeFlac24` and `DecodeFlac24Window` admit signed PCM24 fixed/variable blocks; `DecodeFlac16` also admits strict variable blocks. Exact Q31 alignment and signed PCM MD5; no generic encoder or unknown duration. Test `tests/FlacWide.test.wang`.
+
+`ConvertQ31Channels`, `ResampleQ31Linear` (preview), `ResampleQ31Bandlimited` (four explicit fixed rate profiles, 48 taps, Q30), and `NewQ31LinearStream` (bounded sample history, exact rational timing, caller budget/Finish/owner-only Reset) are independent pure Q31 transformations. Test `tests/PcmConvert.test.wang`; no automatic device/clock correction or realtime claim.

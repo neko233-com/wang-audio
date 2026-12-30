@@ -1,0 +1,57 @@
+import "../src/PcmConvert.wang" as Pcm;
+import Binary;
+@Test
+fn ChannelConversionOwnsAndSaturatesNoWrap(){
+    const stereo=Bytes.New(16);Binary.write_signed_le(stereo,0,4,-2147483648);Binary.write_signed_le(stereo,4,4,2147483647);Binary.write_signed_le(stereo,8,4,-5);Binary.write_signed_le(stereo,12,4,-4);
+    const mono=Pcm.ConvertQ31Channels(stereo,2,1,48000,8);Assert(mono.Ok);AssertEq(mono.Frames,2);AssertEq(mono.Channels,1);AssertEq(Crypto.HexEncode(mono.Data),"00000000fcffffff");
+    const dup=Pcm.ConvertQ31Channels(mono.Data,1,2,48000,16);Assert(dup.Ok);AssertEq(Crypto.HexEncode(dup.Data),"0000000000000000fcfffffffcffffff");
+    const own=Pcm.ConvertQ31Channels(stereo,2,2,48000,16);Assert(own.Ok);stereo[0]=1;AssertEq(own.Data[0],0);Assert(!Pcm.ConvertQ31Channels(stereo,2,2,48000,15).Ok);
+}
+@Test
+fn RationalPreviewInterpolatesExactlyAndClampsEndpoint(){
+    const data=Bytes.New(12);Binary.write_signed_le(data,0,4,-100);Binary.write_signed_le(data,4,4,0);Binary.write_signed_le(data,8,4,100);
+    const up=Pcm.ResampleQ31Linear(data,1,32000,48000,16);Assert(up.Ok);AssertEq(up.Frames,4);AssertEq(Crypto.HexEncode(up.Data),"9cffffffdfffffff2100000064000000");
+    const down=Pcm.ResampleQ31Linear(data,1,48000,24000,8);Assert(down.Ok);AssertEq(down.Frames,1);AssertEq(Binary.read_signed_le(down.Data,0,4),-100);
+    const one=Pcm.ResampleQ31Linear(data.Slice(0,4),1,24000,48000,8);Assert(one.Ok);AssertEq(Crypto.HexEncode(one.Data),"9cffffff9cffffff");
+}
+@Test
+fn ExactUnityEmptyAndBudgetRefusal(){
+    const data=Crypto.HexDecodeBytes("00000080ffffff7f05000000fbffffff");const unity=Pcm.ResampleQ31Linear(data,2,44100,44100,16);Assert(unity.Ok);AssertEq(Crypto.HexEncode(unity.Data),Crypto.HexEncode(data));
+    Assert(Pcm.ResampleQ31Linear(Bytes.New(0),2,44100,48000,0).Ok);Assert(!Pcm.ResampleQ31Linear(data,2,8000,192000,100).Ok);Assert(!Pcm.ResampleQ31Linear(data,2,0,48000,100).Ok);Assert(!Pcm.ConvertQ31Channels(data,3,1,48000,100).Ok);Assert(!Pcm.ConvertQ31Channels(data.Slice(0,7),2,1,48000,100).Ok);
+}
+
+@Test
+fn BandlimitedUnityAndIndependentImpulseProfiles(){
+    const data=Crypto.HexDecodeBytes("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000");
+    const r0=Pcm.ResampleQ31Bandlimited(data,1,48000,16000,1024);Assert(r0.Ok);AssertEq(Crypto.HexEncode(r0.Data),"0000000000000000000000001d7e00000b3cfeffbf39feffee6a19008e279affad332b016d21c0fc1a70d910e822210954a9a9fc999b9a01ef4641ff2d454d001318e7ffcc3a05008bc9ffff0000000000000000");
+    const r1=Pcm.ResampleQ31Bandlimited(data,1,48000,24000,1024);Assert(r1.Ok);AssertEq(Crypto.HexEncode(r1.Data),"00000000000000000000000000000000a0320000a28efeffe8a20200dc15ffffdaa3f6ff90b42500b5889dffc398d400b0bf61feaf3c0a035a41e1f971c4231471c423145a41e1f9af3c0a03b0bf61fec398d400b5889dff90b42500daa3f6ffdc15ffffe8a20200a28efeffa032000000000000000000000000000000000000");
+    const r2=Pcm.ResampleQ31Bandlimited(data,1,44100,48000,1024);Assert(r2.Ok);AssertEq(Crypto.HexEncode(r2.Data),"0000000000000000000000000000000000000000000000000000000000000000150700005a79ffffccd001002872fcffca9c0400ecd2fcff1f35fdff38b30e00f0cadfff872c340066dbbbff0edc460059dbcdfff10cfeff933857008f503aff6661390171506dfedb98a901d389acfe08786900dd5c3301bce360fcb64a130721ea7ef3505df41a3868533751954bfb535886fea0978503a97c09fc02078b03c90253fdeb0ba901afb348fffa4bfbffb2987b0054b350fff8c8ad00d42d75ff032b5a008b99d4ffcbe40700cf210d0088dfeaff95171400806bf1ffa74a0800f390fcffcfba0000ed2a000007e1ffff000000000000000000000000000000000000000000000000000000000000000000000000");
+    const r3=Pcm.ResampleQ31Bandlimited(data,1,48000,44100,1024);Assert(r3.Ok);AssertEq(Crypto.HexEncode(r3.Data),"0000000000000000000000000000000000000000000000000000000039130000c23cffffab94020011f4f9ff77a70b00e13becff3f731e005fbad4ffb4113900c042baff3e124e00ba5cb2ff75bc3e006eafe5ff5cbad7ffbb0694005e9ac7fee9da2e023f1555fcf7ce3106c4ac4bf4211d62263cf1f823e3d438f428687206cfdc0dfcd3c77202e9df8afeb8e3c7001132adffd03207005969250062a5c4ffc2884100b859c2ff9c3a34003658d7ff003d1d002da6ecffc69e0b0073dcf9ffd1aa02006933ffff5013000000000000000000000000000000000000000000000000000000000000");
+    Assert(!Pcm.ResampleQ31Bandlimited(data,1,44100,16000,1024).Ok);
+}
+@Test
+fn BandlimitedSuppressesAliasingAndPreservesDc(){
+    const tone=Crypto.HexDecodeBytes("0000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c40000000000ca9a3b00000000003665c4");const fine=Pcm.ResampleQ31Bandlimited(tone,1,48000,16000,1024);Assert(fine.Ok);AssertEq(Crypto.HexEncode(fine.Data),"b7ba8c0b8a4b2afffb16ecff9be43300dd83d8ff9f6c130069e1faff53040000000000002071000000000000e08effff000000002071000000000000e08effff000000002071000000000000e08effff000000002071000000000000e08effff000000002071000000000000e08effff000000002071000000000000e08effff00000000207100000000000097c1ffffca1df4ff41bb35000f1b6efff9293801fddfbafd9b000204");
+    for i in 10..fine.Frames-10{const x=Binary.read_signed_le(fine.Data,i*4,4);Assert(x>= -1000000&&x<=1000000);}
+    const dc=Crypto.HexDecodeBytes("00000080ffffff7f00000080ffffff7f");const d=Pcm.ResampleQ31Bandlimited(dc,2,44100,48000,64);Assert(d.Ok);AssertEq(Crypto.HexEncode(d.Data),"00000080ffffff7f00000080ffffff7f");Assert(Pcm.ResampleQ31Bandlimited(dc,2,44100,44100,16).Ok);
+}
+@Test
+fn LinearStreamingEverySplitMatchesBatchAndBackpressure(){
+    const data=Bytes.New(48);for i in 0..12{Binary.write_signed_le(data,i*4,4,(i as int64-5)*12345);}
+    const full=Pcm.ResampleQ31Linear(data,1,32000,48000,128);Assert(full.Ok);
+    for split in 0..13{
+        const s=Pcm.NewQ31LinearStream(1,32000,48000,12);const prefix=data.Slice(0,split*4);const suffix=data.Slice(split*4,data.Len());
+        const a=s.Feed(s.Generation(),prefix,128);Assert(a.Ok);const oldIn=s.InputFrames();const oldOut=s.OutputFrames();
+        if(split<10){Assert(!s.Feed(s.Generation(),suffix,0).Ok);AssertEq(s.InputFrames(),oldIn);AssertEq(s.OutputFrames(),oldOut);}
+        const b=s.Feed(s.Generation(),suffix,128);Assert(b.Ok);const c=s.Finish(s.Generation(),128);Assert(c.Ok);Assert(s.Finished());
+        AssertEq(Crypto.HexEncode(a.Data)+Crypto.HexEncode(b.Data)+Crypto.HexEncode(c.Data),Crypto.HexEncode(full.Data));AssertEq(s.InputFrames(),12);AssertEq(s.OutputFrames(),18);
+    }
+}
+@Test
+fn LinearStreamingDownsampleHistoryAndGeneration(){
+    const data=Bytes.New(212);for i in 0..53{Binary.write_signed_le(data,i*4,4,(i as int64-30)*23456);}
+    const expected=Pcm.ResampleQ31Linear(data,1,192000,8000,32);Assert(expected.Ok);const s=Pcm.NewQ31LinearStream(1,192000,8000,53);
+    var text="";for i in 0..53{const r=s.Feed(1,data.Slice(i*4,i*4+4),32);Assert(r.Ok);text+=Crypto.HexEncode(r.Data);}
+    const tail=s.Finish(1,32);Assert(tail.Ok);text+=Crypto.HexEncode(tail.Data);AssertEq(text,Crypto.HexEncode(expected.Data));AssertEq(s.OutputFrames(),2);
+    s.Cancel();Assert(!s.Finished());Assert(s.Reset());AssertEq(s.Generation(),2);Assert(!s.Feed(1,data,32).Ok);Assert(!s.Finish(1,32).Ok);Assert(s.Feed(2,data,32).Ok);Assert(s.Finish(2,32).Ok);
+}

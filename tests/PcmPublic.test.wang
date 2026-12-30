@@ -1,0 +1,8 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicQ31ConvertAndStream(){
+ const raw=Crypto.HexDecodeBytes("9cffffff0000000064000000");const a=Audio.ConvertQ31Channels(raw,1,2,32000,24);Assert(a.Ok);AssertEq(a.Frames,3);
+ const b=Audio.ResampleQ31Linear(raw,1,32000,48000,16);Assert(b.Ok);AssertEq(Crypto.HexEncode(b.Data),"9cffffffdfffffff2100000064000000");
+ const s=Audio.NewQ31LinearStream(1,32000,48000,3);const x=s.Feed(s.Generation(),raw,16);const y=s.Finish(s.Generation(),16);Assert(x.Ok);Assert(y.Ok);AssertEq(Crypto.HexEncode(x.Data)+Crypto.HexEncode(y.Data),Crypto.HexEncode(b.Data));
+ const dc=Crypto.HexDecodeBytes("00000080ffffff7f00000080ffffff7f");const h=Audio.ResampleQ31Bandlimited(dc,2,44100,48000,32);Assert(h.Ok);AssertEq(Crypto.HexEncode(h.Data),Crypto.HexEncode(dc));
+}

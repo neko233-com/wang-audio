@@ -1,5 +1,6 @@
 // wang-audio — WAV RIFF fmt/data parser and container magic detection (hex input), built on wang-ByteCodec.
 
+import "PcmConvert.wang" as PcmCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -222,3 +223,8 @@ pub fn NewOggIncrementalDemux(maxInputBytes:int32,maxPages:int32,maxPackets:int3
 
 pub fn DecodeFlac24(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlac24(data,maxInputBytes,maxDecodedBytes);}
 pub fn DecodeFlac24Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlac24Window(data,firstFrame,frameCount,maxInputBytes,maxDecodedBytes,maxWindowBytes);}
+
+pub fn ConvertQ31Channels(samples:bytes,inputChannels:int32,outputChannels:int32,rate:int32,maxOutputBytes:int32)->PcmCodec.PcmResult{return PcmCodec.ConvertQ31Channels(samples,inputChannels,outputChannels,rate,maxOutputBytes);}
+pub fn ResampleQ31Linear(samples:bytes,channels:int32,fromRate:int32,toRate:int32,maxOutputBytes:int32)->PcmCodec.PcmResult{return PcmCodec.ResampleQ31Linear(samples,channels,fromRate,toRate,maxOutputBytes);}
+pub fn ResampleQ31Bandlimited(samples:bytes,channels:int32,fromRate:int32,toRate:int32,maxOutputBytes:int32)->PcmCodec.PcmResult{return PcmCodec.ResampleQ31Bandlimited(samples,channels,fromRate,toRate,maxOutputBytes);}
+pub fn NewQ31LinearStream(channels:int32,fromRate:int32,toRate:int32,maxTotalInputFrames:int64)->PcmCodec.Q31LinearStream{return PcmCodec.NewQ31LinearStream(channels,fromRate,toRate,maxTotalInputFrames);}
