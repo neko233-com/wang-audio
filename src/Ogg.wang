@@ -3,6 +3,8 @@
 import Binary;
 import Utf8;
 
+fn xorNibbles()->bytes{return Crypto.HexDecodeBytes("000102030405060708090a0b0c0d0e0f010003020504070609080b0a0d0c0f0e02030001060704050a0b08090e0f0c0d03020100070605040b0a09080f0e0d0c04050607000102030c0d0e0f08090a0b05040706010003020d0c0f0e09080b0a06070405020300010e0f0c0d0a0b080907060504030201000f0e0d0c0b0a090808090a0b0c0d0e0f000102030405060709080b0a0d0c0f0e01000302050407060a0b08090e0f0c0d02030001060704050b0a09080f0e0d0c03020100070605040c0d0e0f08090a0b04050607000102030d0c0f0e09080b0a05040706010003020e0f0c0d0a0b080906070405020300010f0e0d0c0b0a09080706050403020100");}
+fn crcWords()->bytes{return Crypto.HexDecodeBytes("00000000b71dc1046e3b8209d926430ddc7604136b6bc517b24d861a0550471eb8ed08260ff0c922d6d68a2f61cb4b2b649b0c35d386cd310aa08e3cbdbd4f3870db114cc7c6d0481ee09345a9fd5241acad155f1bb0d45bc2969756758b5652c836196a7f2bd86ea60d9b6311105a6714401d79a35ddc7d7a7b9f70cd665e74e0b6239857abe29c8e8da191399060953cc0278b8bdde68f52fba582e5e66486585b2bbeef46eaba3660a9b7817d68b3842d2fad3330eea9ea16ada45d0b6ca0906d32d42770f3d0fe56b0dd494b71d94c1b36c7fb06f7c32220b4ce953d75ca28803af29f9dfbf646bbb8fbf1a679fff4f63ee143ebffe59acdbce82dd07dec77708634c06d4730194b043dae56c539ab0682271c1b4323c53d002e7220c12acf9d8e1278804f16a1a60c1b16bbcd1f13eb8a01a4f64b057dd00808cacdc90c07ab9778b0b6567c69901571de8dd475dbdd936b6cc0526fb5e6116202fbd066bf469f5e085b5e5ad17d1d576660dc5363309b4dd42d5a490d0b1944ba16d84097c6a5ac20db64a8f9fd27a54ee0e6a14bb0a1bffcad60bb258b23b69296e2b22f2bad8a98366c8e41102f83f60dee87f35da9994440689d9d662b902a7bea94e71db4e0500075e4892636e93e3bf7ed3b6bb0f38c7671f7555032fae24df3fe5ff0bcc6e8ed7dc231cb3ecf86d6ffcb8386b8d5349b79d1edbd3adc5aa0fbd8eee00c6959fdcd6d80db8e6037c64f643296087a858bc97e5cad8a73ebb04b77560d044fe110c54b383686468f2b47428a7b005c3d66c158e4408255535d43519e3b1d252926dc21f0009f2c471d5e28424d1936f550d8322c769b3f9b6b5a3b26d6150391cbd40748ed970afff0560efaa011104dbdd014949b93192386521d0e562ff1b94beef5606dadf8d7706cfcd2202be2653deae6bc1ba9eb0b0668efb6bb27d701a6e6d3d880a5de6f9d64da6acd23c4ddd0e2c004f6a1cdb3eb60c97e8d3ebdc990ffb910b6bcb4a7ab7db0a2fb3aae15e6fbaaccc0b8a77bdd79a3c660369b717df79fa85bb4921f4675961a163288ad0bf38c742db081c330718599908a5d2e8d4b59f7ab085440b6c95045e68e4ef2fb4f4a2bdd0c479cc0cd43217d827b9660437f4f460072f85bc176fd0b86684a16476c93300461242dc565e94b9b115e565a1587701918306dd81c353d9f0282205e065b061d0bec1bdc0f51a69337e6bb52333f9d113e8880d03a8dd097243acd5620e3eb152d54f6d4297926a9c5ce3b68c1171d2bcca000eac8a550add6124d6cd2cb6b2fdf7c76eedbc1cba1e376d660e7aff023ea18ede2ee1dbda5f0aaa064f4738627f9c49be6fd09fdb889bee0798d67c63a80d0dbfb84d58bbc9a62967d9ebbb03e930cadff97b110b0af060d71abdf2b32a66836f3a26d66b4bcda7b75b8035d36b5b440f7b1");}
 fn xor32(table:bytes,a:int64,b:int64)->int64{
     var x=a;var y=b;var place:int64=1;var result:int64=0;
     while(x>0&&y>0){const i=(x%16*16+y%16) as int32;result+=(table[i] as int64)*place;x/=16;y/=16;place*=16;}
@@ -42,8 +44,8 @@ fn rejected()->OggStream{return new OggStream{Ok:false,Serial:0,PacketCount:0,La
 class WalkResult{Ok:bool;Serial:int64;Packets:int32;Payload:int32;LastGranule:int64;}
 fn badWalk()->WalkResult{return new WalkResult{Ok:false,Serial:0,Packets:0,Payload:0,LastGranule:-1};}
 fn walk(raw:bytes,out:bytes,index:bytes,emit:bool,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32)->WalkResult{
-    const xorTable=Crypto.HexDecodeBytes("000102030405060708090a0b0c0d0e0f010003020504070609080b0a0d0c0f0e02030001060704050a0b08090e0f0c0d03020100070605040b0a09080f0e0d0c04050607000102030c0d0e0f08090a0b05040706010003020d0c0f0e09080b0a06070405020300010e0f0c0d0a0b080907060504030201000f0e0d0c0b0a090808090a0b0c0d0e0f000102030405060709080b0a0d0c0f0e01000302050407060a0b08090e0f0c0d02030001060704050b0a09080f0e0d0c03020100070605040c0d0e0f08090a0b04050607000102030d0c0f0e09080b0a05040706010003020e0f0c0d0a0b080906070405020300010f0e0d0c0b0a09080706050403020100");
-    const crcTable=Crypto.HexDecodeBytes("00000000b71dc1046e3b8209d926430ddc7604136b6bc517b24d861a0550471eb8ed08260ff0c922d6d68a2f61cb4b2b649b0c35d386cd310aa08e3cbdbd4f3870db114cc7c6d0481ee09345a9fd5241acad155f1bb0d45bc2969756758b5652c836196a7f2bd86ea60d9b6311105a6714401d79a35ddc7d7a7b9f70cd665e74e0b6239857abe29c8e8da191399060953cc0278b8bdde68f52fba582e5e66486585b2bbeef46eaba3660a9b7817d68b3842d2fad3330eea9ea16ada45d0b6ca0906d32d42770f3d0fe56b0dd494b71d94c1b36c7fb06f7c32220b4ce953d75ca28803af29f9dfbf646bbb8fbf1a679fff4f63ee143ebffe59acdbce82dd07dec77708634c06d4730194b043dae56c539ab0682271c1b4323c53d002e7220c12acf9d8e1278804f16a1a60c1b16bbcd1f13eb8a01a4f64b057dd00808cacdc90c07ab9778b0b6567c69901571de8dd475dbdd936b6cc0526fb5e6116202fbd066bf469f5e085b5e5ad17d1d576660dc5363309b4dd42d5a490d0b1944ba16d84097c6a5ac20db64a8f9fd27a54ee0e6a14bb0a1bffcad60bb258b23b69296e2b22f2bad8a98366c8e41102f83f60dee87f35da9994440689d9d662b902a7bea94e71db4e0500075e4892636e93e3bf7ed3b6bb0f38c7671f7555032fae24df3fe5ff0bcc6e8ed7dc231cb3ecf86d6ffcb8386b8d5349b79d1edbd3adc5aa0fbd8eee00c6959fdcd6d80db8e6037c64f643296087a858bc97e5cad8a73ebb04b77560d044fe110c54b383686468f2b47428a7b005c3d66c158e4408255535d43519e3b1d252926dc21f0009f2c471d5e28424d1936f550d8322c769b3f9b6b5a3b26d6150391cbd40748ed970afff0560efaa011104dbdd014949b93192386521d0e562ff1b94beef5606dadf8d7706cfcd2202be2653deae6bc1ba9eb0b0668efb6bb27d701a6e6d3d880a5de6f9d64da6acd23c4ddd0e2c004f6a1cdb3eb60c97e8d3ebdc990ffb910b6bcb4a7ab7db0a2fb3aae15e6fbaaccc0b8a77bdd79a3c660369b717df79fa85bb4921f4675961a163288ad0bf38c742db081c330718599908a5d2e8d4b59f7ab085440b6c95045e68e4ef2fb4f4a2bdd0c479cc0cd43217d827b9660437f4f460072f85bc176fd0b86684a16476c93300461242dc565e94b9b115e565a1587701918306dd81c353d9f0282205e065b061d0bec1bdc0f51a69337e6bb52333f9d113e8880d03a8dd097243acd5620e3eb152d54f6d4297926a9c5ce3b68c1171d2bcca000eac8a550add6124d6cd2cb6b2fdf7c76eedbc1cba1e376d660e7aff023ea18ede2ee1dbda5f0aaa064f4738627f9c49be6fd09fdb889bee0798d67c63a80d0dbfb84d58bbc9a62967d9ebbb03e930cadff97b110b0af060d71abdf2b32a66836f3a26d66b4bcda7b75b8035d36b5b440f7b1");
+    const xorTable=xorNibbles();
+    const crcTable=crcWords();
     const total=raw.Len();var pos:int32=0;var pages:int32=0;var packets:int32=0;var serial:int64=0;var payload:int32=0;
     var pending:int32=0;var packetPage:int32=0;var lastGranule:int64=-1;var ended:bool=false;
     while(pos<total){
@@ -182,4 +184,43 @@ pub fn InspectOggOpus(raw:bytes,maxInputBytes:int32,maxPages:int32,maxPackets:in
     }
     if(ogg.LastGranule!=previousGranule||ogg.LastGranule<preSkip as int64){return badOpus();}
     return new OpusStreamInfo{Ok:true,Channels:channels,PreSkip:preSkip,InputRate:inputRate,GainQ8:gain,AudioPackets:audioPackets,DecodedSamples48k:decoded,FinalGranule:ogg.LastGranule,PlayableSamples48k:ogg.LastGranule-preSkip as int64};
+}
+
+pub class OggEncoded{Ok:bool;Data:bytes;Pages:int32;Packets:int32;}
+fn badMux()->OggEncoded{return new OggEncoded{Ok:false,Data:Bytes.New(0),Pages:0,Packets:0};}
+// Native Ogg remux of already-encoded, caller-owned packets. A packet uses
+// one or more pages, with exact granule only on its terminal page. First
+// packet must fit one BOS page. No codec DSP or file effects.
+pub fn MuxOgg(packets:[bytes],granules:[int64],serial:int64,maxOutputBytes:int32,maxPages:int32)->OggEncoded{
+    if(packets.Len()<1||packets.Len()>65536||packets.Len()!=granules.Len()||serial<0||serial>4294967295||maxPages<1||maxPages>16384||maxOutputBytes<28){return badMux();}
+    var total:int64=0;var pageCount:int32=0;var previous:int64=-1;
+    for i in 0..packets.Len(){
+        const n=packets.Get(i).Len();const granuleValue=granules.Get(i);
+        if(n>1048576||granuleValue<0||granuleValue<previous){return badMux();}previous=granuleValue;
+        const laces=n/255+1;const pages=(laces+254)/255;
+        if((i==0&&pages!=1)||pages>maxPages-pageCount){return badMux();}pageCount+=pages;
+        total+=n as int64+laces as int64+27*pages as int64;
+        if(total>maxOutputBytes as int64||total>67108864){return badMux();}
+    }
+    const out=Bytes.New(total as int32);const xorTable=xorNibbles();const crcTable=crcWords();
+    var pos:int32=0;var sequence:int32=0;
+    for i in 0..packets.Len(){
+        const packet=packets.Get(i);const n=packet.Len();const full=n/255;const tail=n%255;const count=full+1;
+        var laceAt:int32=0;var dataAt:int32=0;
+        while(laceAt<count){
+            const start=pos;var laces=count-laceAt;if(laces>255){laces=255;}
+            const last=laceAt+laces==count;var flags:int32=0;
+            if(sequence==0){flags+=2;}if(laceAt>0){flags+=1;}if(last&&i==packets.Len()-1){flags+=4;}
+            var g:int64=-1;if(last){g=granules.Get(i);}
+            Binary.write_le(out,pos,4,0x5367674f);out[pos+5]=flags;
+            Binary.write_signed_le(out,pos+6,8,g);Binary.write_le(out,pos+14,4,serial);Binary.write_le(out,pos+18,4,sequence as int64);
+            out[pos+26]=laces;pos+=27;var size:int32=0;
+            for j in 0..laces{var value:int32=255;if(laceAt+j==full){value=tail;}out[pos+j]=value;size+=value;}
+            pos+=laces;Binary.copy(out,pos,packet,dataAt,size);pos+=size;dataAt+=size;laceAt+=laces;
+            Binary.write_le(out,start+22,4,pageCrc(out,start,pos,xorTable,crcTable));sequence+=1;
+        }
+        if(dataAt!=n){return badMux();}
+    }
+    if(pos!=out.Len()||sequence!=pageCount){return badMux();}
+    return new OggEncoded{Ok:true,Data:out,Pages:pageCount,Packets:packets.Len()};
 }

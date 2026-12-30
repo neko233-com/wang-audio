@@ -46,3 +46,7 @@ CWANG=0 wang test --native tests/*.test.wang
 `OpusPacketDuration48k` 验证 TOC/CBR/VBR/填充/包长/120ms 上限并返回48k采样帧时长，不是音频解码。`InspectOggOpus` 校验 canonical mapping0 单/双声道 OpusHead v1、UTF8 tags、累计 granule、pre-skip 与末包 trimming，只返回元数据；不支持 PCM DSP、PLC/FEC、多路、硬件或实时能力。
 
 独立已安装开发对照工具对合成1440帧单声道 PCM 生成真实339B Ogg Opus 并解码精确1440帧；另独立构造静音容器解码1488帧。官方 Wang1.0.11 Mac ARM64 stock0 strict 通过，6项容器测试及1项公共入口 Source VM/WBC/Native 各7/7。无外部运行时进程、无商业音乐素材。独立实现 RFC3533/6716/7845/8251 封装，非 Opus 音频算法实现。
+
+`MuxOgg` 接收已编码的包和顺序 granule，构造完整 Ogg 页链（每包独立页链），精确255字节 lacing、末零长度段、续页、BOS/EOS、CRC/页序。单包1 MiB/页16384/包65536/输出64 MiB和调用预算，失败无部分输出或落盘。独立合成 Opus 包 remux 与参考366B完全一致，开发对照解码 PCM 2880B 与原编码流解码逐字节相同。不是 PCM→Opus 编码或流式文件/设备能力。
+
+官方 Wang 1.0.11 Mac ARM64 stock0 严格所有权零诊断；v0.4.0 集成8份测试，各 Source VM、WBC、Native 全28/28通过。含65,025字节终止零段、非法边界拒绝与公共合成 Opus 重封装字节/时间轴验证。无硬件、实时吞吐、流式I/O或通用编解码认证。

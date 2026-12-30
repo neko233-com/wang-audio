@@ -1,0 +1,26 @@
+import "../src/Ogg.wang" as Ogg;
+@Test
+fn ExactIndependentOpusPacketRemux(){
+    const packets:[bytes] = [Crypto.HexDecodeBytes("4f707573486561640101380180bb0000000000"),Crypto.HexDecodeBytes("4f707573546167730c0000004c61766636332e312e313030010000001c000000656e636f6465723d4c61766336332e312e313030206c69626f707573"),Crypto.HexDecodeBytes("788116461844c190b4180375a46ff9435fe695600fbf4503b43872fcf8541d60924eb02d568ba3e2931f64c33cc89bda061e05111ad5f639a2443d03a0d536c2e1fe64f4be03ee67b9f4783e015e72b4b455e0f5d27700cb3c"),Crypto.HexDecodeBytes("789c46615581cb4f7fc21285fa6a29e2cf70fea510341d354ed37a08f3bc582197ea9327f667c0f8a28e959048a4111694bf5775ebfef913d3f8973812457506623b29705ca75fcde85a1960c33d80ae4ad0e5e75fe0")];const times:[int64] = [0,0,960,1752];
+    const out=Ogg.MuxOgg(packets,times,42,4096,4);Assert(out.Ok);AssertEq(out.Pages,4);AssertEq(out.Packets,4);AssertEq(Crypto.HexEncode(out.Data),"4f676753000200000000000000002a00000000000000c9dbf75e01134f707573486561640101380180bb00000000004f676753000000000000000000002a00000001000000454eb2f4013c4f707573546167730c0000004c61766636332e312e313030010000001c000000656e636f6465723d4c61766336332e312e313030206c69626f7075734f6767530000c0030000000000002a000000020000004444fe6e0159788116461844c190b4180375a46ff9435fe695600fbf4503b43872fcf8541d60924eb02d568ba3e2931f64c33cc89bda061e05111ad5f639a2443d03a0d536c2e1fe64f4be03ee67b9f4783e015e72b4b455e0f5d27700cb3c4f6767530004d8060000000000002a00000003000000190850670156789c46615581cb4f7fc21285fa6a29e2cf70fea510341d354ed37a08f3bc582197ea9327f667c0f8a28e959048a4111694bf5775ebfef913d3f8973812457506623b29705ca75fcde85a1960c33d80ae4ad0e5e75fe0");
+    const p=Ogg.InspectOggOpus(out.Data,4096,4,4,1024,4096,1920);Assert(p.Ok);AssertEq(p.PlayableSamples48k,1440);
+    const demux=Ogg.DemuxOgg(out.Data,4096,4,4,1024,4096);Assert(demux.Ok);AssertEq(demux.Serial,42);
+    for i in 0..4{AssertEq(Crypto.HexEncode(demux.PacketAt(i).Data),Crypto.HexEncode(packets.Get(i)));}
+    Assert(!Ogg.MuxOgg(packets,times,42,out.Data.Len()-1,4).Ok);Assert(!Ogg.MuxOgg(packets,times,42,4096,3).Ok);
+}
+@Test
+fn Exact255LaceContinuationAndZeroTail(){
+    const big=Bytes.New(65025);big[0]=1;big[65024]=99;
+    const packets:[bytes] = [b"id",big];const times:[int64] = [0,42];
+    const e=Ogg.MuxOgg(packets,times,7,65365,3);Assert(e.Ok);AssertEq(e.Pages,3);AssertEq(e.Data.Len(),65365);
+    const d=Ogg.DemuxOgg(e.Data,65365,3,2,65025,65027);Assert(d.Ok);AssertEq(d.PacketCount,2);
+    const a=d.PacketAt(1);Assert(a.Ok);AssertEq(a.StartPage,1);AssertEq(a.EndPage,2);AssertEq(a.Granule,42);Assert(a.EndOfStream);AssertEq(a.Data.Len(),65025);AssertEq(a.Data[0],1);AssertEq(a.Data[65024],99);
+    const wrong:[bytes] = [big];const one:[int64] = [0];Assert(!Ogg.MuxOgg(wrong,one,7,70000,3).Ok);
+}
+@Test
+fn MuxEmptyPacketAndRejectInvalidControls(){
+    const packets:[bytes]=[b"head",Bytes.New(0)];const valid:[int64]=[0,0];const e=Ogg.MuxOgg(packets,valid,0,128,2);Assert(e.Ok);
+    const d=Ogg.DemuxOgg(e.Data,128,2,2,4,4);Assert(d.Ok);Assert(d.PacketAt(1).Ok);AssertEq(d.PacketAt(1).Data.Len(),0);
+    const negative:[int64]=[0,-1];const reversed:[int64]=[1,0];const tooFew:[int64]=[0];
+    Assert(!Ogg.MuxOgg(packets,negative,0,128,2).Ok);Assert(!Ogg.MuxOgg(packets,reversed,0,128,2).Ok);Assert(!Ogg.MuxOgg(packets,tooFew,0,128,2).Ok);Assert(!Ogg.MuxOgg(packets,valid,4294967296,128,2).Ok);
+}
