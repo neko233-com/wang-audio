@@ -100,3 +100,7 @@ CWANG=0 wang test --native tests/*.test.wang
 ## 原始PCM16LE ↔ Q31LE（开发阶段）
 
 `ConvertQ31ToPcm16LE(samples,channels,rate,maxOutputBytes)` 有符号Q31交错单/双声道，向零除65536精确沿用PCM16 WAVE量化，输出独立拥有的原始PCM16小端、帧数/声道/约定采样率。`ConvertPcm16LEToQ31` 有符号16位精确×65536。完整帧对齐及预算检查，无容器、隐式采样率/声道变换、增益或抖动。官方Mac Wang1.0.11 CWANG=0严格零诊断，2项直接+2项公共各Source/WBC/Native通过，含合成录制混音转PCM16及反向和容量拒绝。无录音设备。
+
+## Opus熵解码基础（开发阶段，非PCM解码器）
+
+`NewOpusEntropyReader` 依据RFC6716 §4.1有界独立帧range解码：精确整数归一化及tell/八分之一位精度、PDF零概率、字节iCDF精度1–8（首符号正概率）、logp≤15、uint32总概率上限均匀整数及末端raw位≤25/次。帧1275字节，调用预算，前端规范虚拟零和读前/末端raw重叠，raw不越实际帧；非法上下文终止拒绝。非CELT/SILK/PVQ/MDCT或PCM音频编/解码，不宣称完整Opus。独立合成整数轨迹与官方Mac Wang1.0.11严格零诊断，3项直接+1项公共各Source/WBC/Native通过。无设备和外部运行时。

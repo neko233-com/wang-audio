@@ -1,0 +1,89 @@
+// RFC6716 section 4.1 bounded range decoder and end-packed raw bits.
+// One detached Opus frame's entropy data only; no TOC, SILK/CELT or PCM DSP.
+const RangeFloor:int64=8388608;
+const RangeTop:int64=2147483648;
+fn pow2(n:int32)->int64{var p:int64=1;for i in 0..n{p*=2;}return p;}
+fn ilog(n:int64)->int32{var x=n;var bits:int32=0;while(x>0){bits+=1;x/=2;}return bits;}
+pub class OpusEntropyReader{
+    private raw:bytes;private at:int32;private rem:int32;private rawBits:int32;private range:int64;private value:int64;
+    private totalBits:int64;private operations:int32;private maxOperations:int32;private good:bool;
+    pub fn Ok()->bool{return self.good;}
+    pub fn Range()->int64{return self.range;}
+    pub fn Value()->int64{return self.value;}
+    pub fn FrontBytes()->int32{return self.at;}
+    pub fn RawBitsUsed()->int32{return self.rawBits;}
+    pub fn TellBits()->int64{if(!self.good){return -1;}return self.totalBits-ilog(self.range) as int64;}
+    pub fn TellEighthBits()->int64{
+        if(!self.good){return -1;}var lg=ilog(self.range);var r=self.range/pow2(lg-16);
+        for i in 0..3{r=r*r/32768;const bit=r/65536;lg=lg*2+bit as int32;if(bit==1){r/=2;}}
+        return self.totalBits*8-lg as int64;
+    }
+    fn error()->int64{self.good=false;return -1;}
+    fn spend()->bool{if(!self.good||self.operations>=self.maxOperations){self.good=false;return false;}self.operations+=1;return true;}
+    // The frame boundary is authoritative: as specified by RFC6716, only
+    // this range-reader direction may synthesize virtual zero bytes beyond it.
+    fn nextByte()->int32{if(self.at>=self.raw.Len()){return 0;}const b=self.raw[self.at] as int32;self.at+=1;return b;}
+    fn normalize(){
+        while(self.range<=RangeFloor&&self.good){
+            if(self.range<=0){self.good=false;return;}self.range*=256;
+            const next=self.nextByte();const sym=self.rem*128+next/2;self.rem=next%2;
+            self.value=(self.value*256+255-sym as int64)%RangeTop;self.totalBits+=8;
+        }
+        if(self.range>RangeTop||self.value<0||self.value>=self.range){self.good=false;}
+    }
+    fn start(){if(!self.good){return;}const first=self.nextByte();self.range=128;self.value=127-first as int64/2;self.rem=first%2;self.totalBits=9;self.normalize();}
+    fn frequency(total:int64)->int64{
+        if(!self.good||total<1||total>65535){return self.error();}const unit=self.range/total;if(unit<=0){return self.error();}
+        var ratio=self.value/unit+1;if(ratio>total){ratio=total;}return total-ratio;
+    }
+    fn update(low:int64,high:int64,total:int64)->bool{
+        if(!self.good||low<0||high<=low||total<high||total>65535){self.good=false;return false;}
+        const unit=self.range/total;const removed=unit*(total-high);if(removed>self.value){self.good=false;return false;}
+        self.value-=removed;if(low==0){self.range-=removed;}else{self.range=unit*(high-low);}
+        if(self.range<=0||self.value>=self.range){self.good=false;return false;}self.normalize();return self.good;
+    }
+    // PDF frequencies exact, nonnegative; zero-probability symbols skipped.
+    // Context total is part of coding authority, never normalize probabilities.
+    pub fn DecodePdf(frequencies:[int32])->int32{
+        if(!self.spend()||frequencies.Len()<1||frequencies.Len()>256){self.good=false;return -1;}
+        var total:int64=0;for i in 0..frequencies.Len(){const f=frequencies.Get(i);if(f<0||f as int64>65535-total){self.good=false;return -1;}total+=f as int64;}
+        const fs=self.frequency(total);if(fs<0){return -1;}var low:int64=0;
+        for i in 0..frequencies.Len(){const high=low+(frequencies.Get(i) as int64);if(fs>=low&&fs<high){if(!self.update(low,high,total)){return -1;}return i;}low=high;}
+        self.good=false;return -1;
+    }
+    pub fn DecodeIcdf(table:bytes,precision:int32)->int32{
+        if(!self.spend()||precision<1||precision>8||table.Len()<1||table.Len()>256){self.good=false;return -1;}
+        const total=pow2(precision);var last=total;
+        for i in 0..table.Len(){const next=table[i] as int64;if(next>last||i==0&&next==total){self.good=false;return -1;}last=next;}
+        if(last!=0){self.good=false;return -1;}const fs=self.frequency(total);if(fs<0){return -1;}var low:int64=0;
+        for i in 0..table.Len(){const high=total-table[i] as int64;if(fs>=low&&fs<high){if(!self.update(low,high,total)){return -1;}return i;}low=high;}
+        self.good=false;return -1;
+    }
+    pub fn DecodeBitLogp(logp:int32)->int32{
+        if(!self.spend()||logp<1||logp>15){self.good=false;return -1;}
+        const total=pow2(logp);const fs=self.frequency(total);if(fs<0){return -1;}
+        if(fs==total-1){if(!self.update(total-1,total,total)){return -1;}return 1;}
+        if(!self.update(0,total-1,total)){return -1;}return 0;
+    }
+    fn rawInternal(n:int32)->int64{
+        if(!self.good||n<0||n>25||n>self.raw.Len()*8-self.rawBits){return self.error();}
+        var result:int64=0;var factor:int64=1;
+        for i in 0..n{const bit=self.rawBits+i;const b=self.raw[self.raw.Len()-1-bit/8] as int64;const value=b/pow2(bit%8)%2;result+=value*factor;factor*=2;}
+        self.rawBits+=n;self.totalBits+=n as int64;return result;
+    }
+    pub fn ReadRawBits(n:int32)->int64{if(!self.spend()){return -1;}return self.rawInternal(n);}
+    fn smallUniform(total:int64)->int64{const fs=self.frequency(total);if(fs<0||!self.update(fs,fs+1,total)){return -1;}return fs;}
+    pub fn DecodeUniform(total:int64)->int64{
+        if(!self.spend()||total<1||total>4294967295){return self.error();}const bits=ilog(total-1);
+        if(bits<=8){return self.smallUniform(total);}
+        const shift=bits-8;const scale=pow2(shift);const hi=self.smallUniform((total-1)/scale+1);if(hi<0){return -1;}
+        const lo=self.rawInternal(shift);if(lo<0){return -1;}const result=hi*scale+lo;
+        // RFC allows reporting a corrupt uniform symbol instead of concealing.
+        if(result>=total){return self.error();}return result;
+    }
+}
+pub fn NewOpusEntropyReader(frame:bytes,maxOperations:int32)->OpusEntropyReader{
+    const valid=frame.Len()<=1275&&maxOperations>=1&&maxOperations<=1048576;
+    var owned=Bytes.New(0);if(valid){owned=frame.Slice(0,frame.Len());}
+    const r=new OpusEntropyReader{raw:owned,at:0,rem:0,rawBits:0,range:0,value:0,totalBits:0,operations:0,maxOperations:maxOperations,good:valid};r.start();return r;
+}

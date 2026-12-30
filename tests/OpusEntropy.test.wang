@@ -1,0 +1,30 @@
+import "../src/OpusEntropy.wang" as E;
+fn Expect(r:E.OpusEntropyReader,rng:int64,val:int64,front:int32,raw:int32,tell:int64,frac:int64){
+ Assert(r.Ok());AssertEq(r.Range(),rng);AssertEq(r.Value(),val);AssertEq(r.FrontBytes(),front);AssertEq(r.RawBitsUsed(),raw);AssertEq(r.TellBits(),tell);AssertEq(r.TellEighthBits(),frac);
+}
+@Test
+fn IndependentRfcIntegerTrace(){
+ const data=Crypto.HexDecodeBytes("12ab34cd56ef7890");const r=E.NewOpusEntropyReader(data,12);data[0]=255; // reader owns frame bytes
+ Expect(r,2147483648,1990878617,4,0,1,8);
+ const pdf:[int32]=[2,0,5,9];AssertEq(r.DecodePdf(pdf),0);Expect(r,268435456,111830425,4,0,4,32);
+ AssertEq(r.DecodeBitLogp(3),0);Expect(r,234881024,78275993,4,0,5,34);
+ AssertEq(r.DecodeIcdf(Crypto.HexDecodeBytes("0a0600"),4),2);Expect(r,88080384,78275993,4,0,6,45);
+ AssertEq(r.DecodeUniform(241),26);Expect(r,93562368,16307540,5,0,14,109);
+ AssertEq(r.DecodeUniform(8193),6800);Expect(r,185673984,89902728,6,6,27,213);
+ AssertEq(r.ReadRawBits(7),98);Expect(r,185673984,89902728,6,13,34,269);
+ const sparse:[int32]=[0,1,0,65534];AssertEq(r.DecodePdf(sparse),3);Expect(r,185657822,89902728,6,13,34,269);
+}
+@Test
+fn ExactVirtualZeroAndRawOverlap(){
+ const z=E.NewOpusEntropyReader(Bytes.New(0),2);Expect(z,2147483648,2147483647,0,0,1,8);AssertEq(z.DecodeUniform(2),0);Expect(z,1073741824,1073741823,0,0,2,16);AssertEq(z.ReadRawBits(1),-1);Assert(!z.Ok());
+ const o=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffff"),4);Expect(o,2147483648,0,4,0,1,8);AssertEq(o.ReadRawBits(8),255);Expect(o,2147483648,0,4,8,9,72);AssertEq(o.DecodeUniform(257),-1);Assert(!o.Ok());
+}
+@Test
+fn InvalidContextsBoundsAndOperationLimit(){
+ const raw=Crypto.HexDecodeBytes("01");const a=E.NewOpusEntropyReader(raw,1);AssertEq(a.ReadRawBits(0),0);AssertEq(a.DecodeUniform(1),-1);Assert(!a.Ok());
+ const z:[int32]=[0,0];const r=E.NewOpusEntropyReader(raw,5);AssertEq(r.DecodePdf(z),-1);Assert(!r.Ok());
+ const over:[int32]=[65535,1];const b=E.NewOpusEntropyReader(raw,5);AssertEq(b.DecodePdf(over),-1);Assert(!b.Ok());
+ const c=E.NewOpusEntropyReader(raw,5);AssertEq(c.DecodeIcdf(Crypto.HexDecodeBytes("010200"),2),-1);Assert(!c.Ok());
+ const d=E.NewOpusEntropyReader(raw,5);AssertEq(d.DecodeUniform(4294967296),-1);Assert(!d.Ok());
+ Assert(!E.NewOpusEntropyReader(Bytes.New(1276),4).Ok());Assert(!E.NewOpusEntropyReader(raw,0).Ok());
+}

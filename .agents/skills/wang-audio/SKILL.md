@@ -72,3 +72,5 @@ Development `DecodeFlac24` and `DecodeFlac24Window` admit signed PCM24 fixed/var
 - v0.6.0 exact official Mac ARM64 stock0 source strict zero, all20 files/64 cases each Source/WBC/native. Keep capture sample-clock/generation consent separate from devices and encoded packet mux separate from codec DSP; no general FFmpeg replacement or realtime assertion.
 
 Development raw `ConvertQ31ToPcm16LE` and `ConvertPcm16LEToQ31` preserve frame/channel/rate metadata and exact little-endian raw width conversion, no WAVE-header extraction or hidden resampling/dither. Actual two direct+two public tests each Source/WBC/native strict0.
+
+Development `NewOpusEntropyReader` RFC6716 §4.1 bounded frame and operation count, exact range/PDF/iCDF/logp/uniform/raw/tell state. Actual3+1 each mode and independent synthetic integer oracle. No CELT/SILK/PCM decoding, external runtime or device.

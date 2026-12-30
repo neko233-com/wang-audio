@@ -1,0 +1,5 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicEntropyExactStateNoPcm(){
+ const r=Audio.NewOpusEntropyReader(Crypto.HexDecodeBytes("12ab34cd56ef7890"),5);Assert(r.Ok());AssertEq(r.Range(),2147483648);AssertEq(r.TellBits(),1);const pdf:[int32]=[2,0,5,9];AssertEq(r.DecodePdf(pdf),0);AssertEq(r.TellEighthBits(),32);AssertEq(r.DecodeBitLogp(3),0);AssertEq(r.Range(),234881024);AssertEq(r.Value(),78275993);
+}

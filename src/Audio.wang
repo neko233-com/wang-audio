@@ -4,6 +4,7 @@ import "PcmConvert.wang" as PcmCodec;
 import "CaptureMixer.wang" as CaptureCodec;
 import "WavAdpcm.wang" as ImaCodec;
 import "G711.wang" as VoiceCodec;
+import "OpusEntropy.wang" as OpusEntropyCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -249,3 +250,6 @@ pub fn NewOggIncrementalMux(serial:int64,maxOutputBytes:int32,maxPages:int32,max
 // Direct raw little-endian sample widths; preserve channel/rate metadata.
 pub fn ConvertQ31ToPcm16LE(samples:bytes,channels:int32,rate:int32,maxOutputBytes:int32)->PcmCodec.PcmResult{return PcmCodec.ConvertQ31ToPcm16LE(samples,channels,rate,maxOutputBytes);}
 pub fn ConvertPcm16LEToQ31(samples:bytes,channels:int32,rate:int32,maxOutputBytes:int32)->PcmCodec.PcmResult{return PcmCodec.ConvertPcm16LEToQ31(samples,channels,rate,maxOutputBytes);}
+
+// One bounded frame entropy primitive only, not Opus PCM decoding.
+pub fn NewOpusEntropyReader(frame:bytes,maxOperations:int32)->OpusEntropyCodec.OpusEntropyReader{return OpusEntropyCodec.NewOpusEntropyReader(frame,maxOperations);}
