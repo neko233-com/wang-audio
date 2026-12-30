@@ -1,0 +1,6 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkExcitationBeforePrediction(){
+ const reader=Audio.NewOpusEntropyReader(Bytes.New(16),12);const counts=Audio.DecodeSilkPulseCounts(reader,0,8000,10);const loc=Audio.DecodeSilkPulseLocations(reader,counts,80);const mag=Audio.DecodeSilkExcitationLsbs(reader,counts,loc,320);const raw=Audio.DecodeSilkExcitationSigns(reader,counts,mag,0,0,320);Assert(raw.Ok);AssertEq(reader.TellEighthBits(),80);
+ const x=Audio.ReconstructSilkExcitationQ23(counts,raw,0,0,0,320);Assert(x.Ok);AssertEq(x.Samples,80);AssertEq(x.FinalSeed,4129901584);AssertEq(Crypto.HexEncode(x.Data),"19000000e7ffffffe7ffffffe7ffffff1900000019000000e7ffffff1900000019000000e7ffffff19000000e7ffffffe7ffffffe7ffffff1900000019000000e7ffffff1900000019000000190000001900000019000000e7ffffff1900000019000000190000001900000019000000e7ffffff19000000e7ffffffe7ffffff19000000190000001900000019000000190000001900000019000000e7ffffffe7ffffffe7ffffff19000000e7ffffff190000001900000019000000e7ffffffe7ffffff19000000e7ffffffe7ffffffe7ffffff1900000019000000e7ffffff19000000e7ffffffe7ffffff19000000e7ffffff1900000019000000e7ffffff19000000e7ffffffe7ffffffe7ffffffe7ffffff19000000e7ffffffe7ffffffe7ffffffe7ffffffe7ffffffe7ffffffe7ffffff1900000019000000e7ffffff");Assert(!Audio.ReconstructSilkExcitationQ23(counts,raw,0,0,0,319).Ok);AssertEq(reader.TellEighthBits(),80);
+}

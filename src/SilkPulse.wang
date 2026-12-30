@@ -94,3 +94,31 @@ pub fn DecodeSilkExcitationSigns(reader:Entropy.OpusEntropyReader,counts:SilkPul
   for k in 0..16{const index=b*16+k;var v=Binary.read_signed_le(magnitude.Data,index*4,4);if(v!=0){const sign=reader.DecodeIcdf(pdf,8);if(sign<0||sign>1){return NoRaw();}if(sign==0){v= -v;}}Binary.write_signed_le(out,index*4,4,v);}
  }return new SilkRawExcitation{Ok:true,Samples:counts.Samples,PaddedSamples:counts.PaddedSamples,Data:out};
 }
+
+// RFC6716 section 4.2.7.8.6 Table53; exact signed Q23 excitation, NOT PCM.
+pub class SilkQ23Excitation{Ok:bool;Samples:int32;FinalSeed:int64;Data:bytes;}
+fn NoQ23()->SilkQ23Excitation{return new SilkQ23Excitation{Ok:false,Samples:0,FinalSeed:0,Data:Bytes.New(0)};}
+fn ValidRaw(counts:SilkPulseCounts,raw:SilkRawExcitation)->bool{
+ if(!ValidCounts(counts)||!raw.Ok||raw.Samples!=counts.Samples||raw.PaddedSamples!=counts.PaddedSamples||raw.Data.Len()!=counts.PaddedSamples*4){return false;}
+ for b in 0..counts.BlockCount{const extra=counts.Data[b*2+1] as int32;var scale:int64=1;for j in 0..extra{scale*=2;}var pulses:int64=0;
+  for k in 0..16{const v=Binary.read_signed_le(raw.Data,(b*16+k)*4,4);const m=Math.Iabs(v);if(m>=17*scale){return false;}pulses+=m/scale;}
+  if(pulses!=counts.Data[b*2] as int64){return false;}
+ }return true;
+}
+fn ExcitationOffset(signalType:int32,offsetType:int32)->int64{if(offsetType==1){if(signalType==2){return 25;}return 60;}if(signalType==2){return 8;}return 25;}
+fn ExcitationValue(raw:int64,offset:int64,advancedSeed:int64)->int64{
+ var v=raw*256+offset;if(raw>0){v-=20;}else if(raw<0){v+=20;}
+ if(advancedSeed>=2147483648){return -v;}return v;
+}
+// All parsed coefficients, including MB padding, must agree with the exact
+// shell counts; only actual samples advance the signed-inversion LCG.
+// Reject any actual output outside signed 23 bits before output allocation.
+// A second bounded pass writes the complete detached result without clipping.
+pub fn ReconstructSilkExcitationQ23(counts:SilkPulseCounts,raw:SilkRawExcitation,signalType:int32,offsetType:int32,initialSeed:int32,maxOutputBytes:int32)->SilkQ23Excitation{
+ if(signalType<0||signalType>2||offsetType<0||offsetType>1||initialSeed<0||initialSeed>3||!ValidRaw(counts,raw)||maxOutputBytes<counts.Samples*4||maxOutputBytes>1280){return NoQ23();}
+ const offset=ExcitationOffset(signalType,offsetType);var seed=initialSeed as int64;
+ for i in 0..counts.Samples{const x=Binary.read_signed_le(raw.Data,i*4,4);seed=(196314165*seed+907633515)%4294967296;const v=ExcitationValue(x,offset,seed);if(v< -4194304||v>4194303){return NoQ23();}seed=(seed+x+4294967296)%4294967296;}
+ const finalSeed=seed;seed=initialSeed as int64;const out=Bytes.New(counts.Samples*4);
+ for i in 0..counts.Samples{const x=Binary.read_signed_le(raw.Data,i*4,4);seed=(196314165*seed+907633515)%4294967296;Binary.write_signed_le(out,i*4,4,ExcitationValue(x,offset,seed));seed=(seed+x+4294967296)%4294967296;}
+ return new SilkQ23Excitation{Ok:true,Samples:counts.Samples,FinalSeed:finalSeed,Data:out};
+}

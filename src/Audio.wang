@@ -286,3 +286,6 @@ pub fn DecodeSilkPulseLocations(reader:OpusEntropyCodec.OpusEntropyReader,counts
 // SILK raw integer coefficient reconstruction metadata; no PCM synthesis.
 pub fn DecodeSilkExcitationLsbs(reader:OpusEntropyCodec.OpusEntropyReader,counts:SilkPulseCodec.SilkPulseCounts,locations:SilkPulseCodec.SilkPulseLocations,maxOutputBytes:int32)->SilkPulseCodec.SilkMagnitude{return SilkPulseCodec.DecodeSilkExcitationLsbs(reader,counts,locations,maxOutputBytes);}
 pub fn DecodeSilkExcitationSigns(reader:OpusEntropyCodec.OpusEntropyReader,counts:SilkPulseCodec.SilkPulseCounts,magnitude:SilkPulseCodec.SilkMagnitude,signalType:int32,offsetType:int32,maxOutputBytes:int32)->SilkPulseCodec.SilkRawExcitation{return SilkPulseCodec.DecodeSilkExcitationSigns(reader,counts,magnitude,signalType,offsetType,maxOutputBytes);}
+
+// RFC SILK complete raw excitation to signed Q23 arithmetic, not PCM.
+pub fn ReconstructSilkExcitationQ23(counts:SilkPulseCodec.SilkPulseCounts,raw:SilkPulseCodec.SilkRawExcitation,signalType:int32,offsetType:int32,initialSeed:int32,maxOutputBytes:int32)->SilkPulseCodec.SilkQ23Excitation{return SilkPulseCodec.ReconstructSilkExcitationQ23(counts,raw,signalType,offsetType,initialSeed,maxOutputBytes);}
