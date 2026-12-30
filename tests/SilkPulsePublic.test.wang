@@ -1,0 +1,5 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkCountMetadata(){
+ const r=Audio.NewOpusEntropyReader(Bytes.New(16),15);const before=r.TellEighthBits();Assert(!Audio.DecodeSilkPulseCounts(r,0,48000,10).Ok);AssertEq(r.TellEighthBits(),before);const c=Audio.DecodeSilkPulseCounts(r,0,8000,10);Assert(c.Ok);AssertEq(c.RateLevel,0);AssertEq(c.BlockCount,5);AssertEq(Crypto.HexEncode(c.Data),"00000000000000000000");AssertEq(r.TellEighthBits(),80);
+}

@@ -1,0 +1,37 @@
+// RFC6716 §4.2.7.8.1–2 tables44–46: SILK rate level and all shell block
+// pulse-count/extra-LSB metadata only. Caller supplies already decoded
+// signal type and one internal SILK frame geometry. No shell locations,
+// actual LSB/sign decode, excitation, LPC/LTP or PCM.
+import "OpusEntropy.wang" as Entropy;
+fn RatePdf(voiced:bool)->[int32]{if(voiced){return [33,30,36,17,34,49,18,21,18];}return [15,51,12,46,45,13,33,27,14];}
+fn CountPdf(level:int32)->[int32]{
+ if(level==0){return [131,74,25,8,3,3,1,1,1,1,1,1,1,1,1,1,1,1];}
+ if(level==1){return [58,93,60,23,7,3,1,1,1,1,1,1,1,1,1,1,1,1];}
+ if(level==2){return [43,51,46,33,24,16,11,8,6,3,3,3,2,1,1,2,1,2];}
+ if(level==3){return [17,52,71,57,31,12,5,1,1,1,1,1,1,1,1,1,1,1];}
+ if(level==4){return [6,21,41,53,49,35,21,11,6,3,2,2,1,1,1,1,1,1];}
+ if(level==5){return [7,14,22,28,29,28,25,20,17,13,11,9,7,5,4,4,3,10];}
+ if(level==6){return [2,5,14,29,42,46,41,31,19,11,6,3,2,1,1,1,1,1];}
+ if(level==7){return [1,2,4,10,19,29,35,37,34,28,20,14,8,5,4,2,2,2];}
+ if(level==8){return [1,2,2,5,9,14,20,24,27,28,26,23,20,15,11,8,6,15];}
+ if(level==9){return [1,1,1,6,27,58,56,39,25,14,10,6,3,3,2,1,1,2];}
+ if(level==10){return [2,1,6,27,58,56,39,25,14,10,6,3,3,2,1,1,2,0];}
+ return [];
+}
+pub class SilkPulseCounts{Ok:bool;RateLevel:int32;Samples:int32;PaddedSamples:int32;BlockCount:int32;TotalPulses:int32;TotalExtraBits:int32;Data:bytes;}
+fn Bad()->SilkPulseCounts{return new SilkPulseCounts{Ok:false,RateLevel:-1,Samples:0,PaddedSamples:0,BlockCount:0,TotalPulses:0,TotalExtraBits:0,Data:Bytes.New(0)};}
+// Data is two unsigned bytes per shell block: pulse count and extra bits
+// PER coefficient, ordered across all blocks before any location decode.
+// Invalid frame metadata refuses without consuming entropy. Reader budget
+// failure is terminal (no partial block vector or transactional rewind).
+pub fn DecodeSilkPulseCounts(reader:Entropy.OpusEntropyReader,signalType:int32,rate:int32,durationMs:int32)->SilkPulseCounts{
+    if(!reader.Ok()||signalType<0||signalType>2||(rate!=8000&&rate!=12000&&rate!=16000)||(durationMs!=10&&durationMs!=20)){return Bad();}
+    const samples=rate*durationMs/1000;const blocks=(samples+15)/16;if(blocks<5||blocks>20){return Bad();}
+    const level=reader.DecodePdf(RatePdf(signalType==2));if(level<0||level>8){return Bad();}
+    const initial=CountPdf(level);const ext=CountPdf(9);const last=CountPdf(10);const out=Bytes.New(blocks*2);var pulseTotal:int32=0;var extraTotal:int32=0;
+    for i in 0..blocks{var c=reader.DecodePdf(initial);if(c<0||c>17){return Bad();}var extra:int32=0;
+        while(c==17&&extra<10){extra+=1;if(extra==10){c=reader.DecodePdf(last);}else{c=reader.DecodePdf(ext);}if(c<0||c>17){return Bad();}}
+        if(c>16){return Bad();}out[i*2]=c;out[i*2+1]=extra;pulseTotal+=c;extraTotal+=extra*16;
+    }
+    return new SilkPulseCounts{Ok:true,RateLevel:level,Samples:samples,PaddedSamples:blocks*16,BlockCount:blocks,TotalPulses:pulseTotal,TotalExtraBits:extraTotal,Data:out};
+}

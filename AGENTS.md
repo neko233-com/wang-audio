@@ -48,3 +48,5 @@
 - `Q31BandlimitedStream` shares exact batch table selector, fixed carry48/24 future delay, detached output and generation-checked Feed/Finish/Cancel/Reset; preserve no consumption on output-budget failure and split byte equality. No realtime claim.
 
 - `InverseMdctFftQ30` mathematical reference-equivalent bounded mixed-radix 2N FFT. Retain direct reference and independent full dense/sparse numeric vectors, explicit term/workspace cap, test-only microbenchmark scope. Do not imply packet decoder, realtime or process allocation guarantee.
+
+- SILK rate level and shell pulse counts (development) exact bounded RFC primitive; preserve independent byte/state and metadata refusal; no packet PCM claim.

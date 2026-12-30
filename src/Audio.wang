@@ -7,6 +7,7 @@ import "G711.wang" as VoiceCodec;
 import "OpusEntropy.wang" as OpusEntropyCodec;
 import "OpusPvq.wang" as OpusPvqCodec;
 import "CeltMath.wang" as CeltMathCodec;
+import "SilkPulse.wang" as SilkPulseCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -275,3 +276,6 @@ pub fn NewQ31BandlimitedStream(channels:int32,fromRate:int32,toRate:int32,maxTot
 
 // Mixed-radix exact mathematical inverse transform, separate from codec decode.
 pub fn InverseOpusMdctFftQ30(coefficients:bytes,n:int32,maxOutputBytes:int32,maxWorkspaceBytes:int32,maxTransformWork:int64)->CeltMathCodec.CeltVector{return CeltMathCodec.InverseMdctFftQ30(coefficients,n,maxOutputBytes,maxWorkspaceBytes,maxTransformWork);}
+
+// SILK range-coded rate level and shell pulse metadata only.
+pub fn DecodeSilkPulseCounts(reader:OpusEntropyCodec.OpusEntropyReader,signalType:int32,rate:int32,durationMs:int32)->SilkPulseCodec.SilkPulseCounts{return SilkPulseCodec.DecodeSilkPulseCounts(reader,signalType,rate,durationMs);}

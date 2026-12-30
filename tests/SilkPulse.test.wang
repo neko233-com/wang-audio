@@ -1,0 +1,16 @@
+import "../src/SilkPulse.wang" as S;
+import "../src/OpusEntropy.wang" as E;
+@Test
+fn ExactRateAndShellCountsIndependent(){
+ const r=E.NewOpusEntropyReader(Bytes.New(16),15);const v=S.DecodeSilkPulseCounts(r,0,8000,10);Assert(v.Ok);AssertEq(v.RateLevel,0);AssertEq(v.Samples,80);AssertEq(v.PaddedSamples,80);AssertEq(v.BlockCount,5);AssertEq(Crypto.HexEncode(v.Data),"00000000000000000000");AssertEq(v.TotalPulses,0);AssertEq(v.TotalExtraBits,0);AssertEq(r.Range(),1130270720);AssertEq(r.Value(),1130270719);AssertEq(r.TellEighthBits(),80);
+ const m=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("12ab34cd56ef789012ab34cd56ef789012ab34cd56ef789012ab34cd56ef789012ab34cd56ef789012ab34cd56ef789012ab34cd56ef789012ab34cd56ef7890"),20);const x=S.DecodeSilkPulseCounts(m,2,12000,10);Assert(x.Ok);AssertEq(x.Samples,120);AssertEq(x.PaddedSamples,128);AssertEq(x.BlockCount,8);AssertEq(x.RateLevel,0);AssertEq(x.TotalPulses,6);AssertEq(Crypto.HexEncode(x.Data),"01000000000001000100010000000200");AssertEq(m.Range(),1657446400);AssertEq(m.Value(),96543112);AssertEq(m.TellEighthBits(),139);
+}
+@Test
+fn EscapeTenAndFinalZeroProbability(){
+ const raw=Bytes.New(256);for i in 0..256{raw[i]=255;}const r=E.NewOpusEntropyReader(raw,221);const x=S.DecodeSilkPulseCounts(r,2,16000,20);Assert(x.Ok);AssertEq(x.RateLevel,8);AssertEq(x.BlockCount,20);AssertEq(x.Samples,320);AssertEq(x.TotalPulses,320);AssertEq(x.TotalExtraBits,3200);for i in 0..20{AssertEq(x.Data[i*2],16);AssertEq(x.Data[i*2+1],10);}AssertEq(r.Range(),41525248);AssertEq(r.Value(),0);AssertEq(r.FrontBytes(),189);AssertEq(r.TellBits(),1487);AssertEq(r.TellEighthBits(),11894);
+ const bad=E.NewOpusEntropyReader(raw,220);const z=S.DecodeSilkPulseCounts(bad,2,16000,20);Assert(!z.Ok);AssertEq(z.Data.Len(),0);Assert(!bad.Ok());
+}
+@Test
+fn MetadataRefusalNoEntropyEffect(){
+ const r=E.NewOpusEntropyReader(Bytes.New(16),20);const b=r.TellBits();Assert(!S.DecodeSilkPulseCounts(r,-1,8000,10).Ok);Assert(!S.DecodeSilkPulseCounts(r,3,8000,10).Ok);Assert(!S.DecodeSilkPulseCounts(r,0,48000,20).Ok);Assert(!S.DecodeSilkPulseCounts(r,0,8000,40).Ok);AssertEq(r.TellBits(),b);Assert(r.Ok());Assert(S.DecodeSilkPulseCounts(r,1,8000,10).Ok);
+}
