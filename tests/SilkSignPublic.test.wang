@@ -1,0 +1,5 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkRawZeroCoefficients(){
+ const r=Audio.NewOpusEntropyReader(Bytes.New(16),12);const c=Audio.DecodeSilkPulseCounts(r,0,8000,10);const l=Audio.DecodeSilkPulseLocations(r,c,80);const t=r.TellEighthBits();const m=Audio.DecodeSilkExcitationLsbs(r,c,l,320);Assert(m.Ok);const z=Audio.DecodeSilkExcitationSigns(r,c,m,0,0,320);Assert(z.Ok);AssertEq(z.Samples,80);AssertEq(z.Data.Len(),320);AssertEq(r.TellEighthBits(),t);for i in 0..320{AssertEq(z.Data[i],0);}
+}

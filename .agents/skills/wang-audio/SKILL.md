@@ -92,3 +92,5 @@ Development `InverseOpusMdctFftQ30` same explicit unwindowed2/N Q30 math, 15×2^
 ## SILK rate level and shell pulse counts (development) Actual standalone strict28/2 zero3×3, package strict360/16 zero public1×3. No PCM/external runtime.
 
 ## SILK shell pulse locations (development) Actual standalone strict32/2 zero2×3, package strict365/16 zero public1×3. No PCM/external runtime.
+
+## SILK raw signed excitation coefficients (development) Actual standalone strict88/3 zero2×3, package strict374/16 zero public1×3. No PCM/external runtime.

@@ -3,6 +3,7 @@
 // signal type and one internal SILK frame geometry. No shell locations,
 // actual LSB/sign decode, excitation, LPC/LTP or PCM.
 import "OpusEntropy.wang" as Entropy;
+import Binary;
 fn RatePdf(voiced:bool)->[int32]{if(voiced){return [33,30,36,17,34,49,18,21,18];}return [15,51,12,46,45,13,33,27,14];}
 fn CountPdf(level:int32)->[int32]{
  if(level==0){return [131,74,25,8,3,3,1,1,1,1,1,1,1,1,1,1,1,1];}
@@ -61,4 +62,35 @@ pub fn DecodeSilkPulseLocations(reader:Entropy.OpusEntropyReader,counts:SilkPuls
             if(left>0){if(top>=5){return NoLocations();}stack[top*3]=pos;stack[top*3+1]=half;stack[top*3+2]=left;top+=1;}
         }
     }return new SilkPulseLocations{Ok:true,Samples:counts.Samples,PaddedSamples:counts.PaddedSamples,Data:out};
+}
+
+// RFC6716 Table51/52. Separate LSB pass for every coefficient including
+// 10ms MB padding, then sign pass for nonzero magnitudes only.
+pub class SilkMagnitude{Ok:bool;Samples:int32;PaddedSamples:int32;Data:bytes;}
+fn NoMagnitude()->SilkMagnitude{return new SilkMagnitude{Ok:false,Samples:0,PaddedSamples:0,Data:Bytes.New(0)};}
+fn ValidLocations(counts:SilkPulseCounts,locations:SilkPulseLocations)->bool{
+ if(!ValidCounts(counts)||!locations.Ok||locations.Samples!=counts.Samples||locations.PaddedSamples!=counts.PaddedSamples||locations.Data.Len()!=counts.PaddedSamples){return false;}
+ for b in 0..counts.BlockCount{var sum:int32=0;for k in 0..16{const v=locations.Data[b*16+k] as int32;if(v>16){return false;}sum+=v;}if(sum!=counts.Data[b*2] as int32){return false;}}return true;
+}
+pub fn DecodeSilkExcitationLsbs(reader:Entropy.OpusEntropyReader,counts:SilkPulseCounts,locations:SilkPulseLocations,maxOutputBytes:int32)->SilkMagnitude{
+ if(!reader.Ok()||!ValidLocations(counts,locations)||maxOutputBytes<counts.PaddedSamples*4||maxOutputBytes>1280){return NoMagnitude();}
+ const pdf:[int32]=[136,120];const out=Bytes.New(counts.PaddedSamples*4);
+ for b in 0..counts.BlockCount{const extra=counts.Data[b*2+1] as int32;for k in 0..16{const at=b*16+k;var v=locations.Data[at] as int32;for j in 0..extra{const bit=reader.DecodePdf(pdf);if(bit<0||bit>1){return NoMagnitude();}v=v*2+bit;}Binary.write_signed_le(out,at*4,4,v as int64);}}
+ return new SilkMagnitude{Ok:true,Samples:counts.Samples,PaddedSamples:counts.PaddedSamples,Data:out};
+}
+fn SignTables()->bytes{return Crypto.HexDecodeBytes("fe00310043004d0052005d006300c6000b00120018001f0024002d00ff002e0042004e0057005e006800d0000e00150020002a0033004200ff005e0068006d00700073007600f80035004500500058005f006600");}
+fn ValidMagnitude(counts:SilkPulseCounts,magnitude:SilkMagnitude)->bool{
+ if(!ValidCounts(counts)||!magnitude.Ok||magnitude.Samples!=counts.Samples||magnitude.PaddedSamples!=counts.PaddedSamples||magnitude.Data.Len()!=counts.PaddedSamples*4){return false;}
+ for b in 0..counts.BlockCount{const extra=counts.Data[b*2+1] as int32;var scale:int64=1;for j in 0..extra{scale*=2;}var pulses:int64=0;for k in 0..16{const v=Binary.read_signed_le(magnitude.Data,(b*16+k)*4,4);if(v<0||v>=17*scale){return false;}pulses+=v/scale;}if(pulses!=counts.Data[b*2] as int64){return false;}}return true;
+}
+pub class SilkRawExcitation{Ok:bool;Samples:int32;PaddedSamples:int32;Data:bytes;}
+fn NoRaw()->SilkRawExcitation{return new SilkRawExcitation{Ok:false,Samples:0,PaddedSamples:0,Data:Bytes.New(0)};}
+// Raw signed excitation coefficients including parsed MB padding. Not
+// quantization-offset/LCG excitation synthesis, LTP/LPC or PCM.
+pub fn DecodeSilkExcitationSigns(reader:Entropy.OpusEntropyReader,counts:SilkPulseCounts,magnitude:SilkMagnitude,signalType:int32,offsetType:int32,maxOutputBytes:int32)->SilkRawExcitation{
+ if(!reader.Ok()||signalType<0||signalType>2||offsetType<0||offsetType>1||!ValidMagnitude(counts,magnitude)||maxOutputBytes<counts.PaddedSamples*4||maxOutputBytes>1280){return NoRaw();}
+ const table=SignTables();const out=Bytes.New(counts.PaddedSamples*4);
+ for b in 0..counts.BlockCount{var n=counts.Data[b*2] as int32;if(n>6){n=6;}const at=(signalType*14+offsetType*7+n)*2;const pdf=table.Slice(at,at+2);
+  for k in 0..16{const index=b*16+k;var v=Binary.read_signed_le(magnitude.Data,index*4,4);if(v!=0){const sign=reader.DecodeIcdf(pdf,8);if(sign<0||sign>1){return NoRaw();}if(sign==0){v= -v;}}Binary.write_signed_le(out,index*4,4,v);}
+ }return new SilkRawExcitation{Ok:true,Samples:counts.Samples,PaddedSamples:counts.PaddedSamples,Data:out};
 }

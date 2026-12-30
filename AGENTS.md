@@ -52,3 +52,5 @@
 - SILK rate level and shell pulse counts (development) exact bounded RFC primitive; preserve independent byte/state and metadata refusal; no packet PCM claim.
 
 - SILK shell pulse locations (development) exact bounded RFC primitive; preserve independent byte/state and metadata refusal; no packet PCM claim.
+
+- SILK raw signed excitation coefficients (development) exact bounded RFC primitive; preserve independent byte/state and metadata refusal; no packet PCM claim.
