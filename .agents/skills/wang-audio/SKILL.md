@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.7.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.8.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -94,3 +94,5 @@ Development `InverseOpusMdctFftQ30` same explicit unwindowed2/N Q30 math, 15×2^
 ## SILK shell pulse locations (development) Actual standalone strict32/2 zero2×3, package strict365/16 zero public1×3. No PCM/external runtime.
 
 ## SILK raw signed excitation coefficients (development) Actual standalone strict88/3 zero2×3, package strict374/16 zero public1×3. No PCM/external runtime.
+
+- v0.8.0 exact official Mac ARM64 stock0 strict 374/16 zero, 38 files/99 each Source/WBC/native. CELT codebook/normalization/window/IMDCT math, Q31 batch-equivalent filtered stream, SILK raw pulse counts/locations/LSB/sign only; no complete Opus PCM, external runtime or physical/realtime claim. Independent installed consumer separately required.
