@@ -61,7 +61,7 @@ CWANG=0 wang test --native tests/*.test.wang
 
 官方 Wang1.0.11 Mac ARM64 stock0 集成 v0.5.0 严格零诊断，10份测试各36/36 Source VM/WBC/Native，含新增LPC、声道去相关、公共增量生命周期。无硬件、并发回调、实时性能或外部进程运行时认证。
 
-开发版 `DecodeFlac24`/`DecodeFlac24Window` 与现有16位入口支持有界固定/可变块（可变块要求STREAMINFO最小最大值不同），规范连续帧/样本编号，短末块，25位side中间值与24位Q31精确×256，已知MD5按3字节有符号小端交错校验。仍要求已知正样本数、单/双声道，不宣称PCM24编码、其余位宽或流式随机读取。官方独立14项测试各Source VM/WBC/Native通过（原12+两组16/24变块控制）。
+开发版 `DecodeFlac24`/`DecodeFlac24Window` 与现有16位入口支持有界固定/可变块（可变块要求STREAMINFO最小最大值不同），规范连续帧/样本编号，短末块，25位side中间值与24位Q31精确×256，已知MD5按3字节有符号小端交错校验。仍要求已知正样本数、单/双声道，不宣称其余位宽或流式随机读取；PCM24编码范围见下。官方独立14项测试各Source VM/WBC/Native通过（原12+两组16/24变块控制）。
 
 公共入口严格所有权零诊断，4项各Source/WBC/Native通过。独立合成变块16/24位文件经开发专用FFmpeg对照解码，652/978字节PCM与数学参考逐字节相同；无外部程序运行时、设备或实时性能承诺。
 
@@ -78,3 +78,7 @@ CWANG=0 wang test --native tests/*.test.wang
 `NewCaptureMixer` 所有者同步控制48kHz有符号Q31小端单/双声道输入、双声道输出。单调CaptureUs微秒映射最近采样序号，精确FirstFrame/48000与Frames/48000不累计时间误差。扬声器/系统(1)与麦克风(2)独立授权，generation/epoch、序号、时间戳与Q16增益；换授权清空旧数据，拒旧代/授权前输入。小漂移按调用方容差对齐，大正间隙明确计数并输出缺失静音，重叠/迟到/溢出拒绝；不是自动速率校准。固定环≤65536帧、输入≤64KiB、输出watermark与预算，饱和混音。Cancel清空，Reset换代且不继承授权。官方Mac ARM64 Wang1.0.11 stock0严格零诊断，独立3项各Source/WBC/Native通过。无设备捕获、并发回调、实时性能或编码/网络承诺。
 
 公共入口严格所有权零诊断，1项各Source/WBC/Native通过。
+
+## FLAC PCM24编码
+
+`EncodeFlac24` 与16位共用有界固定块constant/verbatim编码，单/双声道Q31严格256倍数对齐，规范帧头/CRC及有符号3字节交错小端MD5。非预测压缩编码。官方Mac ARM64 Wang1.0.11 stock0严格零诊断，15项编解码、5项公共入口各Source/WBC/Native通过。独立72字节合成FLAC经维护者专用FFmpeg解码精确30字节PCM，无运行时外部依赖或设备。

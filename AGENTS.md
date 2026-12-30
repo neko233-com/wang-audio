@@ -25,8 +25,10 @@
 
 - `NewOggPageAssembler` and `NewOggIncrementalDemux` are synchronous bounded generation-owned streaming framing. All complete-page CRC/sequence/granule/budget checks before demux state effects; malformed retry, zero-lace continuation, explicit cancel/reset; no external media process or hardware claim.
 
-- Development FLAC PCM24 and variable-block decoder validates declared prior count, strictly ordered canonical sample index and bounded frame geometry; digest extracts exact signed little-endian 3 bytes from Q31. Encoder remains PCM16 constant/verbatim until independent qualification.
+- Development FLAC PCM24 and variable-block decoder validates declared prior count, strictly ordered canonical sample index and bounded frame geometry; digest extracts exact signed little-endian 3 bytes from Q31. Encoder supports exact PCM16/24 constant/verbatim only.
 
 - Exact Q31 conversion is separate from codec/container: mono/stereo, checked budgets, linear preview only vs explicit 48-tap four-profile FIR. `NewQ31LinearStream` bounded generation and no-consumption backpressure; no claimed high-quality streaming/hardware. Coefficients generated independently by `scripts/ResampleReference.py`.
 
 - `CaptureMixer` is an owner-local recording sample-clock/mix boundary only. Host authorization remains separate; use exact generation/route-epoch consent and sample-index timebase, no hidden capture/resampler or cross-thread promise.
+
+- `EncodeFlac24` exact Q31 alignment×256, fixed constant/verbatim, checked CRC and signed3-byte PCM MD5. No predictor encoder claim; independently synthetic byte oracle.

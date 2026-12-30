@@ -1,4 +1,4 @@
-// Independent FLAC RFC 9639 bounded fixed/variable block PCM16/24 decoder; PCM16 encoder.
+// Independent FLAC RFC 9639 bounded fixed/variable block PCM16/24 decoder; PCM16/24 constant/verbatim encoder.
 // No third-party codec source, external process, system audio API or native dependency.
 import Binary;
 import "FlacMd5.wang" as FlacMd5;
@@ -70,23 +70,24 @@ fn constantChannel(samples:bytes,start:int32,block:int32,ch:int32,channels:int32
     for i in 1..block{if(Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)!=initial){return false;}}
     return true;
 }
-fn frameBytes(samples:bytes,start:int32,block:int32,frame:int32,channels:int32)->int32{
+fn frameBytes(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,sampleWidth:int32)->int32{
     var total:int32=9+numberWidth(frame);
-    for ch in 0..channels{if(constantChannel(samples,start,block,ch,channels)){total+=3;}else{total+=1+block*2;}}
+    for ch in 0..channels{if(constantChannel(samples,start,block,ch,channels)){total+=1+sampleWidth;}else{total+=1+block*sampleWidth;}}
     return total;
 }
-// Exact PCM16 input encoded as interleaved Q31. Non-PCM16-aligned input refuses
-// instead of silently making a lossy file. STREAMINFO checksum is computed from the exact PCM16 bytes.
-pub fn EncodeFlac16(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32)->FlacBuffer{
+// Exact PCM16/24 input encoded as interleaved Q31. Unaligned input refuses
+// instead of silently making a lossy file. STREAMINFO checksum is computed from the exact PCM bytes.
+fn encodeFlac(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,bits:int32)->FlacBuffer{
+    const sampleWidth=bits/8;const scale=power2(32-bits);var depthCode:int32=8;if(bits==24){depthCode=12;}
     const rateCode=commonRateCode(rate);
     if(rateCode==0||channels<1||channels>2||samples.Len()<4*channels||samples.Len()>67108864||samples.Len()%(4*channels)!=0||maxOutputBytes<42){return rejected();}
     const frames=samples.Len()/(4*channels);
-    for i in 0..samples.Len()/4{if(Binary.read_signed_le(samples,i*4,4)%65536!=0){return rejected();}}
+    for i in 0..samples.Len()/4{if(Binary.read_signed_le(samples,i*4,4)%scale!=0){return rejected();}}
     const fixedBlock:int32=4096;var frame:int32=0;var start:int32=0;var total:int64=42;
     var minFrame:int32=16777215;var maxFrame:int32=0;
     while(start<frames){
         var block=frames-start;if(block>fixedBlock){block=fixedBlock;}
-        const size=frameBytes(samples,start,block,frame,channels);total+=size as int64;
+        const size=frameBytes(samples,start,block,frame,channels,sampleWidth);total+=size as int64;
         if(total>maxOutputBytes as int64||total>67108864){return rejected();}
         if(size<minFrame){minFrame=size;}if(size>maxFrame){maxFrame=size;}
         start+=block;frame+=1;
@@ -95,23 +96,23 @@ pub fn EncodeFlac16(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32
     Binary.write_be(out,0,4,0x664c6143);out[4]=128;Binary.write_be(out,5,3,34);
     Binary.write_be(out,8,2,fixedBlock as int64);Binary.write_be(out,10,2,fixedBlock as int64);
     Binary.write_be(out,12,3,minFrame as int64);Binary.write_be(out,15,3,maxFrame as int64);
-    const format=(rate as int64)*17592186044416+(channels as int64-1)*2199023255552+15*68719476736+frames as int64;
+    const format=(rate as int64)*17592186044416+(channels as int64-1)*2199023255552+(bits as int64-1)*68719476736+frames as int64;
     Binary.write_be(out,18,8,format);
-    const digest=FlacMd5.DigestQ31Pcm16(samples);if(digest.Len()!=16){return rejected();}
+    const digest=FlacMd5.DigestQ31Pcm(samples,sampleWidth);if(digest.Len()!=16){return rejected();}
     Binary.copy(out,26,digest,0,16);
     var pos:int32=42;start=0;frame=0;
     while(start<frames){
         var block=frames-start;if(block>fixedBlock){block=fixedBlock;}
         const begin=pos;
-        out[pos]=255;out[pos+1]=248;out[pos+2]=112+rateCode;out[pos+3]=(channels-1)*16+8;
+        out[pos]=255;out[pos+1]=248;out[pos+2]=112+rateCode;out[pos+3]=(channels-1)*16+depthCode;
         const width=numberWidth(frame);Binary.write_be(out,pos+4,width,encodedNumber(frame));pos+=4+width;
         Binary.write_be(out,pos,2,block as int64-1);pos+=2;out[pos]=crc(out,begin,pos,8);pos+=1;
         for ch in 0..channels{
             if(constantChannel(samples,start,block,ch,channels)){
-                out[pos]=0;Binary.write_signed_be(out,pos+1,2,Binary.read_signed_le(samples,(start*channels+ch)*4,4)/65536);pos+=3;
+                out[pos]=0;Binary.write_signed_be(out,pos+1,sampleWidth,Binary.read_signed_le(samples,(start*channels+ch)*4,4)/scale);pos+=1+sampleWidth;
             }else{
                 out[pos]=2;pos+=1;
-                for i in 0..block{Binary.write_signed_be(out,pos,2,Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/65536);pos+=2;}
+                for i in 0..block{Binary.write_signed_be(out,pos,sampleWidth,Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/scale);pos+=sampleWidth;}
             }
         }
         Binary.write_be(out,pos,2,crc(out,begin,pos,16) as int64);pos+=2;start+=block;frame+=1;
@@ -285,3 +286,6 @@ pub fn DecodeFlac16(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacB
 pub fn DecodeFlac24(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacBuffer{return decodeFlac(data,maxInputBytes,maxDecodedBytes,24);}
 pub fn DecodeFlac16Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32)->FlacBuffer{return decodeFlacWindow(data,firstFrame,frameCount,maxInputBytes,maxDecodedBytes,maxWindowBytes,16);}
 pub fn DecodeFlac24Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32)->FlacBuffer{return decodeFlacWindow(data,firstFrame,frameCount,maxInputBytes,maxDecodedBytes,maxWindowBytes,24);}
+
+pub fn EncodeFlac16(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32)->FlacBuffer{return encodeFlac(samples,rate,channels,maxOutputBytes,16);}
+pub fn EncodeFlac24(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32)->FlacBuffer{return encodeFlac(samples,rate,channels,maxOutputBytes,24);}

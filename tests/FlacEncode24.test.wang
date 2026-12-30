@@ -1,0 +1,7 @@
+import "../src/Flac.wang" as Flac;
+@Test
+fn ExactPcm24ConstantVerbatimReference(){
+    const q=Crypto.HexDecodeBytes("0000008000ffff7f000000800000008000000080000000000000008000ffffff0000008000010000");const e=Flac.EncodeFlac24(q,48000,2,256);Assert(e.Ok);Assert(e.Md5Present);Assert(!e.Md5Verified);AssertEq(Crypto.HexEncode(e.Data),"664c6143800000221000100000001e00001e0bb8037000000005cf02fd92f761ca53627f70fc99f86a16fff87a1c000004e400800000027fffff800000000000ffffff000001de0b");
+    const d=Flac.DecodeFlac24(e.Data,256,40);Assert(d.Ok);Assert(d.Md5Verified);AssertEq(Crypto.HexEncode(d.Data),Crypto.HexEncode(q));
+    Assert(!Flac.EncodeFlac24(q,48000,2,e.Data.Len()-1).Ok);q[0]=1;Assert(!Flac.EncodeFlac24(q,48000,2,256).Ok);Assert(!Flac.EncodeFlac16(q,48000,2,256).Ok);
+}

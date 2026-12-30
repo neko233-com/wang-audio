@@ -232,3 +232,6 @@ pub fn NewQ31LinearStream(channels:int32,fromRate:int32,toRate:int32,maxTotalInp
 
 // Owner-local synthetic 48 kHz Q31 recording sample timeline.
 pub fn NewCaptureMixer(originCaptureUs:int64,capacityFrames:int32,toleranceFrames:int32)->CaptureCodec.CaptureMixer{return CaptureCodec.NewCaptureMixer(originCaptureUs,capacityFrames,toleranceFrames);}
+
+// Fixed PCM24 constant/verbatim encoding, exact Q31 alignment.
+pub fn EncodeFlac24(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.EncodeFlac24(samples,rate,channels,maxOutputBytes);}

@@ -25,3 +25,8 @@ fn PublicFlacVariable24Window(){
     const w=Audio.DecodeFlac24Window(raw,160,3,4096,4096,24);Assert(w.Ok);AssertEq(w.Frames,3);AssertEq(Binary.read_signed_le(w.Data,0,4),2147483392);AssertEq(Binary.read_signed_le(w.Data,4,4),-2147483648);
     Assert(!Audio.DecodeFlac16(raw,4096,4096).Ok);
 }
+
+@Test
+fn PublicEncode24OwnedComplete(){
+ const q=Crypto.HexDecodeBytes("0000008000ffff7f000000800000008000000080000000000000008000ffffff0000008000010000");const e=Audio.EncodeFlac24(q,48000,2,256);Assert(e.Ok);Assert(e.Md5Present);Assert(!e.Md5Verified);AssertEq(Crypto.HexEncode(e.Data),"664c6143800000221000100000001e00001e0bb8037000000005cf02fd92f761ca53627f70fc99f86a16fff87a1c000004e400800000027fffff800000000000ffffff000001de0b");const d=Audio.DecodeFlac24(e.Data,256,40);Assert(d.Ok);Assert(d.Md5Verified);AssertEq(Crypto.HexEncode(d.Data),Crypto.HexEncode(q));
+}
