@@ -1,6 +1,7 @@
 // Original RFC6716 normalized LSF reconstruction, stabilization and LPC numerical conversion.
 import "SilkLsfResidual.wang" as Residual;
 import Binary;
+import "OpusEntropy.wang" as Entropy;
 pub class SilkLsfQ15{Ok:bool;Order:int32;Data:bytes;Adjustments:int32;Fallback:bool;}
 pub class SilkLpcQ12{Ok:bool;Order:int32;Data:bytes;RangeRounds:int32;GainRounds:int32;}
 fn BadLsf()->SilkLsfQ15{return new SilkLsfQ15{Ok:false,Order:0,Data:Bytes.New(0),Adjustments:0,Fallback:false};}
@@ -77,4 +78,29 @@ pub fn ConvertSilkLsfToLpc(lsf:SilkLsfQ15)->SilkLpcQ12{
  if(rangeRounds==10){for k in 0..n{a.Set(k,Clamp(Shift(a.Get(k)+16,32),-32768,32767)*32);}}
  var gainRounds:int32=0;for t in 0..16{if(Stable(a,n)){break;}a=Expand(a,n,65536-Pow2(t+1));gainRounds+=1;}
  if(!Stable(a,n)){return BadLpc();}const out=Bytes.New(n*2);for k in 0..n{const v=Shift(a.Get(k)+16,32);if(v< -32768||v>32767){return BadLpc();}Binary.write_signed_le(out,k*2,2,v);}return new SilkLpcQ12{Ok:true,Order:n,Data:out,RangeRounds:rangeRounds,GainRounds:gainRounds};
+}
+
+// RFC6716 §4.2.7.5.5/Table26. Both admitted vectors are exact stabilized Q15
+// from the same channel; caller supplies prior availability after reset/uncoded side.
+// 10ms has no coded factor; 20ms always consumes one factor, even on reset.
+pub class SilkLsfInterpolation{Ok:bool;Order:int32;DurationMs:int32;FactorPresent:bool;EncodedWeightQ2:int32;EffectiveWeightQ2:int32;First:SilkLsfQ15;Current:SilkLsfQ15;}
+fn BadInterpolation()->SilkLsfInterpolation{return new SilkLsfInterpolation{Ok:false,Order:0,DurationMs:0,FactorPresent:false,EncodedWeightQ2:-1,EffectiveWeightQ2:-1,First:BadLsf(),Current:BadLsf()};}
+fn ValidStabilizedLsf(lsf:SilkLsfQ15)->bool{
+ if(!lsf.Ok||(lsf.Order!=10&&lsf.Order!=16)||lsf.Data.Len()!=lsf.Order*2){return false;}
+ const min=MinDistance(lsf.Order);var prior:int64=0;
+ for k in 0..lsf.Order{const v=Binary.read_signed_le(lsf.Data,k*2,2);if(v-prior<(min[k] as int64)||v>32767){return false;}prior=v;}
+ return 32768-prior>=(min[lsf.Order] as int64);
+}
+pub fn DecodeSilkLsfInterpolation(reader:Entropy.OpusEntropyReader,current:SilkLsfQ15,previous:SilkLsfQ15,durationMs:int32,priorAvailable:bool)->SilkLsfInterpolation{
+ if(!reader.Ok()||(durationMs!=10&&durationMs!=20)||!ValidStabilizedLsf(current)){return BadInterpolation();}
+ const factorPresent=durationMs==20;const usePrior=factorPresent&&priorAvailable;
+ if(usePrior&&(!ValidStabilizedLsf(previous)||previous.Order!=current.Order)){return BadInterpolation();}
+ var encoded:int32= -1;var effective:int32=4;
+ if(factorPresent){const value=reader.DecodePdf([13,22,29,11,181]);if(value<0||value>4){return BadInterpolation();}encoded=value;if(usePrior){effective=encoded;}}
+ const n=current.Order;const a=Bytes.New(n*2);const b=current.Data.Slice(0,current.Data.Len());
+ for k in 0..n{var value=Binary.read_signed_le(current.Data,k*2,2);if(effective<4){const old=Binary.read_signed_le(previous.Data,k*2,2);value=old+Shift((effective as int64)*(value-old),4);}Binary.write_signed_le(a,k*2,2,value);}
+ const first=new SilkLsfQ15{Ok:true,Order:n,Data:a,Adjustments:0,Fallback:false};const second=new SilkLsfQ15{Ok:true,Order:n,Data:b,Adjustments:0,Fallback:false};
+ // Convex floor interpolation preserves integer minimum gaps; check before expose.
+ if(!ValidStabilizedLsf(first)||!ValidStabilizedLsf(second)){return BadInterpolation();}
+ return new SilkLsfInterpolation{Ok:true,Order:n,DurationMs:durationMs,FactorPresent:factorPresent,EncodedWeightQ2:encoded,EffectiveWeightQ2:effective,First:first,Current:second};
 }

@@ -1,0 +1,6 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkLsfInterpolation(){
+ const prev=Audio.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("e803a00f581b1027c832803e384af055a8613075"),10);const cur=Audio.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("df05ab0db01d7f25b3368d3c224efb53ab613d73"),10);Assert(prev.Ok&&cur.Ok);
+ const r=Audio.NewOpusEntropyReader(Crypto.HexDecodeBytes("0d0d0d0d0d0d0d0d"),8);const x=Audio.DecodeSilkLsfInterpolation(r,cur,prev,20,true);Assert(x.Ok&&x.FactorPresent);AssertEq(x.EncodedWeightQ2,1);AssertEq(x.EffectiveWeightQ2,1);AssertEq(Crypto.HexEncode(x.First.Data),"6504220fee1bab26c233033e324b7255a861b374");AssertEq(Crypto.HexEncode(x.Current.Data),"df05ab0db01d7f25b3368d3c224efb53ab613d73");const a=Audio.ConvertSilkLsfToLpc(x.First);Assert(a.Ok);AssertEq(Crypto.HexEncode(a.Data),"80121ef898043b004bfda9047cfb860332ff56ff");AssertEq(r.TellEighthBits(),37);
+}
