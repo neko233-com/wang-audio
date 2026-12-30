@@ -1,0 +1,34 @@
+import "../src/SilkFrameType.wang" as F;
+import "../src/OpusEntropy.wang" as E;
+fn Fixture(raw:string,rate:int32,ms:int32,vad:bool,lbrr:bool,symbol:int32,known:[int32]){
+ const r=E.NewOpusEntropyReader(Crypto.HexDecodeBytes(raw),8);
+ const h=F.DecodeSilkMonoHeader(r,rate,ms);Assert(h.Ok&&h.Rate==rate&&h.DurationMs==ms&&h.Vad==vad&&h.Lbrr==lbrr);
+ AssertEq(r.Range(),536870912);AssertEq(r.Value(),known[0] as int64);AssertEq(r.FrontBytes(),4);AssertEq(r.RawBitsUsed(),0);AssertEq(r.TellEighthBits(),24);
+ // The first frame is LBRR if flagged, and then its type is always active.
+ const t=F.DecodeSilkFrameType(r,h.Vad||h.Lbrr);Assert(t.Ok&&t.FrameType==symbol&&t.SignalType==symbol/2&&t.OffsetType==symbol%2);
+ AssertEq(r.Range(),known[1] as int64);AssertEq(r.Value(),known[2] as int64);AssertEq(r.FrontBytes(),4);AssertEq(r.RawBitsUsed(),0);AssertEq(r.TellEighthBits(),known[3] as int64);
+}
+@Test
+fn ExactHeaderAndFrameTypeAllContexts(){
+ Fixture("0000000000000000",8000,10,false,false,0,[536870911,54525952,54525951,51]);
+ Fixture("0707070707070707",12000,20,false,false,1,[477920380,482344960,477920380,26]);
+ Fixture("4040404040404040",16000,10,false,true,2,[534765535,50331648,48226271,52]);
+ Fixture("4646464646464646",8000,20,false,true,3,[484236508,155189248,152886492,39]);
+ Fixture("5959595959595959",12000,10,false,true,4,[324227923,310378496,303256403,31]);
+ Fixture("7e7e7e7e7e7e7e7e",16000,20,false,true,5,[12632256,20971520,12632256,62]);
+ Fixture("8080808080808080",8000,10,true,false,2,[532660159,50331648,46120895,52]);
+ Fixture("8686868686868686",12000,20,true,false,3,[482131132,155189248,150781116,39]);
+ Fixture("9898989898989898",16000,10,true,false,4,[330544051,310378496,309572531,31]);
+ Fixture("bdbdbdbdbdbdbdbd",8000,20,true,false,5,[18948385,20971520,18948385,62]);
+ Fixture("c0c0c0c0c0c0c0c0",12000,10,true,true,2,[530554783,50331648,44015519,52]);
+ Fixture("c6c6c6c6c6c6c6c6",16000,20,true,true,3,[480025756,155189248,148675740,39]);
+ Fixture("d8d8d8d8d8d8d8d8",8000,10,true,true,4,[328438675,310378496,307467155,31]);
+ Fixture("fdfdfdfdfdfdfdfd",12000,20,true,true,5,[16843009,20971520,16843009,62]);
+}
+@Test
+fn InvalidGeometryAndOperationBudget(){
+ const r=E.NewOpusEntropyReader(Bytes.New(8),8);const before=r.TellEighthBits();const value=r.Value();
+ Assert(!F.DecodeSilkMonoHeader(r,48000,20).Ok);Assert(!F.DecodeSilkMonoHeader(r,8000,40).Ok);Assert(!F.DecodeSilkMonoHeader(r,12000,0).Ok);AssertEq(r.TellEighthBits(),before);AssertEq(r.Value(),value);
+ const tiny=E.NewOpusEntropyReader(Bytes.New(8),1);const h=F.DecodeSilkMonoHeader(tiny,8000,10);Assert(!h.Ok&&!tiny.Ok());Assert(!F.DecodeSilkFrameType(tiny,false).Ok);
+ const two=E.NewOpusEntropyReader(Bytes.New(8),2);const z=F.DecodeSilkMonoHeader(two,16000,20);Assert(z.Ok&&!z.Vad&&!z.Lbrr);const t=F.DecodeSilkFrameType(two,z.Vad);Assert(!t.Ok&&t.FrameType== -1&&!two.Ok());
+}

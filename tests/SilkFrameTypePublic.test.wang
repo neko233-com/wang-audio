@@ -1,0 +1,9 @@
+import "../src/Audio.wang" as Audio;
+@Test fn PublicMetadataWithoutPacketClaims(){
+ const r=Audio.NewOpusEntropyReader(Crypto.HexDecodeBytes("8686868686868686"),8);const before=r.TellEighthBits();
+ Assert(!Audio.DecodeSilkMonoHeader(r,16000,40).Ok);AssertEq(r.TellEighthBits(),before);
+ const h=Audio.DecodeSilkMonoHeader(r,16000,20);Assert(h.Ok&&h.Vad&&!h.Lbrr&&h.Rate==16000&&h.DurationMs==20);AssertEq(r.TellEighthBits(),24);
+ const t=Audio.DecodeSilkFrameType(r,h.Vad);Assert(t.Ok&&t.FrameType==3&&t.SignalType==1&&t.OffsetType==1);AssertEq(r.Range(),155189248);AssertEq(r.Value(),150781116);AssertEq(r.TellEighthBits(),39);
+ const l=Audio.NewOpusEntropyReader(Crypto.HexDecodeBytes("4040404040404040"),8);const lb=Audio.DecodeSilkMonoHeader(l,8000,10);Assert(lb.Ok&&!lb.Vad&&lb.Lbrr);
+ const ft=Audio.DecodeSilkFrameType(l,true);Assert(ft.Ok&&ft.FrameType==2&&ft.SignalType==1&&ft.OffsetType==0);AssertEq(l.Range(),50331648);AssertEq(l.Value(),48226271);AssertEq(l.TellEighthBits(),52);
+}

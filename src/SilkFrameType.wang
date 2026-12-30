@@ -1,0 +1,24 @@
+// RFC6716 §§4.2.3,4.2.7.3 and Tables9–10. One caller-declared mono
+// SILK internal 10/20ms frame; header flags and frame-type metadata only.
+// No TOC/packet parsing, automatic LBRR skipping, stereo or sample decode.
+import "OpusEntropy.wang" as Entropy;
+pub class SilkMonoHeader{Ok:bool;Rate:int32;DurationMs:int32;Vad:bool;Lbrr:bool;}
+pub class SilkFrameType{Ok:bool;FrameType:int32;SignalType:int32;OffsetType:int32;}
+fn BadHeader()->SilkMonoHeader{return new SilkMonoHeader{Ok:false,Rate:0,DurationMs:0,Vad:false,Lbrr:false};}
+fn BadType()->SilkFrameType{return new SilkFrameType{Ok:false,FrameType:-1,SignalType:-1,OffsetType:-1};}
+pub fn DecodeSilkMonoHeader(reader:Entropy.OpusEntropyReader,rate:int32,durationMs:int32)->SilkMonoHeader{
+ if(!reader.Ok()||(rate!=8000&&rate!=12000&&rate!=16000)||(durationMs!=10&&durationMs!=20)){return BadHeader();}
+ const vad=reader.DecodeBitLogp(1);if(vad<0){return BadHeader();}
+ const lbrr=reader.DecodeBitLogp(1);if(lbrr<0){return BadHeader();}
+ return new SilkMonoHeader{Ok:true,Rate:rate,DurationMs:durationMs,Vad:vad==1,Lbrr:lbrr==1};
+}
+// At the start of an actual frame, active is caller's known VAD for a
+// regular frame, or true for an LBRR frame. Header.Lbrr does not authorize
+// jumping to a regular frame; the correct frame position is explicit.
+pub fn DecodeSilkFrameType(reader:Entropy.OpusEntropyReader,active:bool)->SilkFrameType{
+ if(!reader.Ok()){return BadType();}
+ var symbol:int32= -1;
+ if(active){symbol=reader.DecodePdf([0,0,24,74,148,10]);if(symbol<2||symbol>5){return BadType();}}
+ else{symbol=reader.DecodePdf([26,230,0,0,0,0]);if(symbol<0||symbol>1){return BadType();}}
+ return new SilkFrameType{Ok:true,FrameType:symbol,SignalType:symbol/2,OffsetType:symbol%2};
+}

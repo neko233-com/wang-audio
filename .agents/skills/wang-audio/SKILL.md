@@ -116,3 +116,5 @@ SILK normalized LSF Q15 reconstruction/stabilization and Q12 LPC Tables23–25/2
 SILK LSF Table26 interpolation actual standalone3/public1 each3 strict0, explicit same-order stabilized previous/current and availability; 20ms factor consumed even reset, 10ms no read, signed-floor Q15 both detached, existing Q12 converter direct. No PCM.
 
 SILK explicit unvoiced/inactive Q24 sample recurrence reference to detached Q31LE, owner epoch and ordered sequence, checked parsed carrier geometry, exact stabilized LSF-to-Q12 authority, bounded unclamped 10/16 sample history and output-only clamping; refuse before state commit. Actual independent synthetic standalone2 each3 strict0, public1 each3 strict453/23 zero. No voiced LTP/rewhitening, packet decode, stereo, bit-exact Opus, device or realtime.
+
+SILK mono10/20ms header VAD/LBRR and explicit frame type/offset metadata (RFC6716 §4.2.3/Table9–10); caller supplies actual frame position and active context, LBRR bit never authorizes skip. Actual independent14 witnesses and standalone2 each3 strict0, public1 each3 strict459/24 zero. No packet-to-PCM or full Opus.
