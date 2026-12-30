@@ -106,3 +106,5 @@ SILK LTP Tables37–43 filter/scale/seed metadata only; signed Q7 taps and condi
 SILK gain Tables11–13 exact log indices and Q16 gains, explicit caller context; independent all64 values, actual standalone3/public1 each3 strict0, no synthesis/PCM.
 
 SILK LSF Tables14–19 both entropy index stages, signed int8 residual indices −10..10 and order10/16; exact independent vectors, actual standalone2/public1 each3 strict0, no dequantization/LPC/PCM.
+
+SILK LSF residual Tables20–22 exact reverse Q10 dequantization with signed indices and arithmetic floor, 64 selector rows independent 3328-byte aggregate; actual standalone2/public1 each3 strict0. No coarse weighting/LPC/PCM.

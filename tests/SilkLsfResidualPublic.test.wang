@@ -1,0 +1,5 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkLsfResidual(){
+ const r=Audio.NewOpusEntropyReader(Bytes.New(32),40);const idx=Audio.DecodeSilkLsfIndices(r,0,8000);Assert(idx.Ok);const q=Audio.ReconstructSilkLsfResidual(idx);Assert(q.Ok);AssertEq(q.Order,10);AssertEq(q.Stage1,0);AssertEq(Crypto.HexEncode(q.Data),"0cfaffff82fbffff94f9ffff65f9ffff6ff9ffffa2f9ffffe3f9ffff7afaffff67fbffff31fdffff");AssertEq(r.TellEighthBits(),726);
+}

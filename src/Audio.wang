@@ -12,6 +12,7 @@ import "SilkPitch.wang" as SilkPitchCodec;
 import "SilkLtp.wang" as SilkLtpCodec;
 import "SilkGain.wang" as SilkGainCodec;
 import "SilkLsfIndex.wang" as SilkLsfIndexCodec;
+import "SilkLsfResidual.wang" as SilkLsfResidualCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -307,3 +308,6 @@ pub fn DecodeSilkGains(reader:OpusEntropyCodec.OpusEntropyReader,signalType:int3
 
 // SILK normalized LSF Stage1/Stage2 entropy indices only.
 pub fn DecodeSilkLsfIndices(reader:OpusEntropyCodec.OpusEntropyReader,signalType:int32,rate:int32)->SilkLsfIndexCodec.SilkLsfIndices{return SilkLsfIndexCodec.DecodeSilkLsfIndices(reader,signalType,rate);}
+
+// SILK backward residual dequantization only.
+pub fn ReconstructSilkLsfResidual(indices:SilkLsfIndexCodec.SilkLsfIndices)->SilkLsfResidualCodec.SilkLsfResidual{return SilkLsfResidualCodec.ReconstructSilkLsfResidual(indices);}

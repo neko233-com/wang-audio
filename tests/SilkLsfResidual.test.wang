@@ -1,0 +1,15 @@
+import "../src/SilkLsfResidual.wang" as L;
+import "../src/SilkLsfIndex.wang" as I;
+import Binary;
+@Test
+fn All64PredictionRowsExact(){
+ const out=Bytes.New(3328);var at:int32=0;
+ for j in 0..2{var n:int32=10;if(j==1){n=16;}for i in 0..32{const data=Bytes.New(n);for k in 0..n{const x=(i*3+k*7)%21-10;data[k]=(x+256)%256;}const idx=new I.SilkLsfIndices{Ok:true,Order:n,Stage1:i,Data:data};const q=L.ReconstructSilkLsfResidual(idx);Assert(q.Ok);AssertEq(q.Order,n);AssertEq(q.Stage1,i);Assert(Binary.copy(out,at,q.Data,0,n*4));at+=n*4;}}
+ AssertEq(at,3328);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(out)),"0f444e554d22bf4ada859ae7318e9508efbf8c8b32e93f932013dc8ad3155c81");
+}
+@Test
+fn ExtremeSignsAndBadMetadata(){
+ const a=Bytes.New(10);for k in 0..10{a[k]=246;}const x=new I.SilkLsfIndices{Ok:true,Order:10,Stage1:31,Data:a};const p=L.ReconstructSilkLsfResidual(x);Assert(p.Ok);AssertEq(Crypto.HexEncode(p.Data),"1af3ffff45f3ffff9cf5ffffd4f5ffffcdf2ffffb6f5ffffc5f4ffff80f5ffff4ff6ffffdff8ffff");a[0]=245;Assert(!L.ReconstructSilkLsfResidual(x).Ok);
+ const b=Bytes.New(16);for k in 0..16{b[k]=10;}const y=new I.SilkLsfIndices{Ok:true,Order:16,Stage1:31,Data:b};const q=L.ReconstructSilkLsfResidual(y);Assert(q.Ok);AssertEq(Crypto.HexEncode(q.Data),"de0d00009b0b0000cf090000060f0000380d00007a0a0000f00900000e0c00006811000097100000ad0f000084100000e20e0000920b0000280a0000f0050000");
+ const wrong=new I.SilkLsfIndices{Ok:true,Order:16,Stage1:32,Data:b};Assert(!L.ReconstructSilkLsfResidual(wrong).Ok);
+}
