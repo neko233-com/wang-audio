@@ -1,0 +1,50 @@
+import "../src/Audio.wang" as Audio;
+import "../src/SilkFrameReference.wang" as F;
+import "../src/SilkUnvoiced.wang" as U;
+import "../src/SilkLsfLpc.wang" as L;
+import "../src/SilkGain.wang" as G;
+import "../src/SilkPulse.wang" as P;
+import "../src/OpusEntropy.wang" as E;
+import Binary;
+fn Interp(rate:int32,duration:int32,prior:bool)->L.SilkLsfInterpolation{
+ var n:int32=10;var old="e803a00f581b1027c832803e384af055a8613075";var cur="df05ab0db01d7f25b3368d3c224efb53ab613d73";
+ if(rate==16000){n=16;old="d007a00f7017401f1027e02eb036803e5046204ef055c05d9065606d3075007d";cur="2608940a5e11d71bce286d322c3c02404046724c7d5201587b5e0068806e0077";}
+ const r=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0d0d0d0d0d0d0d0d"),8);
+ return L.DecodeSilkLsfInterpolation(r,L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes(cur),n),L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes(old),n),duration,prior);
+}
+fn Gains(logs:bytes)->G.SilkGains{
+ const data=Bytes.New(logs.Len()*4);for i in 0..logs.Len(){Binary.write_signed_le(data,i*4,4,G.SilkGainFromLogQ16(logs[i] as int32));}
+ const copy=logs.Slice(0,logs.Len());return new G.SilkGains{Ok:true,Subframes:logs.Len(),IndependentFirst:true,FinalLogGain:logs[logs.Len()-1] as int32,LogIndices:copy,GainsQ16:data};
+}
+fn Exc(rate:int32,duration:int32,profile:int32)->P.SilkQ23Excitation{
+ const n=rate*duration/1000;const data=Bytes.New(n*4);
+ for i in 0..n{var v:int64=0;if(profile==0){if(i==0||i==n-1){v=4194303;}else if(i==7){v= -4194304;}}else if(profile==1){v=((i*7919+13)%8193-4096) as int64;}else if(profile==3){v=4194303;}Binary.write_signed_le(data,i*4,4,v);}
+ return new P.SilkQ23Excitation{Ok:true,Samples:n,FinalSeed:4294967295,Data:data};
+}
+fn Digest(data:bytes)->string{return Crypto.Sha256Hex(Crypto.HexEncode(data));}
+fn Params(rate:int32,duration:int32)->F.SilkVoicedFrameParams{
+ const low=rate/500;const high=low*9;const n=duration/5;const lags=Bytes.New(n*2);var idx=Crypto.HexDecodeBytes("00010203");var p:int32=1;var scale:int32=8192;
+ if(duration==20){Binary.write_signed_le(lags,0,2,low);Binary.write_signed_le(lags,2,2,high);Binary.write_signed_le(lags,4,2,low*3);Binary.write_signed_le(lags,6,2,high);}
+ else{Binary.write_signed_le(lags,0,2,high);Binary.write_signed_le(lags,2,2,low);idx=Crypto.HexDecodeBytes("1c1f");p=2;scale=15565;}
+ return new F.SilkVoicedFrameParams{Lags:lags,PeriodicityIndex:p,FilterIndices:idx,LtpScaleQ14:scale};
+}
+fn Check(r:F.SilkReferenceFrame,rate:int32,sequence:int64,count:int32,clip:int32,sha:string){Assert(r.Ok&&r.Error==""&&r.Epoch==7&&r.Sequence==sequence&&r.SampleRate==rate&&r.Samples==count&&r.ClippedSamples==clip);AssertEq(r.Data.Len(),count*4);AssertEq(Digest(r.Data),sha);}
+fn CheckRate(rate:int32,shas:[string],clips:[int32],late:bool){
+ const s=Audio.NewSilkFrameReference(rate);const u=U.NewSilkUnvoicedSynthesizer(rate);Assert(s.BeginEpoch(7)&&u.BeginEpoch(7));
+ const i20=Interp(rate,20,true);const i10=Interp(rate,10,true);Assert(i20.Ok&&i20.EffectiveWeightQ2==1&&i10.Ok&&i10.EffectiveWeightQ2==4);
+ const e0=Exc(rate,20,0);const g0=Gains(Crypto.HexDecodeBytes("3f3f2d3f"));const a=s.SynthesizeUnvoiced(7,1,1,e0,g0,i20,e0.Samples*4);
+ Check(a,rate,1,e0.Samples,clips[0],shas[0]);const legacy=u.Synthesize(7,1,1,e0,g0,i20,e0.Samples*4);Assert(legacy.Ok);AssertEq(Digest(legacy.Data),shas[0]);AssertEq(legacy.ClippedSamples,clips[0]);
+ const e1=Exc(rate,20,1);const g1=Gains(Crypto.HexDecodeBytes("14161217"));const p1=Params(rate,20);const old=Digest(e1.Data);const oldLag=Digest(p1.Lags);
+ AssertEq(s.SynthesizeVoiced(7,2,e1,g1,i20,p1,e1.Samples*4-1).Error,"Parameters");AssertEq(s.NextSequence(),2);
+ p1.FilterIndices[3]=255;AssertEq(s.SynthesizeVoiced(7,2,e1,g1,i20,p1,e1.Samples*4).Error,"Ltp");p1.FilterIndices[3]=3;AssertEq(s.NextSequence(),2);
+ const b=s.SynthesizeVoiced(7,2,e1,g1,i20,p1,e1.Samples*4);Check(b,rate,2,e1.Samples,clips[1],shas[1]);AssertEq(Digest(e1.Data),old);AssertEq(Digest(p1.Lags),oldLag);
+ const e2=Exc(rate,10,2);const g2=Gains(Crypto.HexDecodeBytes("1414"));const c=s.SynthesizeUnvoiced(7,3,0,e2,g2,i10,e2.Samples*4);Check(c,rate,3,e2.Samples,clips[2],shas[2]);
+ const e3=Exc(rate,10,1);const g3=Gains(Crypto.HexDecodeBytes("0a0d"));const p3=Params(rate,10);const d=s.SynthesizeVoiced(7,4,e3,g3,i10,p3,e3.Samples*4);Check(d,rate,4,e3.Samples,clips[3],shas[3]);AssertEq(s.NextSequence(),5);
+ if(late){const bad=Exc(rate,20,3);const bg=Gains(Crypto.HexDecodeBytes("3f3f3f3f"));const weight4=Interp(rate,20,false);Assert(weight4.Ok&&weight4.EffectiveWeightQ2==4);AssertEq(s.SynthesizeUnvoiced(7,5,1,bad,bg,weight4,bad.Samples*4).Error,"SampleBound");AssertEq(s.NextSequence(),5);}
+ const e4=Exc(rate,10,1);const g4=Gains(Crypto.HexDecodeBytes("141f"));const recovery=s.SynthesizeUnvoiced(7,5,1,e4,g4,i10,e4.Samples*4);Check(recovery,rate,5,e4.Samples,clips[4],shas[4]);
+ e1.Data[0]=0;p1.Lags[0]=0;AssertEq(Digest(b.Data),shas[1]);AssertEq(Digest(a.Data),shas[0]);
+ Assert(!s.Cancel(6)&&s.Cancel(7)&&!s.BeginEpoch(7)&&s.BeginEpoch(8));AssertEq(s.SynthesizeUnvoiced(7,1,1,e0,g0,i20,e0.Samples*4).Error,"State");const fresh=s.SynthesizeUnvoiced(8,1,1,e0,g0,i20,e0.Samples*4);Assert(fresh.Ok&&fresh.Epoch==8&&fresh.Sequence==1);AssertEq(Digest(fresh.Data),shas[0]);AssertEq(Digest(d.Data),shas[3]);
+}
+@Test fn PublicExplicitFrameReference(){
+ CheckRate(12000,["2000dc049773addd1917e2aaaa5f6d70398a72e68cb54a0196997745d74dda8f","1ddc7ee21b3c87559f778e0422e07846747eae052207787913c9a1a59055cb02","51edeb188e4f79932d5e50899b8f58ce294294e6368ccf0738f064f685faa36d","7bdb505af33db2f2899ca9770322f1ed4ae857b995053ec07832c46b3da9e627","dbde91de1cb0df3447b4a3fa3b0a4983b4275c4315c519f26968868de13e1fd2"],[122,139,0,14,0],true);
+}

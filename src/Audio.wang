@@ -1,3 +1,4 @@
+import "SilkFrameReference.wang" as SilkFrameReferenceCodec;
 import "SilkVoicedResidual.wang" as SilkVoicedResidualCodec;
 import "SilkMonoPacket.wang" as SilkMonoPacketCodec;
 import "SilkFrameType.wang" as SilkFrameTypeCodec;
@@ -337,3 +338,6 @@ pub fn NewSilkMonoPacketReference(rate:int32)->SilkMonoPacketCodec.SilkMonoPacke
 
 // Explicit one-subframe voiced residual reference, not voiced sample decoding.
 pub fn ReconstructSilkVoicedResidualQ24(context:SilkVoicedResidualCodec.SilkVoicedContext,history:SilkVoicedResidualCodec.SilkVoicedHistory,lsf:SilkLsfLpcCodec.SilkLsfQ15,excitationQ23:bytes,maxOutputBytes:int32)->SilkVoicedResidualCodec.SilkVoicedResidual{return SilkVoicedResidualCodec.ReconstructSilkVoicedResidualQ24(context,history,lsf,excitationQ23,maxOutputBytes);}
+
+// Explicit numeric sample frame reference, not voiced packet decoding.
+pub fn NewSilkFrameReference(rate:int32)->SilkFrameReferenceCodec.SilkFrameReference{return SilkFrameReferenceCodec.NewSilkFrameReference(rate);}

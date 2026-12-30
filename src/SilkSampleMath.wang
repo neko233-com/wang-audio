@@ -1,0 +1,35 @@
+// Shared exact Q24 reference recurrence and frame parameter admission.
+// This numerical reference is not a bit-exact Opus implementation.
+import "SilkPulse.wang" as Pulse;
+import "SilkGain.wang" as Gain;
+import "SilkLsfLpc.wang" as Lsf;
+import Binary;
+pub fn ValidFrameParameters(rate:int32,order:int32,excitation:Pulse.SilkQ23Excitation,gains:Gain.SilkGains,interpolation:Lsf.SilkLsfInterpolation,maxOutputBytes:int32)->bool{
+ if(!excitation.Ok||!gains.Ok||!interpolation.Ok){return false;}
+ if((rate!=8000&&rate!=12000&&rate!=16000)||(rate==16000&&order!=16)||(rate!=16000&&order!=10)){return false;}
+  const duration=interpolation.DurationMs;if((duration!=10&&duration!=20)||interpolation.Order!=order||interpolation.First.Order!=order||interpolation.Current.Order!=order){return false;}
+  const samples=rate*duration/1000;const subframes=duration/5;
+  if(excitation.Samples!=samples||excitation.Data.Len()!=samples*4||excitation.FinalSeed<0||excitation.FinalSeed>4294967295||maxOutputBytes<samples*4||gains.Subframes!=subframes||gains.LogIndices.Len()!=subframes||gains.GainsQ16.Len()!=subframes*4){return false;}
+  if(gains.FinalLogGain!=(gains.LogIndices[subframes-1] as int32)){return false;}
+  for k in 0..subframes{const g=Gain.SilkGainFromLogQ16(gains.LogIndices[k] as int32);if(g<=0||Binary.read_signed_le(gains.GainsQ16,k*4,4)!=g){return false;}}
+  for i in 0..samples{const e=Binary.read_signed_le(excitation.Data,i*4,4);if(e< -4194304||e>4194303){return false;}}
+  const weight=interpolation.EffectiveWeightQ2;const encoded=interpolation.EncodedWeightQ2;
+  if(weight<0||weight>4){return false;}
+  if(duration==10){if(interpolation.FactorPresent||encoded!= -1||weight!=4){return false;}}
+  else if(!interpolation.FactorPresent||encoded<0||encoded>4||(encoded!=weight&&weight!=4)){return false;}
+  if(weight==4){if(interpolation.First.Data.Len()!=order*2||interpolation.Current.Data.Len()!=order*2){return false;}for i in 0..order*2{if(interpolation.First.Data[i]!=interpolation.Current.Data[i]){return false;}}}
+ return true;
+}
+fn Floor(x:int64,d:int64)->int64{if(x<0){return -((-x+d-1)/d);}return x/d;}
+// Computes floor((residualQ24*gainQ16 + 16*lpcSumQ36)/65536).
+// Divide each large signed term first; combine bounded signed remainders
+// so neither the residual*gain product nor 16*lpcSum is formed directly.
+// Bound+1 is the invalid/out-of-bound sentinel, never a valid Q24 sample.
+pub fn LpcSampleQ24(residualQ24:int64,gainQ16:int64,lpcSumQ36:int64)->int64{
+ const bound:int64=1099511627775;
+ if(residualQ24< -bound||residualQ24>bound||gainQ16<81920||gainQ16>1686110208||lpcSumQ36< -576460752303423488||lpcSumQ36>576460752303423488){return bound+1;}
+ const rq=residualQ24/65536;const rr=residualQ24-rq*65536;
+ const sq=lpcSumQ36/4096;const sr=lpcSumQ36-sq*4096;
+ const value=rq*gainQ16+sq+Floor(rr*gainQ16+16*sr,65536);
+ if(value< -bound||value>bound){return bound+1;}return value;
+}

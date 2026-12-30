@@ -197,3 +197,7 @@ RFC6716 §4.2.7.5.5/表26，20ms帧读取一次Q2 0..4权重（重置/未编码�
 ## 显式 SILK 浊音重白化与五抽头残差参考（开发源码）
 
 `ReconstructSilkVoicedResidualQ24` 只处理调用方明确提供的单个 5ms 子帧及 8/12/16kHz、10/20ms 帧上下文、稳定 LSF、Q23 激励、增益与 LTP 参数；分别使用经限幅的旧输出历史和未限幅的当前 LPC 历史，重叠样本须一致。所有中间整数运算有界，残差越界直接拒绝，不隐式限幅；返回独立拥有的 signed64LE Q24 历史与残差，不合成 PCM，不解析浊音数据包。不宣称完整或位精确 Opus 解码。独立 Fraction 六组精确合成数值向量及边界拒绝；官方 Wang1.0.11 Mac ARM64 CWANG=0 standalone strict123/8、2×3，public strict476/26、1×3，均实际通过。独立参考与两份实际记录见英文说明；无物理设备、实时性能或外部运行时依赖。既有 v0.10.0 稳定标签不变。
+
+## 显式 SILK 帧数值采样参考 owner（开发源码）
+
+`NewSilkFrameReference(rate)` 接收明确提供的 Q23 激励、增益、稳定 LSF 插值及浊音的最终限幅 lag、periodicity/filter 索引、LTP scale；支持 8/12/16kHz 及 10/20ms，不解析任何编码数据包。共享 LPC Q24 逐样本表达式用商余数拆分确保有符号64位运算，清楚拒绝超出内部边界；旧非浊音 reference 与既有受限数据包 reference 保持原 API 与数值结果。最多306个限幅 Q24 输出历史及16个未限幅内部历史，最多320个新样本私有候选，每帧全部成功才更新 owner generation/sequence 和历史，失败可原序号重试，取消/新 epoch 清空。Q31LE 限幅只影响发布，不改内部历史。独立 Fraction 三种采样率共12次混合转换、3次恢复以及晚期 sample bound 拒绝；官方 standalone 6×3、public 3×3 实测通过，包含既有非浊音和受限数据包未改断言。见英文精确记录。不是浊音 packet 解码、完整或位精确 Opus、标准输出重采样、音质、设备或实时性能保证。稳定 v0.10.0 不变。
