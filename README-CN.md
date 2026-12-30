@@ -96,3 +96,7 @@ CWANG=0 wang test --native tests/*.test.wang
 ## v0.6.0 源码验收
 
 官方Wang1.0.11 Mac ARM64 CWANG=0 严格零诊断，20份测试各Source VM、WBC、Native全64/64（真实执行192项，无跳过或不支持）。新增PCM24 FLAC固定constant/verbatim编码与变块16/24位解码、Q31转换与线性流式预览、固定带限批量转换、所有者录制采样时钟和独立授权混音、IMA WAVE解码/G.711原始压扩及已编码Ogg增量封装。不覆盖Opus音频编解码、通用外部编解码替代、物理录音播放、网络或实时性能，保留上述独立合成对照及明确差异。v0.5.0不可变。
+
+## 原始PCM16LE ↔ Q31LE（开发阶段）
+
+`ConvertQ31ToPcm16LE(samples,channels,rate,maxOutputBytes)` 有符号Q31交错单/双声道，向零除65536精确沿用PCM16 WAVE量化，输出独立拥有的原始PCM16小端、帧数/声道/约定采样率。`ConvertPcm16LEToQ31` 有符号16位精确×65536。完整帧对齐及预算检查，无容器、隐式采样率/声道变换、增益或抖动。官方Mac Wang1.0.11 CWANG=0严格零诊断，2项直接+2项公共各Source/WBC/Native通过，含合成录制混音转PCM16及反向和容量拒绝。无录音设备。

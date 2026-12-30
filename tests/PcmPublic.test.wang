@@ -6,3 +6,10 @@ fn PublicQ31ConvertAndStream(){
  const s=Audio.NewQ31LinearStream(1,32000,48000,3);const x=s.Feed(s.Generation(),raw,16);const y=s.Finish(s.Generation(),16);Assert(x.Ok);Assert(y.Ok);AssertEq(Crypto.HexEncode(x.Data)+Crypto.HexEncode(y.Data),Crypto.HexEncode(b.Data));
  const dc=Crypto.HexDecodeBytes("00000080ffffff7f00000080ffffff7f");const h=Audio.ResampleQ31Bandlimited(dc,2,44100,48000,32);Assert(h.Ok);AssertEq(Crypto.HexEncode(h.Data),Crypto.HexEncode(dc));
 }
+
+@Test
+fn PublicCaptureToRawPcm16AndReverse(){
+ const m=Audio.NewCaptureMixer(1000000,4,1);Assert(m.Configure(1,1,true,65536,1000000));const q=Crypto.HexDecodeBytes("00000080ffffff7f");Assert(m.Submit(1,1,1,1,1000000,2,48000,q).Ok);const block=m.Render(1,1,8);Assert(block.Ok);
+ const p=Audio.ConvertQ31ToPcm16LE(block.Data,2,48000,4);Assert(p.Ok);AssertEq(p.Frames,1);AssertEq(p.Channels,2);AssertEq(p.SampleRate,48000);AssertEq(Crypto.HexEncode(p.Data),"0080ff7f");
+ const back=Audio.ConvertPcm16LEToQ31(p.Data,2,48000,8);Assert(back.Ok);AssertEq(Crypto.HexEncode(back.Data),"000000800000ff7f");Assert(!Audio.ConvertQ31ToPcm16LE(block.Data,2,48000,3).Ok);
+}

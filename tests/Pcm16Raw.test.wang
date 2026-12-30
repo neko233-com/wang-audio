@@ -1,0 +1,12 @@
+import "../src/PcmConvert.wang" as Pcm;
+@Test
+fn ExactSignedWidthConversionAndDetachedOutput(){
+ const q=Crypto.HexDecodeBytes("0000008001000080fffffeff0000ffff0100ffffffffffff0000000001000000ffff00000000010001000100ffffff7f");const p=Pcm.ConvertQ31ToPcm16LE(q,2,48000,24);Assert(p.Ok);AssertEq(p.Frames,6);AssertEq(p.Channels,2);AssertEq(p.SampleRate,48000);AssertEq(Crypto.HexEncode(p.Data),"00800180ffffffff0000000000000000000001000100ff7f");
+ q[0]=123;AssertEq(Crypto.HexEncode(p.Data),"00800180ffffffff0000000000000000000001000100ff7f");const r=Pcm.ConvertPcm16LEToQ31(p.Data,2,48000,48);Assert(r.Ok);AssertEq(Crypto.HexEncode(r.Data),"00000080000001800000ffff0000ffff000000000000000000000000000000000000000000000100000001000000ff7f");AssertEq(r.Frames,6);Assert(!Pcm.ConvertPcm16LEToQ31(p.Data,2,48000,47).Ok);
+}
+@Test
+fn CompleteFramesAndBudgetRefusal(){
+ const q=Crypto.HexDecodeBytes("0000008000000100");Assert(!Pcm.ConvertQ31ToPcm16LE(q,2,48000,3).Ok);Assert(!Pcm.ConvertQ31ToPcm16LE(q.Slice(0,4),2,48000,4).Ok);Assert(!Pcm.ConvertQ31ToPcm16LE(q,3,48000,4).Ok);Assert(!Pcm.ConvertQ31ToPcm16LE(q,2,7999,4).Ok);
+ Assert(!Pcm.ConvertPcm16LEToQ31(Crypto.HexDecodeBytes("0000"),2,48000,8).Ok);Assert(!Pcm.ConvertPcm16LEToQ31(Crypto.HexDecodeBytes("010001"),1,48000,8).Ok);Assert(!Pcm.ConvertPcm16LEToQ31(Bytes.New(0),1,48000,-1).Ok);
+ const empty=Pcm.ConvertQ31ToPcm16LE(Bytes.New(0),1,48000,0);Assert(empty.Ok);AssertEq(empty.Frames,0);Assert(Pcm.ConvertPcm16LEToQ31(Bytes.New(0),1,48000,0).Ok);
+}

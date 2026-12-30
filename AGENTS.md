@@ -36,3 +36,5 @@
 - Voice: `WavAdpcm` exact complete IMA WAVE with fact trim, no encoder; `G711` raw deterministic A/μ-law 8k mono convention, no implicit resampling or RTP. Keep explicit signed16 near-zero quantization and independent decode tests, no universal encoder byte parity.
 
 - `OggIncrementalMux` owner-local copies one admitted complete encoded packet and returns detached complete physical pages. Preflight total/lacing limits before admission; no partial page, generation guard, zero-tail exact. Returned page is not sink acknowledgment; no Opus DSP/file/network/parallel claim.
+
+- Raw `ConvertQ31ToPcm16LE`/`ConvertPcm16LEToQ31`: explicit complete frames and caller rate metadata, toward-zero Q31 width conversion matching WAV or exact reverse scaling; no implicit rate/channel conversion or device access.

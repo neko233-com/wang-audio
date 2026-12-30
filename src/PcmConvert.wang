@@ -126,3 +126,23 @@ pub fn NewQ31LinearStream(channels:int32,fromRate:int32,toRate:int32,maxTotalInp
     var row:int32=0;var generation:int64=0;if(ok){row=channels*4;generation=1;}
     return new Q31LinearStream{history:Bytes.New(row*26),scratch:Bytes.New(row*26),channels:channels,fromRate:fromRate,toRate:toRate,row:row,totalIn:0,totalOut:0,historyCount:0,maxFrames:maxTotalInputFrames,generation:generation,terminal:!ok,cancelled:!ok};
 }
+
+// Exact owned raw signed little-endian width conversion. No container,
+// hidden resampling, gain, dither or channel change. Q31→PCM16 rounds
+// toward zero identically to EncodeWavQ31 signed PCM16 quantization.
+pub fn ConvertQ31ToPcm16LE(samples:bytes,channels:int32,rate:int32,maxOutputBytes:int32)->PcmResult{
+    if(!valid(samples,channels,rate)||maxOutputBytes<0){return bad();}
+    const frames=samples.Len()/(channels*4);const size=samples.Len()/2;
+    if(size>maxOutputBytes){return bad();}const out=Bytes.New(size);
+    for i in 0..samples.Len()/4{const v=Binary.read_signed_le(samples,i*4,4);Binary.write_signed_le(out,i*2,2,v/65536);}
+    return new PcmResult{Ok:true,Data:out,Frames:frames,Channels:channels,SampleRate:rate};
+}
+// Exact signed PCM16LE→Q31 scaling. Explicit output cap checked before
+// allocation, complete interleaved sample frames only.
+pub fn ConvertPcm16LEToQ31(samples:bytes,channels:int32,rate:int32,maxOutputBytes:int32)->PcmResult{
+    if(channels<1||channels>2||rate<8000||rate>192000||samples.Len()>33554432||samples.Len()%(channels*2)!=0||maxOutputBytes<0){return bad();}
+    const frames=samples.Len()/(channels*2);const size=samples.Len()*2;
+    if(size>maxOutputBytes){return bad();}const out=Bytes.New(size);
+    for i in 0..samples.Len()/2{const v=Binary.read_signed_le(samples,i*2,2);Binary.write_signed_le(out,i*4,4,v*65536);}
+    return new PcmResult{Ok:true,Data:out,Frames:frames,Channels:channels,SampleRate:rate};
+}

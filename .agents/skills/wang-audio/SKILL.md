@@ -70,3 +70,5 @@ Development `DecodeFlac24` and `DecodeFlac24Window` admit signed PCM24 fixed/var
 `NewOggIncrementalMux`: bounded owner-local Offer/Take one packet/one complete page, exact cumulative caps, CRC/sequence/granule/BOS/EOS/zero-lace, cancel/reset and stale generation. Caller owns sink durability; no codec DSP or socket. Actual4 incremental+4 public each three modes, independent known 366B synthetic wire.
 
 - v0.6.0 exact official Mac ARM64 stock0 source strict zero, all20 files/64 cases each Source/WBC/native. Keep capture sample-clock/generation consent separate from devices and encoded packet mux separate from codec DSP; no general FFmpeg replacement or realtime assertion.
+
+Development raw `ConvertQ31ToPcm16LE` and `ConvertPcm16LEToQ31` preserve frame/channel/rate metadata and exact little-endian raw width conversion, no WAVE-header extraction or hidden resampling/dither. Actual two direct+two public tests each Source/WBC/native strict0.
