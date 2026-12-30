@@ -22,3 +22,5 @@
 
 - Ogg/Opus `DemuxOgg`,`OpusPacketDuration48k`,`InspectOggOpus` only container/framing/timeline. Do not claim decoded audio, real-time, network or external runtime. Preserve exact CRC/continuation/granule/packet bounds; independent synthetic dev oracle `scripts/OggReference.py`.
 - `MuxOgg` is packet remux only; preserve exact lacing, zero terminal lace, CRC, serial/sequence, granule and all bounded geometry. No unsupported codec or file/runtime fallback.
+
+- `NewOggPageAssembler` and `NewOggIncrementalDemux` are synchronous bounded generation-owned streaming framing. All complete-page CRC/sequence/granule/budget checks before demux state effects; malformed retry, zero-lace continuation, explicit cancel/reset; no external media process or hardware claim.

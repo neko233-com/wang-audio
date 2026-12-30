@@ -51,6 +51,12 @@ CWANG=0 wang test --native tests/*.test.wang
 
 官方 Wang 1.0.11 Mac ARM64 stock0 严格所有权零诊断；v0.4.0 集成8份测试，各 Source VM、WBC、Native 全28/28通过。含65,025字节终止零段、非法边界拒绝与公共合成 Opus 重封装字节/时间轴验证。无硬件、实时吞吐、流式I/O或通用编解码认证。
 
-开发版 FLAC 解码新增 LPC 1–32阶、wasted-bit、left/side、right/side、mid/side；LPC残差限有符号32位最大绝对值，严格CRC与已知MD5。四份独立合成压缩双声道文件及负数预测/奇数mid-side与合法CRC非法控制，官方 Mac ARM64 Wang1.0.11 stock0 严格零诊断，12项各Source VM/WBC/Native通过（原9+新增3）。FFmpeg仅独立开发对照，不是运行依赖。此开发扩展尚未进入不可变v0.4.0；编码仍为PCM16 fixed block constant/verbatim，变长块及高位宽未加入。
+开发版 FLAC 解码新增 LPC 1–32阶、wasted-bit、left/side、right/side、mid/side；LPC残差限有符号32位最大绝对值，严格CRC与已知MD5。四份独立合成压缩双声道文件及负数预测/奇数mid-side与合法CRC非法控制，官方 Mac ARM64 Wang1.0.11 stock0 严格零诊断，12项各Source VM/WBC/Native通过（原9+新增3）。FFmpeg仅独立开发对照，不是运行依赖。此扩展进入v0.5.0，不修改不可变v0.4.0；编码仍为PCM16 fixed block constant/verbatim，变长块及高位宽未加入。
 
 公共入口另实测精确mid-side采样及最后一帧窗口，官方严格所有权及公共3项各Source VM/WBC/Native通过。
+
+## 增量 Ogg
+
+`NewOggPageAssembler()` 固定65,307字节单页缓存；`Feed(generation,data,offset,count)` 报告实际消费字节/完整页，`Take(generation)` 返回独立页。`NewOggIncrementalDemux` 的 `FeedPage(generation,page)` 先完整CRC、序号、续页、granule与累计预算验证，再提交状态，仅返回完成包，坏页可原状态重试。`Finish()` 要EOS且无未完成包；`Cancel()` 清除缓存，`Reset()` 显式换代，旧代Feed/Take拒绝。同步单所有者，不承诺设备、网络、并发回调或实时性能。官方Mac ARM64 Wang1.0.11 stock0各3/3独立测试（30B每个切分位置、多页同块、坏页重试、生命周期、65025B续页末零长度段）。非Opus音频解码。
+
+官方 Wang1.0.11 Mac ARM64 stock0 集成 v0.5.0 严格零诊断，10份测试各36/36 Source VM/WBC/Native，含新增LPC、声道去相关、公共增量生命周期。无硬件、并发回调、实时性能或外部进程运行时认证。

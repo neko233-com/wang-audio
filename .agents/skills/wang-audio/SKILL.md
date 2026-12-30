@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.4.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.5.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -52,3 +52,5 @@ Decoder also supports fixed predictors orders0–4 and Rice4/Rice5 partitions/es
 Complete bounded single logical stream, CRC/serial/order/lacing/continuation/BOS/EOS and exact packet metadata. `OpusPacketDuration48k` validates packet lengths and duration; `InspectOggOpus` mapping0 canonical granules/pre-skip. No PCM decoder, external process or unbounded streaming. Actual six parser plus one public entry test each source/WBC/native, independent real synthetic reference decoded sample count verifies metadata.
 
 `MuxOgg(packets,granules,serial,maxOutputBytes,maxPages)` remuxes already encoded packet bytes with exact supplied granules, bounded one packet per page chain, CRC/BOS/EOS/lacing and continuation, no codec DSP. Independent `scripts/OggMuxReference.py` byte oracle.
+
+`NewOggPageAssembler` caller feeds chunks with explicit generation and reads one complete detached page at a time; `NewOggIncrementalDemux` validates complete pages transactionally and returns completed packet batches. Preserve exact stale generation, malformed retry, pending continuation/cumulative limits and explicit cancellation; no codec DSP or network claim. Test `tests/OggStream.test.wang`.

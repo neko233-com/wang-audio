@@ -215,3 +215,7 @@ pub fn OpusPacketDuration48k(data:bytes)->int32{return OggCodec.OpusPacketDurati
 pub fn InspectOggOpus(raw:bytes,maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32,maxDecodedSamples48k:int64)->OggCodec.OpusStreamInfo{return OggCodec.InspectOggOpus(raw,maxInputBytes,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes,maxDecodedSamples48k);}
 
 pub fn MuxOgg(packets:[bytes],granules:[int64],serial:int64,maxOutputBytes:int32,maxPages:int32)->OggCodec.OggEncoded{return OggCodec.MuxOgg(packets,granules,serial,maxOutputBytes,maxPages);}
+
+// Explicit owner-local streaming page assembler and transactional demux.
+pub fn NewOggPageAssembler()->OggCodec.OggPageAssembler{return OggCodec.NewOggPageAssembler();}
+pub fn NewOggIncrementalDemux(maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32)->OggCodec.OggIncrementalDemux{return OggCodec.NewOggIncrementalDemux(maxInputBytes,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes);}

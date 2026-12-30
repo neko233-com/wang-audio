@@ -1,0 +1,33 @@
+import "../src/Ogg.wang" as Ogg;
+@Test
+fn EverySplitOfSmallPageAndManyPagesInChunk(){
+    const packets:[bytes] = [b"id",b"abc",b"z"];const times:[int64]=[0,4,8];const e=Ogg.MuxOgg(packets,times,42,256,3);Assert(e.Ok);
+    const raw=e.Data;const a=Ogg.NewOggPageAssembler();const first=raw.Slice(0,30);
+    for split in 0..31{
+        const b=a.Feed(a.Generation(),first,0,split);Assert(b.Ok);AssertEq(b.Consumed,split);
+        const c=a.Feed(a.Generation(),first,split,30-split);Assert(c.Ok);Assert(c.Ready);AssertEq(c.Consumed,30-split);
+        const page=a.Take(a.Generation());AssertEq(Crypto.HexEncode(page),Crypto.HexEncode(first));Assert(!a.Ready());
+    }
+    const d=Ogg.NewOggIncrementalDemux(256,3,3,32,16);var at:int32=0;var i:int32=0;
+    while(at<raw.Len()){
+        const f=a.Feed(a.Generation(),raw,at,raw.Len()-at);Assert(f.Ok);Assert(f.Ready);Assert(f.Consumed>0);at+=f.Consumed;
+        const p=a.Take(a.Generation());const batch=d.FeedPage(d.Generation(),p);Assert(batch.Ok);AssertEq(batch.PacketCount,1);AssertEq(batch.Serial,42);const item=batch.PacketAt(0);AssertEq(Crypto.HexEncode(item.Data),Crypto.HexEncode(packets.Get(i)));AssertEq(item.StartPage,i);AssertEq(item.EndPage,i);AssertEq(item.Granule,times.Get(i));i+=1;
+    }
+    AssertEq(i,3);Assert(d.Finish());Assert(!d.FeedPage(d.Generation(),first).Ok);
+}
+@Test
+fn MalformedPageIsRetryableAndCancelGenerationExplicit(){
+    const packets:[bytes]=[b"id",b"abc"];const times:[int64]=[0,5];const e=Ogg.MuxOgg(packets,times,7,256,2);Assert(e.Ok);
+    const first=e.Data.Slice(0,30);const last=e.Data.Slice(30,e.Data.Len());const bad=last.Slice(0,last.Len());if(bad[22]==0){bad[22]=1;}else{bad[22]=0;}
+    const d=Ogg.NewOggIncrementalDemux(256,2,2,32,16);Assert(!d.FeedPage(d.Generation(),last).Ok);Assert(d.FeedPage(d.Generation(),first).Ok);Assert(!d.FeedPage(d.Generation(),bad).Ok);Assert(!d.Finish());Assert(d.FeedPage(d.Generation(),last).Ok);Assert(d.Finish());
+    d.Cancel();Assert(!d.Finish());Assert(!d.FeedPage(d.Generation(),first).Ok);Assert(d.Reset());AssertEq(d.Generation(),2);Assert(!d.FeedPage(1,first).Ok);Assert(d.FeedPage(d.Generation(),first).Ok);Assert(d.FeedPage(d.Generation(),last).Ok);Assert(d.Finish());
+    const invalid=Ogg.NewOggIncrementalDemux(256,0,2,32,16);Assert(!invalid.Reset());Assert(!invalid.FeedPage(0,first).Ok);
+    const a=Ogg.NewOggPageAssembler();const invalidPage=first.Slice(0,first.Len());invalidPage[0]=0;Assert(!a.Feed(a.Generation(),invalidPage,0,invalidPage.Len()).Ok);Assert(!a.Feed(a.Generation(),first,0,first.Len()).Ok);AssertEq(a.Take(a.Generation()).Len(),0);Assert(a.Reset());AssertEq(a.Generation(),2);Assert(!a.Feed(1,first,0,first.Len()).Ok);AssertEq(a.Take(1).Len(),0);Assert(a.Feed(a.Generation(),first,0,first.Len()).Ready);AssertEq(Crypto.HexEncode(a.Take(a.Generation())),Crypto.HexEncode(first));
+}
+@Test
+fn ExactContinuationOneBatchNoPartialPacket(){
+    const big=Bytes.New(65025);big[0]=1;big[65024]=99;const packets:[bytes]=[b"id",big];const times:[int64]=[0,42];const e=Ogg.MuxOgg(packets,times,7,65365,3);Assert(e.Ok);
+    const first=e.Data.Slice(0,30);const middle=e.Data.Slice(30,65337);const last=e.Data.Slice(65337,e.Data.Len());
+    const d=Ogg.NewOggIncrementalDemux(65365,3,2,65025,65027);Assert(d.FeedPage(d.Generation(),first).Ok);const part=d.FeedPage(d.Generation(),middle);Assert(part.Ok);AssertEq(part.PacketCount,0);Assert(!part.PacketAt(0).Ok);Assert(!d.Finish());
+    const bad=last.Slice(0,last.Len());bad[18]=9;Assert(!d.FeedPage(d.Generation(),bad).Ok);const end=d.FeedPage(d.Generation(),last);Assert(end.Ok);AssertEq(end.PacketCount,1);const item=end.PacketAt(0);AssertEq(item.StartPage,1);AssertEq(item.EndPage,2);AssertEq(item.Granule,42);Assert(item.EndOfStream);AssertEq(item.Data.Len(),65025);AssertEq(item.Data[0],1);AssertEq(item.Data[65024],99);Assert(d.Finish());
+}

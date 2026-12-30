@@ -224,3 +224,93 @@ pub fn MuxOgg(packets:[bytes],granules:[int64],serial:int64,maxOutputBytes:int32
     if(pos!=out.Len()||sequence!=pageCount){return badMux();}
     return new OggEncoded{Ok:true,Data:out,Pages:pageCount,Packets:packets.Len()};
 }
+
+// An owner-local incremental page assembler. Feed consumes at most one page;
+// malformed prefix is terminal until explicit Reset. No borrowed input retained.
+pub class OggFeedResult{Ok:bool;Consumed:int32;Ready:bool;Generation:int64;}
+pub class OggPageAssembler{
+    private buffer:bytes;private filled:int32;private target:int32;private phase:int32;private generation:int64;private cancelled:bool;
+    pub fn Generation()->int64{return self.generation;}
+    pub fn Ready()->bool{return !self.cancelled&&self.phase==3;}
+    pub fn Cancel(){for i in 0..self.buffer.Len(){self.buffer[i]=0;}self.cancelled=true;self.filled=0;self.target=27;self.phase=0;}
+    pub fn Reset()->bool{if(self.generation==9223372036854775807){return false;}self.Cancel();self.generation+=1;self.cancelled=false;return true;}
+    pub fn Feed(expectedGeneration:int64,data:bytes,offset:int32,count:int32)->OggFeedResult{
+        if(expectedGeneration!=self.generation||self.cancelled||offset<0||count<0||offset>data.Len()||count>data.Len()-offset){return new OggFeedResult{Ok:false,Consumed:0,Ready:false,Generation:self.generation};}
+        var used:int32=0;
+        while(self.phase<3){
+            var n=self.target-self.filled;if(n>count-used){n=count-used;}
+            if(n>0){Binary.copy(self.buffer,self.filled,data,offset+used,n);self.filled+=n;used+=n;}
+            if(self.filled<self.target){break;}
+            if(self.phase==0){
+                if(Binary.read_le(self.buffer,0,4)!=0x5367674f||self.buffer[4] as int32!=0||self.buffer[5] as int32>7){self.Cancel();return new OggFeedResult{Ok:false,Consumed:used,Ready:false,Generation:self.generation};}
+                self.target=27+self.buffer[26] as int32;self.phase=1;
+            }else if(self.phase==1){
+                var body:int32=0;for j in 27..self.target{body+=self.buffer[j] as int32;}self.target+=body;self.phase=2;
+            }else{self.phase=3;}
+        }
+        return new OggFeedResult{Ok:true,Consumed:used,Ready:self.phase==3,Generation:self.generation};
+    }
+    pub fn Take(expectedGeneration:int64)->bytes{
+        if(expectedGeneration!=self.generation||!self.Ready()){return Bytes.New(0);}const page=self.buffer.Slice(0,self.filled);self.phase=0;self.target=27;self.filled=0;return page;
+    }
+}
+pub fn NewOggPageAssembler()->OggPageAssembler{return new OggPageAssembler{buffer:Bytes.New(65307),filled:0,target:27,phase:0,generation:1,cancelled:false};}
+
+// Complete pages are applied transactionally. Validation makes no state writes;
+// only after full CRC/shape/budget/granule preflight are private bytes copied.
+pub class OggIncrementalDemux{
+    private pending:bytes;private pendingCount:int32;private pendingPage:int32;private pages:int32;private packets:int32;private payloadBytes:int32;private inputBytes:int32;
+    private serial:int64;private lastGranule:int64;private ended:bool;private cancelled:bool;private generation:int64;
+    private maxPages:int32;private maxPackets:int32;private maxPacketBytes:int32;private maxPayloadBytes:int32;private maxInputBytes:int32;private xorLookup:bytes;private crcLookup:bytes;
+    pub fn Generation()->int64{return self.generation;}
+    pub fn Finish()->bool{return !self.cancelled&&self.ended&&self.pendingCount==0;}
+    pub fn Cancel(){for i in 0..self.pending.Len(){self.pending[i]=0;}self.cancelled=true;self.pendingCount=0;self.pendingPage=0;}
+    pub fn Reset()->bool{
+        if(self.generation==0||self.generation==9223372036854775807){return false;}
+        self.Cancel();self.generation+=1;self.pendingCount=0;self.pendingPage=0;self.pages=0;self.packets=0;self.payloadBytes=0;self.inputBytes=0;self.serial=0;self.lastGranule=-1;self.ended=false;self.cancelled=false;return true;
+    }
+    pub fn FeedPage(expectedGeneration:int64,raw:bytes)->OggStream{
+        const len=raw.Len();
+        if(expectedGeneration!=self.generation||self.cancelled||self.generation==0||self.ended||self.pages>=self.maxPages||len<27||len>65307||len>self.maxInputBytes-self.inputBytes||Binary.read_le(raw,0,4)!=0x5367674f||raw[4] as int32!=0){return rejected();}
+        const flags=raw[5] as int32;if(flags>7){return rejected();}
+        const continued=flags%2==1;const bos=flags/2%2==1;const eos=flags/4==1;
+        const g=granule(raw,6);if(g< -1){return rejected();}
+        const id=Binary.read_le(raw,14,4);const seq=Binary.read_le(raw,18,4);
+        if(self.pages==0){if(!bos||continued||seq!=0){return rejected();}}
+        else if(bos||id!=self.serial||seq!=self.pages as int64||continued!=(self.pendingCount>0)){return rejected();}
+        const laces=raw[26] as int32;const body=27+laces;if(body>len){return rejected();}
+        var bodyBytes:int32=0;var trailing=self.pendingCount;var complete:int32=0;var completeBytes:int32=0;var startPage=self.pendingPage;if(self.pendingCount==0){startPage=self.pages;}
+        for j in 0..laces{
+            const n=raw[27+j] as int32;bodyBytes+=n;
+            if(n>self.maxPacketBytes-trailing){return rejected();}trailing+=n;
+            if(n<255){if(complete>=self.maxPackets-self.packets){return rejected();}complete+=1;completeBytes+=trailing;trailing=0;startPage=self.pages;}
+        }
+        if(bodyBytes!=len-body||bodyBytes>self.maxPayloadBytes-self.payloadBytes){return rejected();}
+        if(Binary.read_le(raw,22,4)!=pageCrc(raw,0,len,self.xorLookup,self.crcLookup)){return rejected();}
+        if(complete==0){if(g!=-1||eos){return rejected();}}else if(g<0||g<self.lastGranule){return rejected();}
+        if(self.pages==0&&(complete!=1||trailing!=0)){return rejected();}if(eos&&trailing!=0){return rejected();}
+        const payload=Bytes.New(completeBytes);const index=Bytes.New(complete*28);
+        var old=self.pendingCount;var off:int32=0;var pageStart=self.pendingPage;var size=old;var num:int32=0;var src=body;
+        if(size==0){pageStart=self.pages;}
+        if(complete>0&&old>0){Binary.copy(payload,0,self.pending,0,old);off=old;}
+        for j in 0..laces{
+            const n=raw[27+j] as int32;
+            if(num<complete){
+                if(n>0){Binary.copy(payload,off,raw,src,n);}off+=n;size+=n;
+                if(n<255){const at=num*28;Binary.write_le(index,at,4,(off-size) as int64);Binary.write_le(index,at+4,4,size as int64);Binary.write_le(index,at+8,4,pageStart as int64);Binary.write_le(index,at+12,4,self.pages as int64);Binary.write_signed_le(index,at+16,8,-1);num+=1;size=0;pageStart=self.pages;}
+            }
+            src+=n;
+        }
+        if(complete>0){const at=(complete-1)*28;Binary.write_signed_le(index,at+16,8,g);if(eos){Binary.write_le(index,at+24,4,1);}}
+        // The uncompleted packet is necessarily the trailing page suffix.
+        var remainOld:int32=0;if(complete==0){remainOld=old;}
+        const append=trailing-remainOld;if(append>0){Binary.copy(self.pending,remainOld,raw,len-append,append);}
+        self.pendingCount=trailing;self.pendingPage=startPage;self.serial=id;self.pages+=1;self.packets+=complete;self.payloadBytes+=bodyBytes;self.inputBytes+=len;if(complete>0){self.lastGranule=g;}self.ended=eos;
+        return new OggStream{Ok:true,Serial:id,PacketCount:complete,LastGranule:self.lastGranule,payload:payload,index:index};
+    }
+}
+pub fn NewOggIncrementalDemux(maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32)->OggIncrementalDemux{
+    var ok=maxInputBytes>=27&&maxInputBytes<=67108864&&maxPages>=1&&maxPages<=16384&&maxPackets>=1&&maxPackets<=65536&&maxPacketBytes>=1&&maxPacketBytes<=1048576&&maxPayloadBytes>=0&&maxPayloadBytes<=67108864;
+    var cap:int32=0;var gen:int64=0;if(ok){cap=maxPacketBytes;gen=1;}
+    return new OggIncrementalDemux{pending:Bytes.New(cap),pendingCount:0,pendingPage:0,pages:0,packets:0,payloadBytes:0,inputBytes:0,serial:0,lastGranule:-1,ended:false,cancelled:!ok,generation:gen,maxPages:maxPages,maxPackets:maxPackets,maxPacketBytes:maxPacketBytes,maxPayloadBytes:maxPayloadBytes,maxInputBytes:maxInputBytes,xorLookup:xorNibbles(),crcLookup:crcWords()};
+}
