@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-WAV 头解析与音频格式魔数检测。
+纯 Wang 小端 RIFF/WAVE PCM 与 IEEE float32 采样，以及音频格式魔数检测，无外部可执行程序或 C 工具链。
 
 ## API
 
@@ -18,3 +18,11 @@ CWANG=0 wang test --native tests/*.test.wang
 ```
 
 仅支持完整小端 RIFF PCM（8/16/24/32 位），检查容器、数据块、奇数填充、元数据及数据对齐。DataOffset 为十六进制字符串字符索引，DataBytes 为字节数。Detect 仅检测前缀，区分 ADTS 和 MP3，不代表解码。WavDurationMs 对无效或不可表示输入返回 0。
+
+## 原始字节 PCM（Wang 1.0.11）
+
+- `InspectWav(data,maxInputBytes)` 读取完整 RIFF/WAVE，返回字节偏移、采样帧、格式码（1 PCM，3 IEEE float）、声道、采样率、位宽和对齐。支持单/双声道 8–192 kHz、PCM 8/16/24/32 位及 float32；普通 fmt、可选且一致的 fact、未知数据块及奇数填充均有边界校验。
+- `DecodeWavQ31(data,firstFrame,frameCount,maxInputBytes,maxOutputBytes)` 返回独立的交错 Q31 小端有符号 32 位字节。PCM8 为无符号（128 静音），其余 PCM 为有符号。整数位宽转换精确，float NaN/无穷大拒绝，有限值裁剪到 [-1,+1] 后向零量化，+1 对应 2147483647。只解码选择的帧窗口。
+- `EncodeWavQ31(samples,rate,channels,bits,formatCode,maxOutputBytes)` 接收交错 Q31 字节并生成完整 RIFF。整数格式向零量化，不加抖动；float32 以 binary32 舍入并携带 fact 帧数。输入/输出硬上限各 64 MiB，支持调用方更低预算。失败返回 `Ok=false` 及空字节，无部分结果或文件副作用。
+
+原 `ParseWav(hex)` 仅用于头部探测，新接口不需要 hex 中转。不宣称 FLAC/MP3/AAC/Ogg/Vorbis/Opus/MIDI 解码、RF64、扩展 WAV、多声道布局、流式文件 IO、硬件播放或实时分配能力。独立 `scripts/WavReference.py` 用 Python 标准库构造五份完整 RIFF；Wang 测试逐字节核验。官方 Wang 1.0.11 Mac ARM64 `CWANG=0` 实测所有权检查通过、Source VM/WBC/Native 各 6/6，仅合成小数据，非硬件或其他平台认证。依赖锁不变。

@@ -1,6 +1,7 @@
 // wang-audio — WAV RIFF fmt/data parser and container magic detection (hex input), built on wang-ByteCodec.
 
 import ByteCodec;
+import Binary;
 
 pub class AudioInfo {
     Ok: bool;
@@ -80,3 +81,123 @@ pub fn ParseWav(hex:string)->AudioInfo{
 }
 
 pub fn DurationMs(hex:string)->int64{return ParseWav(hex).DurationMs;}
+
+// Raw RIFF/WAVE API. Offsets are bytes, unlike the legacy hexadecimal probe.
+// PCM words are decoded to interleaved signed Q31 little-endian bytes.
+pub class WavFormat {
+    Ok: bool;
+    FormatCode: int32;
+    Channels: int32;
+    SampleRate: int32;
+    Bits: int32;
+    BlockAlign: int32;
+    DataOffset: int32;
+    DataBytes: int32;
+    Frames: int32;
+}
+pub class WavBuffer {
+    Ok: bool;
+    Data: bytes;
+}
+fn badRawWav()->WavFormat{return new WavFormat{Ok:false,FormatCode:0,Channels:0,SampleRate:0,Bits:0,BlockAlign:0,DataOffset:0,DataBytes:0,Frames:0};}
+fn badWavBuffer()->WavBuffer{return new WavBuffer{Ok:false,Data:Bytes.New(0)};}
+fn validRawFormat(code:int64,channels:int64,rate:int64,bits:int64)->bool{
+    if(channels<1||channels>2||rate<8000||rate>192000){return false;}
+    return (code==1&&(bits==8||bits==16||bits==24||bits==32))||(code==3&&bits==32);
+}
+
+pub fn InspectWav(data:bytes,maxInputBytes:int32)->WavFormat{
+    const total:int32=data.Len();
+    if(total<12||total>maxInputBytes||total>67108864){return badRawWav();}
+    if(Binary.read_le(data,0,4)!=0x46464952||Binary.read_le(data,4,4)!=total as int64-8||Binary.read_le(data,8,4)!=0x45564157){return badRawWav();}
+    var pos:int32=12;var code:int64=0;var channels:int64=0;var rate:int64=0;var bits:int64=0;var align:int64=0;
+    var dataOff:int32=0;var sizeData:int32=0;var fact:int64=-1;
+    while(pos<total){
+        if(total-pos<8){return badRawWav();}
+        const id=Binary.read_le(data,pos,4);const size=Binary.read_le(data,pos+4,4);const body=pos+8;
+        if(size>total as int64-body as int64||size%2>total as int64-body as int64-size){return badRawWav();}
+        if(id==0x20746d66){
+            if(code!=0||(size!=16&&size!=18)){return badRawWav();}
+            if(size==18&&Binary.read_le(data,body+16,2)!=0){return badRawWav();}
+            code=Binary.read_le(data,body,2);channels=Binary.read_le(data,body+2,2);rate=Binary.read_le(data,body+4,4);
+            align=Binary.read_le(data,body+12,2);bits=Binary.read_le(data,body+14,2);
+            if(!validRawFormat(code,channels,rate,bits)||align!=channels*(bits/8)||Binary.read_le(data,body+8,4)!=rate*align){return badRawWav();}
+        }else if(id==0x61746164){
+            if(code==0||dataOff!=0){return badRawWav();}dataOff=body;sizeData=size as int32;
+        }else if(id==0x74636166){
+            if(fact>=0||size!=4){return badRawWav();}fact=Binary.read_le(data,body,4);
+        }
+        pos=body+size as int32+(size%2) as int32;
+    }
+    if(code==0||dataOff==0||sizeData as int64%align!=0){return badRawWav();}
+    const frames=sizeData/ (align as int32);
+    if(fact>=0&&fact!=frames as int64){return badRawWav();}
+    return new WavFormat{Ok:true,FormatCode:code as int32,Channels:channels as int32,SampleRate:rate as int32,Bits:bits as int32,BlockAlign:align as int32,DataOffset:dataOff,DataBytes:sizeData,Frames:frames};
+}
+
+// Float words with exponent 255 (NaN/infinity) refuse. Other values are
+// clipped to [-1,+1], then quantized toward zero to Q31 (positive max 2^31-1).
+pub fn DecodeWavQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->WavBuffer{
+    const h=InspectWav(data,maxInputBytes);
+    if(!h.Ok||firstFrame<0||frameCount<0||firstFrame>h.Frames||frameCount>h.Frames-firstFrame||maxOutputBytes<0){return badWavBuffer();}
+    const count:int64=(frameCount as int64)*(h.Channels as int64);
+    const size=count*4;
+    if(size>maxOutputBytes as int64||size>67108864){return badWavBuffer();}
+    const count32=count as int32;const width=h.Bits/8;const start=h.DataOffset+firstFrame*h.BlockAlign;
+    // Validate every selected float before allocating output; nonfinite values
+    // never produce a partial result. Input outside the requested window is not decoded.
+    if(h.FormatCode==3){
+        for i in 0..count32{
+            const word=Binary.read_le(data,start+i*width,4);
+            if(word/8388608%256==255){return badWavBuffer();}
+        }
+    }
+    const out=Bytes.New(size as int32);
+    for i in 0..count32{
+        const at=start+i*width;
+        var value:int64=0;
+        if(h.FormatCode==3){
+            const word=Binary.read_le(data,at,4);
+            const f=Math.Float32FromBits(word as uint32) as float64;
+            if(f<= -1.0){value=-2147483648;}else if(f>=1.0){value=2147483647;}else{value=(f*2147483648.0) as int64;}
+        }else if(width==1){value=(Binary.read_le(data,at,1)-128)*16777216;}
+        else if(width==2){value=Binary.read_signed_le(data,at,2)*65536;}
+        else if(width==3){value=Binary.read_signed_le(data,at,3)*256;}
+        else{value=Binary.read_signed_le(data,at,4);}
+        Binary.write_signed_le(out,i*4,4,value);
+    }
+    return new WavBuffer{Ok:true,Data:out};
+}
+
+// Input is interleaved signed Q31 LE. Quantization toward zero; no dither.
+// IEEE binary32 output includes a fact sample-frame count and WAVEFORMATEX.
+pub fn EncodeWavQ31(samples:bytes,rate:int32,channels:int32,bits:int32,formatCode:int32,maxOutputBytes:int32)->WavBuffer{
+    if(!validRawFormat(formatCode as int64,channels as int64,rate as int64,bits as int64)||samples.Len()>67108864||maxOutputBytes<0){return badWavBuffer();}
+    if(samples.Len()%(4*channels)!=0){return badWavBuffer();}
+    const count=samples.Len()/4;const frames=count/channels;const width=bits/8;const align=channels*width;
+    const dataBytes=(count as int64)*(width as int64);var header:int32=44;
+    if(formatCode==3){header=58;}
+    const total=header as int64+dataBytes+dataBytes%2;
+    if(total>maxOutputBytes as int64||total>67108864){return badWavBuffer();}
+    const out=Bytes.New(total as int32);
+    Binary.write_le(out,0,4,0x46464952);Binary.write_le(out,4,4,total-8);Binary.write_le(out,8,4,0x45564157);
+    Binary.write_le(out,12,4,0x20746d66);Binary.write_le(out,16,4,16);
+    Binary.write_le(out,20,2,formatCode as int64);Binary.write_le(out,22,2,channels as int64);
+    Binary.write_le(out,24,4,rate as int64);Binary.write_le(out,28,4,(rate as int64)*(align as int64));
+    Binary.write_le(out,32,2,align as int64);Binary.write_le(out,34,2,bits as int64);
+    if(formatCode==3){
+        Binary.write_le(out,16,4,18);Binary.write_le(out,38,4,0x74636166);Binary.write_le(out,42,4,4);Binary.write_le(out,46,4,frames as int64);
+    }
+    Binary.write_le(out,header-8,4,0x61746164);Binary.write_le(out,header-4,4,dataBytes);
+    for i in 0..count{
+        const v=Binary.read_signed_le(samples,i*4,4);const at=header+i*width;
+        if(formatCode==3){
+            const f=(v as float64/2147483648.0) as float32;
+            Binary.write_le(out,at,4,Math.Float32ToBits(f) as int64);
+        }else if(width==1){Binary.write_le(out,at,1,v/16777216+128);}
+        else if(width==2){Binary.write_signed_le(out,at,2,v/65536);}
+        else if(width==3){Binary.write_signed_le(out,at,3,v/256);}
+        else{Binary.write_signed_le(out,at,4,v);}
+    }
+    return new WavBuffer{Ok:true,Data:out};
+}

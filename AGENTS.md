@@ -14,3 +14,5 @@
 <!-- /wang-cwang-policy:v2 -->
 
 - Canonical entry `src/Audio.wang`, consumer alias `Audio`; exact normal v3 dependency ByteCodec e5fda831. No partial WAV success or codec claims.
+
+- Raw PCM is `InspectWav`, `DecodeWavQ31`, `EncodeWavQ31`; use explicit caller budgets and Q31 signed little-endian interleaving. `wang-toolchain.toml` requires official Wang 1.0.11. Independent synthetic wire oracle is `scripts/WavReference.py`; never use copyrighted music fixtures, a runtime subprocess, or claim compressed decoding/playback from magic detection.

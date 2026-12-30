@@ -1,0 +1,57 @@
+import "../src/Audio.wang" as Audio;
+import Binary;
+
+fn samples()->bytes{
+    const b=Bytes.New(16);
+    Binary.write_signed_le(b,0,4,-2147483648);
+    Binary.write_signed_le(b,4,4,1073741824);
+    Binary.write_signed_le(b,8,4,-16777216);
+    Binary.write_signed_le(b,12,4,0);
+    return b;
+}
+fn roundtrip(bits:int32){
+    const s=samples();const w=Audio.EncodeWavQ31(s,48000,2,bits,1,1024);Assert(w.Ok);
+    const h=Audio.InspectWav(w.Data,1024);Assert(h.Ok);AssertEq(h.FormatCode,1);AssertEq(h.Channels,2);AssertEq(h.SampleRate,48000);AssertEq(h.Bits,bits);AssertEq(h.Frames,2);AssertEq(h.DataOffset,44);AssertEq(h.DataBytes,bits/2);
+    const decoded=Audio.DecodeWavQ31(w.Data,0,2,1024,16);Assert(decoded.Ok);
+    for i in 0..4{AssertEq(Binary.read_signed_le(decoded.Data,i*4,4),Binary.read_signed_le(s,i*4,4));}
+    const tail=Audio.DecodeWavQ31(w.Data,1,1,1024,8);Assert(tail.Ok);AssertEq(tail.Data.Len(),8);AssertEq(Binary.read_signed_le(tail.Data,0,4),-16777216);
+    Assert(!Audio.DecodeWavQ31(w.Data,1,2,1024,16).Ok);Assert(!Audio.DecodeWavQ31(w.Data,-1,1,1024,16).Ok);Assert(!Audio.DecodeWavQ31(w.Data,0,2,1024,15).Ok);
+    Assert(Audio.DecodeWavQ31(w.Data,2,0,1024,0).Ok);
+}
+@Test
+fn PcmWidthsAndSeek(){roundtrip(8);roundtrip(16);roundtrip(24);roundtrip(32);}
+@Test
+fn FloatFiniteClippingAndFact(){
+    const s=samples();const w=Audio.EncodeWavQ31(s,44100,2,32,3,1024);Assert(w.Ok);
+    const b=w.Data.Slice(0,w.Data.Len());const h=Audio.InspectWav(b,1024);Assert(h.Ok);AssertEq(h.FormatCode,3);AssertEq(h.DataOffset,58);AssertEq(h.Frames,2);
+    const d=Audio.DecodeWavQ31(b,0,2,1024,16);Assert(d.Ok);AssertEq(Binary.read_signed_le(d.Data,0,4),-2147483648);AssertEq(Binary.read_signed_le(d.Data,4,4),1073741824);
+    Binary.write_le(b,58,4,0x40000000);Binary.write_le(b,62,4,0xc0000000);
+    const clipped=Audio.DecodeWavQ31(b,0,1,1024,8);Assert(clipped.Ok);AssertEq(Binary.read_signed_le(clipped.Data,0,4),2147483647);AssertEq(Binary.read_signed_le(clipped.Data,4,4),-2147483648);
+    Binary.write_le(b,58,4,0x7f800000);Assert(!Audio.DecodeWavQ31(b,0,1,1024,8).Ok);
+    Binary.write_le(b,58,4,0x7fc00001);Assert(!Audio.DecodeWavQ31(b,0,1,1024,8).Ok);Assert(Audio.DecodeWavQ31(b,1,1,1024,8).Ok);
+    Binary.write_le(b,46,4,3);Assert(!Audio.InspectWav(b,1024).Ok);
+}
+@Test
+fn OddPaddingUnknownChunkAndMalformed(){
+    const s=Bytes.New(4);Binary.write_signed_le(s,0,4,-2147483648);
+    const w=Audio.EncodeWavQ31(s,8000,1,8,1,46);Assert(w.Ok);AssertEq(w.Data.Len(),46);AssertEq(Binary.read_le(w.Data,44,2),0);
+    Assert(!Audio.EncodeWavQ31(s,8000,1,8,1,45).Ok);Assert(!Audio.InspectWav(w.Data,45).Ok);
+    Assert(!Audio.InspectWav(w.Data.Slice(0,45),1024).Ok);
+    const b=Bytes.New(56);Binary.copy(b,0,w.Data,0,12);Binary.write_le(b,4,4,48);
+    Binary.write_le(b,12,4,0x4b4e554a);Binary.write_le(b,16,4,1);b[20]=93;
+    Binary.copy(b,22,w.Data,12,34);const h=Audio.InspectWav(b,1024);Assert(h.Ok);AssertEq(h.DataOffset,54);AssertEq(h.Frames,1);
+    Binary.write_le(b,16,4,4294967295);Assert(!Audio.InspectWav(b,1024).Ok);
+    const m=w.Data.Slice(0,w.Data.Len());Binary.write_le(m,32,2,2);Assert(!Audio.InspectWav(m,1024).Ok);
+    Assert(!Audio.EncodeWavQ31(s,7999,1,16,1,1024).Ok);Assert(!Audio.EncodeWavQ31(s,8000,3,16,1,1024).Ok);Assert(!Audio.EncodeWavQ31(s,8000,1,16,3,1024).Ok);
+    Assert(!Audio.EncodeWavQ31(Bytes.New(3),8000,1,16,1,1024).Ok);
+}
+
+@Test
+fn IndependentRiffWire(){
+    const b=samples();
+    AssertEq(Crypto.HexEncode(Audio.EncodeWavQ31(b,48000,2,8,1,1024).Data),"524946462800000057415645666d7420100000000100020080bb00000077010002000800646174610400000000c07f80");
+    AssertEq(Crypto.HexEncode(Audio.EncodeWavQ31(b,48000,2,16,1,1024).Data),"524946462c00000057415645666d7420100000000100020080bb000000ee02000400100064617461080000000080004000ff0000");
+    AssertEq(Crypto.HexEncode(Audio.EncodeWavQ31(b,48000,2,24,1,1024).Data),"524946463000000057415645666d7420100000000100020080bb00000065040006001800646174610c0000000000800000400000ff000000");
+    AssertEq(Crypto.HexEncode(Audio.EncodeWavQ31(b,48000,2,32,1,1024).Data),"524946463400000057415645666d7420100000000100020080bb000000dc05000800200064617461100000000000008000000040000000ff00000000");
+    AssertEq(Crypto.HexEncode(Audio.EncodeWavQ31(b,44100,2,32,3,1024).Data),"524946464200000057415645666d7420120000000300020044ac0000206205000800200000006661637404000000020000006461746110000000000080bf0000003f000000bc00000000");
+}

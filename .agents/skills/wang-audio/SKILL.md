@@ -23,7 +23,7 @@ Use the exact package API, not a guessed standard-library equivalent.
 
 ## Boundaries
 
-- Header metadata only; no full audio decoding/playback or transcoding.
+- Header probe APIs only; raw APIs support bounded PCM and float WAV sample conversion. No compression/playback/streaming claim.
 
 ## Local validation
 
@@ -34,3 +34,7 @@ Use the exact package API, not a guessed standard-library equivalent.
 Complete little-endian RIFF PCM only (8/16/24/32-bit): declared container, chunk sizes/padding, block/rate metadata and data alignment are checked; partial/truncated or unsupported WAV returns Ok=false. DataOffset is a hex-string character index, DataBytes is a byte count. Detect is a magic-only hint, distinguishes ADTS from MP3, not a decoder. WavDurationMs returns 0 for invalid/unrepresentable inputs, uses checked exact floor arithmetic.
 
 Current receipt: stock0 strict root ownership0, VM2/2 on 1975465d, exact installed ByteCodec e5fda831; native not repeated in this source-only stage.
+
+## Raw PCM API
+
+`InspectWav`, `DecodeWavQ31`, `EncodeWavQ31`: complete byte buffers, mono/stereo, 8–192 kHz, PCM 8/16/24/32 or IEEE float32. Packed signed Q31 LE, limits 64 MiB and caller budget; exact frame seek, unsigned PCM8, nonfinite float refusal and clipping. `tests/WavPcm.test.wang` covers the new path; `scripts/WavReference.py` independently constructs exact synthetic byte images. Official Wang1.0.11 Mac ARM64 stock0 strict and source/WBC/native 6 tests per mode actual. No compressed codec/physical hardware/platform-wide claim.
