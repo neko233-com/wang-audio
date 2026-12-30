@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.8.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.9.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -110,3 +110,5 @@ SILK LSF Tables14–19 both entropy index stages, signed int8 residual indices �
 SILK LSF residual Tables20–22 exact reverse Q10 dequantization with signed indices and arithmetic floor, 64 selector rows independent 3328-byte aggregate; actual standalone2/public1 each3 strict0. No coarse weighting/LPC/PCM.
 
 SILK normalized LSF Q15 reconstruction/stabilization and Q12 LPC Tables23–25/27–28, RFC8251 §§6/7 saturation, both bounded range/inverse gain limiters. Independent 192× exact10560B and eight extremes. Actual standalone3/public1 each3 strict0. No interpolation/filter sample application/PCM.
+
+- v0.9.0 exact official Mac ARM64 stock0 aggregate strict438/22 zero, 52 files 123 each Source/WBC/native, no skips/unsupported/failures, aggregate SHA256 `372ef280b1128d37fe51e179bdb8f8ef153634c8f0614c28220de72552f1d8cf`. Added bounded SILK Q23/pitch/LTP/gain/LSF Q15 and LPC Q12 parameters including RFC8251 safety; no full Opus PCM/sample prediction/interpolation or device/realtime. Separate exact installed source consumer required.
