@@ -9,6 +9,7 @@ import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 import "PcmConvert.wang" as PcmCodec;
 import "WavWire.wang" as WavWireCodec;
 import "WavPcm16Writer.wang" as WavWriterCodec;
+import "WavPcm16Reader.wang" as WavReaderCodec;
 import "CaptureMixer.wang" as CaptureCodec;
 import "WavAdpcm.wang" as ImaCodec;
 import "G711.wang" as VoiceCodec;
@@ -342,3 +343,7 @@ pub fn NewSilkPlayback48k(rate:int32,maxTotalInputFrames:int64)->SilkPlaybackCod
 
 // Known-final-frame PCM16 RIFF/RF64 detached sequential leases, no sink.
 pub fn NewWavPcm16Writer(rate:int32,channels:int32,frames:int64,rf64:bool,epoch:int64)->WavWriterCodec.WavPcm16Writer{return WavWriterCodec.NewWavPcm16Writer(rate,channels,frames,rf64,epoch);}
+
+// Strict canonical known-final PCM16 RIFF44/RF6480 metadata and sequential reader.
+pub fn InspectKnownPcm16Header(raw:bytes)->WavWireCodec.KnownPcm16Header{return WavWireCodec.InspectKnownPcm16Header(raw);}
+pub fn NewWavPcm16Reader(header:bytes,epoch:int64)->WavReaderCodec.WavPcm16Reader{return WavReaderCodec.NewWavPcm16Reader(header,epoch);}

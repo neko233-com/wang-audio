@@ -1,0 +1,46 @@
+// Sequential strict canonical RIFF44/RF6480 PCM16 reader. Caller supplies
+// the exact header and full interleaved row chunks, no file or source proof.
+import "WavWire.wang" as Wire;
+import "PcmConvert.wang" as Pcm;
+pub class WavPcm16Chunk{Ok:bool;Error:string;Epoch:int64;Offset:int64;FirstFrame:int64;Frames:int32;Channels:int32;SampleRate:int32;Data:bytes;}
+fn Refuse(e:string)->WavPcm16Chunk{return new WavPcm16Chunk{Ok:false,Error:e,Epoch:0,Offset:0,FirstFrame:0,Frames:0,Channels:0,SampleRate:0,Data:Bytes.New(0)};}
+pub class WavPcm16Reader{
+ private rate:int32;private channels:int32;private align:int32;private headerBytes:int32;private declaredFrames:int64;private declaredBytes:int64;private rf64:bool;
+ private epoch:int64;private offset:int64;private frames:int64;private active:bool;private done:bool;private why:string;
+ pub fn Ready()->bool{return self.active;}
+ pub fn Finished()->bool{return self.done;}
+ pub fn Error()->string{return self.why;}
+ pub fn Epoch()->int64{return self.epoch;}
+ pub fn SampleRate()->int32{return self.rate;}
+ pub fn Channels()->int32{return self.channels;}
+ pub fn Rf64()->bool{return self.rf64;}
+ pub fn HeaderBytes()->int32{return self.headerBytes;}
+ pub fn DeclaredFrames()->int64{return self.declaredFrames;}
+ pub fn DeclaredDataBytes()->int64{return self.declaredBytes;}
+ pub fn AcceptedFrames()->int64{return self.frames;}
+ pub fn NextOffset()->int64{return self.offset;}
+ // At most 512KiB complete PCM16 input; detached Q31 output ≤1MiB.
+ // Logical progress only after successful exact conversion; no I/O/sink ACK.
+ pub fn ReadPcm16(epoch:int64,expectedOffset:int64,raw:bytes,maxOutputBytes:int32)->WavPcm16Chunk{
+  if(!self.active||epoch!=self.epoch||expectedOffset!=self.offset){return Refuse("State");}
+  const n=raw.Len();if(n<1||n>524288||n%self.align!=0){return Refuse("InputExtent");}
+  const count=n/self.align;if(count as int64>self.declaredFrames-self.frames||n as int64>self.headerBytes as int64+self.declaredBytes-self.offset){return Refuse("FrameLimit");}
+  if(maxOutputBytes<0||n*2>maxOutputBytes){return Refuse("OutputLimit");}
+  const out=Pcm.ConvertPcm16LEToQ31(raw,self.channels,self.rate,maxOutputBytes);
+  if(!out.Ok||out.Frames!=count||out.Channels!=self.channels||out.SampleRate!=self.rate||out.Data.Len()!=n*2){return Refuse("DecodeInvariant");}
+  const result=new WavPcm16Chunk{Ok:true,Error:"",Epoch:self.epoch,Offset:self.offset,FirstFrame:self.frames,Frames:count,Channels:self.channels,SampleRate:self.rate,Data:out.Data};
+  self.offset+=n as int64;self.frames+=count as int64;return result;
+ }
+ pub fn Finish(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch||self.frames!=self.declaredFrames||self.offset!=self.headerBytes as int64+self.declaredBytes){return false;}
+  self.active=false;self.done=true;return true;
+ }
+ pub fn Cancel(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.why="Cancelled";return true;
+ }
+}
+pub fn NewWavPcm16Reader(header:bytes,epoch:int64)->WavPcm16Reader{
+ const h=Wire.InspectKnownPcm16Header(header);
+ if(!h.Ok||epoch<=0){var why="Epoch";if(!h.Ok){why=h.Error;}return new WavPcm16Reader{rate:0,channels:0,align:0,headerBytes:0,declaredFrames:0,declaredBytes:0,rf64:false,epoch:0,offset:0,frames:0,active:false,done:false,why:why};}
+ return new WavPcm16Reader{rate:h.SampleRate,channels:h.Channels,align:h.BlockAlign,headerBytes:h.DataOffset,declaredFrames:h.Frames,declaredBytes:h.DataBytes,rf64:h.Rf64,epoch:epoch,offset:h.DataOffset as int64,frames:0,active:true,done:false,why:""};
+}

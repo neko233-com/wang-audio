@@ -229,3 +229,9 @@ RFC6716 §4.2.7.5.5/表26，20ms帧读取一次Q2 0..4权重（重置/未编码�
 ## v0.13.0 源码资格验证
 
 已知最终帧数的显式 RIFF/RF64 顺序PCM16单/双声道写入器，共用经典格式/头部权威，原整缓冲PCM8/16/24/32及float32字节/容量不变；RF64 ds64/哨兵/逻辑载荷≤1TiB，极大尺寸仅头部验证。唯一既有Q31→PCM16转换，输入≤1MiB输出≤512KiB，单个独立头部或数据租约及调用者准确epoch/token/完整计数Ack后累计；最终帧全部确认才Finish，Cancel终止。不提供直接sink、证明或回滚、未知长度/seek/回填、RF64解码、巨大实际分配/传输、设备或实时声明。v0.12.0 FIR/数值参考播放及原编解码范围保留。官方Wang1.0.11 Mac ARM64 CWANG=0、Git-only PATH禁传输，严格535/31零诊断，72文件158用例Source/WBC/native各158（474次实际）无失败/跳过/不支持；101源码/测试、manifest/toolchain/lock前后不变。凭证 `22fcc967fe18cf0645d528698a8ddfc100cafe776279532c692825f86ea1f3b0`，独立不可变tag安装另行验证。
+
+## 严格匹配已知最终帧数 PCM16 RIFF/RF64 顺序读取器（v0.13 后开发）
+
+`InspectKnownPcm16Header(raw)` 仅接受现有写入器的规范44字节RIFF / 80字节RF64头部，PCM16 单/双声道 8–192kHz，RF64 ds64首块、size28、table0、双32位sentinel，检查高位和64位计数，逻辑PCM容量≤1TiB。共用现有唯一规范头部生成权威并逐字节验证；拒绝额外块、未知最终长度、非规范/通用RF64。`NewWavPcm16Reader(header,epoch)` 仅保存验证标量，调用方按准确epoch/绝对offset提供完整交错PCM16帧（≤512KiB），`ReadPcm16`预检剩余帧和输出cap后调用现有唯一PCM16→Q31转换，返回≤1MiB脱离数据后提交计数；错误不推进，可重试。Finish要求声明的完整帧/字节数，Cancel终止。无隐式碎片缓存、重同步、来源认证、文件/设备/seek/真实大数据传输或通用RF64声明。虚拟RIFF/4GiB/1TiB仅头部不伪造数据进度。旧v0.13写入器版本不变。
+
+独立Python struct/wave参考与小型完整往返、虚拟边界、拒绝/分段/脱离实际验证：官方Wang1.0.11 Mac ARM64 CWANG=0，独立严格114/4零诊断+4用例各Source/WBC/native；根包严格556/32零+新增4与不变的旧12各三种模式（48次实际）。回执 `scripts/WavPcm16ReaderReceipt.json`。旧解码器和PCM算术未变。

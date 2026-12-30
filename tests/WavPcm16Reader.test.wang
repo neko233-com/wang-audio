@@ -1,0 +1,40 @@
+import "../src/Audio.wang" as A;
+import Binary;
+fn Header(rf:bool)->bytes{if(rf){return Crypto.HexDecodeBytes("52463634ffffffff57415645647336341c00000058000000000000001000000000000000040000000000000000000000666d7420100000000100020080bb000000ee02000400100064617461ffffffff");}return Crypto.HexDecodeBytes("524946463400000057415645666d7420100000000100020080bb000000ee0200040010006461746110000000");}
+fn RoundTrip(rf:bool){
+ const w=A.NewWavPcm16Writer(48000,2,4,rf,5);const head=w.PrepareHeader(5,80);Assert(head.Ok);AssertEq(Crypto.HexEncode(head.Data),Crypto.HexEncode(Header(rf)));Assert(w.Ack(5,head.Token,head.Data.Len()));
+ const raw=Crypto.HexDecodeBytes("00000080fffffeffffffffff00000000ffff000000000100ffffff7f15cd5b07");
+ const one=w.PrepareQ31(5,raw.Slice(0,8),4);Assert(one.Ok&&one.Offset==head.Data.Len()&&one.Frames==1);Assert(w.Ack(5,one.Token,4));
+ const rest=w.PrepareQ31(5,raw.Slice(8,32),12);Assert(rest.Ok&&rest.Frames==3);Assert(w.Ack(5,rest.Token,12)&&w.Finish(5));
+ AssertEq(Crypto.HexEncode(one.Data)+Crypto.HexEncode(rest.Data),"0080ffff0000000000000100ff7f5b07");
+ const h=A.InspectKnownPcm16Header(head.Data);Assert(h.Ok&&h.Rf64==rf&&h.SampleRate==48000&&h.Channels==2&&h.BlockAlign==4&&h.DataOffset==head.Data.Len()&&h.DataBytes==16&&h.Frames==4&&h.FileBytes==head.Data.Len()+16);
+ const r=A.NewWavPcm16Reader(head.Data,9);Assert(r.Ready()&&r.Epoch()==9&&r.Rf64()==rf&&r.NextOffset()==head.Data.Len()&&r.AcceptedFrames()==0&&r.DeclaredFrames()==4&&r.DeclaredDataBytes()==16);
+ head.Data[0]=0;Assert(!r.ReadPcm16(8,r.NextOffset(),one.Data,8).Ok&&!r.ReadPcm16(9,r.NextOffset()+1,one.Data,8).Ok&&!r.ReadPcm16(9,r.NextOffset(),one.Data,7).Ok);AssertEq(r.AcceptedFrames(),0);Assert(!r.Finish(9));
+ const a=r.ReadPcm16(9,r.NextOffset(),one.Data,8);Assert(a.Ok&&a.Epoch==9&&a.FirstFrame==0&&a.Frames==1&&a.Offset==h.DataOffset&&a.Channels==2&&a.SampleRate==48000);
+ const b=r.ReadPcm16(9,r.NextOffset(),rest.Data,24);Assert(b.Ok&&b.FirstFrame==1&&b.Frames==3&&b.Offset==h.DataOffset+4);Assert(r.Finish(9)&&r.Finished()&&!r.Ready());
+ AssertEq(r.NextOffset(),h.FileBytes);AssertEq(r.AcceptedFrames(),4);one.Data[0]=17;rest.Data[0]=9;AssertEq(Crypto.HexEncode(a.Data)+Crypto.HexEncode(b.Data),"000000800000ffff000000000000000000000000000001000000ff7f00005b07");
+ Assert(!r.ReadPcm16(9,r.NextOffset(),Bytes.New(4),8).Ok&&!r.Cancel(9)&&!r.Finish(9));
+}
+@Test fn IndependentExactRiffAndRf64WriterToReader(){RoundTrip(false);RoundTrip(true);}
+fn Virtual(hex:string,frames:int64,size:int64,rf:bool){const raw=Crypto.HexDecodeBytes(hex);const h=A.InspectKnownPcm16Header(raw);Assert(h.Ok&&h.Rf64==rf&&h.Frames==frames&&h.DataBytes==size&&h.FileBytes==size+raw.Len() as int64);const r=A.NewWavPcm16Reader(raw,1);Assert(r.Ready()&&r.DeclaredFrames()==frames&&r.DeclaredDataBytes()==size&&r.AcceptedFrames()==0&&r.NextOffset()==raw.Len());Assert(!r.Finish(1));Assert(r.Cancel(1)&&!r.Finished()&&r.AcceptedFrames()==0);}
+@Test fn VirtualExactBoundariesNoFakeTransfer(){
+ Virtual("52494646feffffff57415645666d74201000000001000100401f0000803e00000200100064617461daffffff",2147483629,4294967258,false);
+ Virtual("52463634ffffffff57415645647336341c00000048000000010000000000000001000000000000400000000000000000666d7420100000000100020080bb000000ee02000400100064617461ffffffff",1073741824,4294967296,true);
+ Virtual("52463634ffffffff57415645647336341c00000048000000000100000000000000010000000000004000000000000000666d7420100000000100020000ee020000b80b000400100064617461ffffffff",274877906944,1099511627776,true);
+ const zero=Crypto.HexDecodeBytes("52463634ffffffff57415645647336341c00000048000000000000000000000000000000000000000000000000000000666d74201000000001000100401f0000803e00000200100064617461ffffffff");const r=A.NewWavPcm16Reader(zero,1);Assert(r.Ready()&&r.DeclaredFrames()==0&&r.Channels()==1&&r.SampleRate()==8000&&r.NextOffset()==80);Assert(r.Finish(1)&&r.Finished());
+}
+@Test fn EveryHeaderFieldAndExtentStrict(){
+ const raw=Header(true);for i in 0..80{Assert(!A.InspectKnownPcm16Header(raw.Slice(0,i)).Ok);}
+ const indexes:[int32]=[0,4,8,12,16,20,26,28,34,36,42,44,48,52,56,58,60,64,68,70,72,76];
+ for i in 0..indexes.Len(){const b=Header(true);const at=indexes.Get(i);b[at]=(b[at]+1)%256;Assert(!A.InspectKnownPcm16Header(b).Ok);}
+ const riff=Header(false);for i in 0..44{Assert(!A.InspectKnownPcm16Header(riff.Slice(0,i)).Ok);}
+ const b=Header(false);b[40]=17;Assert(!A.InspectKnownPcm16Header(b).Ok);Assert(!A.InspectKnownPcm16Header(Bytes.New(81)).Ok);
+ Assert(!A.NewWavPcm16Reader(Header(true),0).Ready()&&!A.NewWavPcm16Reader(Bytes.New(44),1).Ready());
+}
+@Test fn ExactRetryRowCapAndCancel(){
+ const r=A.NewWavPcm16Reader(Header(true),77);Assert(r.Ready());const row=Crypto.HexDecodeBytes("0080ff7f");
+ Assert(!r.ReadPcm16(77,80,Bytes.New(0),8).Ok&&!r.ReadPcm16(77,80,Bytes.New(3),8).Ok&&!r.ReadPcm16(77,80,Bytes.New(524292),1048576).Ok&&!r.ReadPcm16(77,80,Bytes.New(20),40).Ok);
+ Assert(!r.ReadPcm16(77,80,row,-1).Ok&&!r.ReadPcm16(77,80,row,7).Ok&&!r.Cancel(78));Assert(r.Ready()&&r.NextOffset()==80&&r.AcceptedFrames()==0);
+ const a=r.ReadPcm16(77,80,row,8);Assert(a.Ok&&a.Frames==1&&a.FirstFrame==0&&r.NextOffset()==84);Assert(!r.ReadPcm16(77,80,row,8).Ok&&!r.Finish(77));
+ Assert(r.Cancel(77)&&!r.Ready()&&!r.Finished());row[0]=1;AssertEq(Crypto.HexEncode(a.Data),"000000800000ff7f");Assert(!r.ReadPcm16(77,84,row,8).Ok&&!r.Finish(77));
+}
