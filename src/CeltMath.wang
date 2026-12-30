@@ -36,3 +36,37 @@ pub fn InverseMdctReferenceQ30(coefficients:bytes,n:int32,maxOutputBytes:int32,m
         Binary.write_signed_le(out,t*4,4,Quantize(scale*sum));
     }return new CeltVector{Ok:true,Data:out,Count:n*2};
 }
+
+// Fast mathematical inverse MDCT via a length 2N positive FFT. CELT lengths
+// satisfy 2N = 15 * 2^p; compute DFT15 over decimated residues then radix2
+// butterflies. Exact DCT-IV reconstruction symmetry and shared Q30 output.
+// maxWorkspaceBytes bounds scalar payload, not List allocator/RSS overhead;
+// maxTransformWork counts each DFT term and radix2 butterfly, not wall time.
+fn ZeroF64(n:int32)->List<float64>{const v:List<float64> = List.New();for i in 0..n{v.Push(0.0);}return v;}
+fn ReverseBits(x:int32,width:int32)->int32{var v=x;var r:int32=0;for j in 0..width{r=r*2+v%2;v/=2;}return r;}
+pub fn InverseMdctFftQ30(coefficients:bytes,n:int32,maxOutputBytes:int32,maxWorkspaceBytes:int32,maxTransformWork:int64)->CeltVector{
+    if((n!=120&&n!=240&&n!=480&&n!=960)||coefficients.Len()!=n*4||maxOutputBytes<n*8||maxOutputBytes>8192||maxWorkspaceBytes<1||maxWorkspaceBytes>131072||maxTransformWork<1||maxTransformWork>100000){return Bad();}
+    const l=n*2;const p=l/15;var h=p;var bits:int32=0;while(h>1){h/=2;bits+=1;}
+    const workspace=(4*l+2*p+n)*8;const work=(225*p+15*(p/2)*bits) as int64;if(workspace>maxWorkspaceBytes||work>maxTransformWork){return Bad();}
+    for k in 0..n{const v=Binary.read_signed_le(coefficients,k*4,4);if(v< -1073741824||v>1073741824){return Bad();}}
+    const preRe=ZeroF64(l);const preIm=ZeroF64(l);const twRe=ZeroF64(l);const twIm=ZeroF64(l);const workRe=ZeroF64(p);const workIm=ZeroF64(p);const dct=ZeroF64(n);
+    // X[k] * exp(i*pi*k/(2N)), zero-padding k>=N. Twiddle table is
+    // exp(i*2*pi*j/(2N)) for all bounded transform rotations.
+    const step=Pi/(l as float64);for k in 0..n{const x=(Binary.read_signed_le(coefficients,k*4,4) as float64)/Q;const a=step*(k as float64);preRe.Set(k,x*Math.Cos(a));preIm.Set(k,x*Math.Sin(a));}
+    for j in 0..l{const a=2.0*step*(j as float64);twRe.Set(j,Math.Cos(a));twIm.Set(j,Math.Sin(a));}
+    const scale=2.0/(n as float64);
+    for q in 0..15{
+        // DFT15 of x[r + p*j] for each residue r and frequency q.
+        for r in 0..p{var sr:float64=0.0;var si:float64=0.0;for j in 0..15{const a=r+p*j;const t=j*q*p%l;const xr=preRe.Get(a);const xi=preIm.Get(a);const c=twRe.Get(t);const z=twIm.Get(t);sr+=xr*c-xi*z;si+=xr*z+xi*c;}
+            const tw=r*q;const c=twRe.Get(tw);const z=twIm.Get(tw);const dst=ReverseBits(r,bits);workRe.Set(dst,sr*c-si*z);workIm.Set(dst,sr*z+si*c);
+        }
+        // Positive radix2 FFT of the p decimated/rotated residues.
+        var width:int32=2;while(width<=p){const half=width/2;var group:int32=0;while(group<p){for j in 0..half{const a=group+j;const b=a+half;const t=j*(l/width);const xr=workRe.Get(b);const xi=workIm.Get(b);const c=twRe.Get(t);const z=twIm.Get(t);const tr=xr*c-xi*z;const ti=xr*z+xi*c;const ur=workRe.Get(a);const ui=workIm.Get(a);workRe.Set(a,ur+tr);workIm.Set(a,ui+ti);workRe.Set(b,ur-tr);workIm.Set(b,ui-ti);}group+=width;}width*=2;}
+        // DFT frequency k=q+15*k1. DCT-IV needs the first N only;
+        // post-rotate by exp(i*pi*(k+0.5)/(2N)) and take real part.
+        for k1 in 0..p{const k=q+15*k1;if(k<n){const a=step*((k as float64)+0.5);dct.Set(k,scale*(workRe.Get(k1)*Math.Cos(a)-workIm.Get(k1)*Math.Sin(a)));}}
+    }
+    // DCT-IV extended by y[2N-1-k]=-y[k], y[k+2N]=-y[k].
+    const out=Bytes.New(n*8);const mid=n/2;for t in 0..l{var x:float64=0.0;if(t<mid){x=dct.Get(t+mid);}else if(t<3*mid){x= -dct.Get(3*mid-1-t);}else{x= -dct.Get(t-3*mid);}Binary.write_signed_le(out,t*4,4,Quantize(x));}
+    return new CeltVector{Ok:true,Data:out,Count:l};
+}

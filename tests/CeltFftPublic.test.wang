@@ -1,0 +1,7 @@
+import "../src/Audio.wang" as Audio;
+import Binary;
+@Test
+fn PublicFftAgreesWithReference(){
+ const coeff=Bytes.New(480);Binary.write_signed_le(coeff,0,4,1073741824);Binary.write_signed_le(coeff,7*4,4,-536870912);Binary.write_signed_le(coeff,119*4,4,268435456);
+ Assert(!Audio.InverseOpusMdctFftQ30(coeff,120,960,8895,4080).Ok);const a=Audio.InverseOpusMdctReferenceQ30(coeff,120,960,28800);const b=Audio.InverseOpusMdctFftQ30(coeff,120,960,8896,4080);Assert(a.Ok&&b.Ok);AssertEq(a.Count,b.Count);for i in 0..a.Count{Assert(Math.Iabs(Binary.read_signed_le(a.Data,i*4,4)-Binary.read_signed_le(b.Data,i*4,4))<=2);}
+}

@@ -1,0 +1,17 @@
+import "../src/CeltMath.wang" as C;
+import "CeltFftVectors.wang" as V;
+import Binary;
+fn Check(n:int32,dense:bool){
+ const input=Bytes.New(n*4);if(dense){for k in 0..n{Binary.write_signed_le(input,k*4,4,((k*17)%23-11) as int64*67108864);}}else{Binary.write_signed_le(input,0,4,1073741824);Binary.write_signed_le(input,7*4,4,-536870912);Binary.write_signed_le(input,(n-1)*4,4,268435456);}
+ const expected=V.Expected(n,dense);const r=C.InverseMdctFftQ30(input,n,n*8,131072,100000);Assert(r.Ok);AssertEq(r.Count,n*2);AssertEq(r.Data.Len(),expected.Len());
+ for i in 0..n*2{const a=Binary.read_signed_le(r.Data,i*4,4);const b=Binary.read_signed_le(expected,i*4,4);Assert(Math.Iabs(a-b)<=2);}
+}
+@Test
+fn ExactAllSizesDenseSparseOracle(){
+ Check(120,false);Check(120,true);Check(240,false);Check(240,true);Check(480,false);Check(480,true);Check(960,false);Check(960,true);
+}
+@Test
+fn ExactBudgetAndUnsafeCoefficients(){
+ const input=Bytes.New(480);Binary.write_signed_le(input,0,4,1073741824);Assert(!C.InverseMdctFftQ30(input,120,960,8895,4080).Ok);Assert(!C.InverseMdctFftQ30(input,120,960,8896,4079).Ok);Assert(!C.InverseMdctFftQ30(input,120,959,8896,4080).Ok);const r=C.InverseMdctFftQ30(input,120,960,8896,4080);Assert(r.Ok);const d=C.InverseMdctReferenceQ30(input,120,960,28800);Assert(d.Ok);for i in 0..240{Assert(Math.Iabs(Binary.read_signed_le(r.Data,i*4,4)-Binary.read_signed_le(d.Data,i*4,4))<=2);}
+ Binary.write_signed_le(input,0,4,1073741825);Assert(!C.InverseMdctFftQ30(input,120,960,8896,4080).Ok);Assert(!C.InverseMdctFftQ30(Bytes.New(0),0,960,8896,4080).Ok);
+}

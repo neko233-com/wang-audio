@@ -46,3 +46,5 @@
 - `CeltMath` bounded Q30 pulse normalization, exact nominal 120 overlap window and direct 2/N unwindowed inverse MDCT reference only. Keep explicit numeric tolerance and work cap; no Opus packet synthesis or performance claim.
 
 - `Q31BandlimitedStream` shares exact batch table selector, fixed carry48/24 future delay, detached output and generation-checked Feed/Finish/Cancel/Reset; preserve no consumption on output-budget failure and split byte equality. No realtime claim.
+
+- `InverseMdctFftQ30` mathematical reference-equivalent bounded mixed-radix 2N FFT. Retain direct reference and independent full dense/sparse numeric vectors, explicit term/workspace cap, test-only microbenchmark scope. Do not imply packet decoder, realtime or process allocation guarantee.

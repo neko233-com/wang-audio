@@ -86,3 +86,5 @@ Development `OpusPvqCount/Rank/Unrank` and `DecodeOpusPvq` use exact integer pul
 Development `NormalizeOpusPulseQ30`, `OpusOverlapWindowQ30`, `InverseOpusMdctReferenceQ30`: bounded Q30 math only, explicit 2/N scale, 120/240/480/960 and term budget. Independent Decimal65 synthetic checks ±2 Q30; actual standalone3/public1 each three modes strict0. No packet→PCM/overlap-add/codec realtime.
 
 Development `NewQ31BandlimitedStream` exact four batch 48-tap Q30 profiles or identity, 48-frame retained history and 24-sample lookahead; rational phase, final clamp, generation-checked lifecycle and detached transactional budget. Actual new3 + prior7 + public1 each Source/WBC/native strict0. No throughput/device claim.
+
+Development `InverseOpusMdctFftQ30` same explicit unwindowed2/N Q30 math, 15×2^k FFT, exact bounded caller budgets; numeric oracle full7200 outputs all four sizes within ±2, actual2+3+1 each modes. Native tiny N480 median17.345ms direct vs0.393ms FFT on one host/fixture only, no realtime/Opus PCM.

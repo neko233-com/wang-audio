@@ -1,0 +1,11 @@
+import "src/CeltMath.wang" as C;
+import Binary;
+fn AssertSame(a:bytes,b:bytes,n:int32){AssertEq(a.Len(),n*8);AssertEq(b.Len(),n*8);for i in 0..n*2{Assert(Math.Iabs(Binary.read_signed_le(a,i*4,4)-Binary.read_signed_le(b,i*4,4))<=2);}}
+fn main(){
+ const n:int32=480;const input=Bytes.New(n*4);for k in 0..n{Binary.write_signed_le(input,k*4,4,((k*17)%23-11) as int64*67108864);}
+ const warmA=C.InverseMdctReferenceQ30(input,n,n*8,2*n as int64*n as int64);const warmB=C.InverseMdctFftQ30(input,n,n*8,131072,100000);Assert(warmA.Ok&&warmB.Ok);AssertSame(warmA.Data,warmB.Data,n);
+ for i in 0..3{
+  if(i%2==0){const t=Time.NowUs();const a=C.InverseMdctReferenceQ30(input,n,n*8,2*n as int64*n as int64);const u=Time.NowUs();const b=C.InverseMdctFftQ30(input,n,n*8,131072,100000);const v=Time.NowUs();Assert(a.Ok&&b.Ok);AssertSame(a.Data,b.Data,n);Io.Println("direct_us="+ToString(u-t)+" fft_us="+ToString(v-u));}
+  else{const t=Time.NowUs();const b=C.InverseMdctFftQ30(input,n,n*8,131072,100000);const u=Time.NowUs();const a=C.InverseMdctReferenceQ30(input,n,n*8,2*n as int64*n as int64);const v=Time.NowUs();Assert(a.Ok&&b.Ok);AssertSame(a.Data,b.Data,n);Io.Println("direct_us="+ToString(v-u)+" fft_us="+ToString(u-t));}
+ }
+}
