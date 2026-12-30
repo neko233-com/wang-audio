@@ -45,7 +45,7 @@ Current receipt: stock0 strict root ownership0, VM2/2 on 1975465d, exact install
 
 Actual official Mac ARM64 stock0 strict, source/WBC/native 4/4 codec + 1/1 public entry; independent synthetic afconvert exact sample proof.
 
-Decoder also supports fixed predictors orders0–4 and Rice4/Rice5 partitions/escapes, bounded unary and residuals, zero footer padding. Encoder remains constant/verbatim. Independent source `scripts/FlacRiceReference.py`, `tests/FlacRice.test.wang` actual official Mac ARM64 all five additional tests in each mode; final integrated 17/17 each mode, strict ownership zero. Historical v0.3.0 excludes LPC, wasted bits and decorrelated stereo. Current development branch adds bounded fixed PCM16 LPC1–32, wasted-bit and all stereo assignments, 12/12 codec tests in all three official Mac modes. No variable block, higher-depth or general FLAC promise; encoder unchanged.
+Decoder also supports fixed predictors orders0–4 and Rice4/Rice5 partitions/escapes, bounded unary and residuals, zero footer padding. Encoder remains constant/verbatim. Independent source `scripts/FlacRiceReference.py`, `tests/FlacRice.test.wang` actual official Mac ARM64 all five additional tests in each mode; final integrated 17/17 each mode, strict ownership zero. Historical v0.3.0 excludes LPC, wasted bits and decorrelated stereo. Historical v0.5.0 adds bounded fixed PCM16 LPC1–32, wasted-bit and all stereo assignments, 12/12 codec tests in all three official Mac modes. That immutable version does not include variable blocks/higher-depth; current development decode below. Encoder unchanged.
 
 ## Ogg / Opus packet framing
 
@@ -54,3 +54,5 @@ Complete bounded single logical stream, CRC/serial/order/lacing/continuation/BOS
 `MuxOgg(packets,granules,serial,maxOutputBytes,maxPages)` remuxes already encoded packet bytes with exact supplied granules, bounded one packet per page chain, CRC/BOS/EOS/lacing and continuation, no codec DSP. Independent `scripts/OggMuxReference.py` byte oracle.
 
 `NewOggPageAssembler` caller feeds chunks with explicit generation and reads one complete detached page at a time; `NewOggIncrementalDemux` validates complete pages transactionally and returns completed packet batches. Preserve exact stale generation, malformed retry, pending continuation/cumulative limits and explicit cancellation; no codec DSP or network claim. Test `tests/OggStream.test.wang`.
+
+Development `DecodeFlac24` and `DecodeFlac24Window` admit signed PCM24 fixed/variable blocks; `DecodeFlac16` also admits strict variable blocks. Exact Q31 alignment and signed PCM MD5; no generic encoder or unknown duration. Test `tests/FlacWide.test.wang`.

@@ -33,7 +33,7 @@ CWANG=0 wang test --native tests/*.test.wang
 - `DecodeFlac16` 校验完整有界文件、元数据、帧顺序、块几何、两个 CRC 与实际非零 MD5。全零 MD5 表明未知。`Md5Present` 表示非零摘要，`Md5Verified` 仅在解码器真实校验完整采样摘要后为 true；编码器计算摘要但不声称独立反解校验。MD5 是格式损坏检验，不是安全认证。
 - `DecodeFlac16Window` 完整校验、解码后返回独立窗口，并受全流及窗口预算约束。输入/解码硬上限各 64 MiB，元数据 1 MiB/64 块。不是无界流式读写或常量内存随机定位。
 
-解码器另支持 fixed predictor 0–4 阶、Rice4/Rice5 分区及 escape 原始残差，精确处理非字节对齐声道。编码器仍为 constant/verbatim。当前开发解码新增 LPC、wasted-bit 和声道去相关；仍拒绝可变块或非 PCM16。独立 Python 合成参考与 macOS `afconvert` 文件解码采样 17 帧双声道完全一致；外部程序仅开发对照，不进入 Wang 运行时。依 RFC 9639 独立实现，不复制参考实现代码；不宣称完整 FFmpeg 替代或生产性能。
+解码器另支持 fixed predictor 0–4 阶、Rice4/Rice5 分区及 escape 原始残差，精确处理非字节对齐声道。编码器仍为 constant/verbatim。当前开发解码新增 LPC、wasted-bit 和声道去相关；历史v0.5.0范围为PCM16固定块；开发分支另增加可变块及显式PCM24解码。独立 Python 合成参考与 macOS `afconvert` 文件解码采样 17 帧双声道完全一致；外部程序仅开发对照，不进入 Wang 运行时。依 RFC 9639 独立实现，不复制参考实现代码；不宣称完整 FFmpeg 替代或生产性能。
 
 官方 Wang 1.0.11 Mac ARM64 `CWANG=0` 最终 FLAC 所有权检查通过；4 项解码/编码/完整性测试 Source VM/WBC/Native 各 4/4，公共入口适配各 1/1；包含独立完整文件字节核验、两个帧及末短帧、窗口和错误摘要拒绝。非真实硬件、流式或其他平台认证。
 
@@ -51,7 +51,7 @@ CWANG=0 wang test --native tests/*.test.wang
 
 官方 Wang 1.0.11 Mac ARM64 stock0 严格所有权零诊断；v0.4.0 集成8份测试，各 Source VM、WBC、Native 全28/28通过。含65,025字节终止零段、非法边界拒绝与公共合成 Opus 重封装字节/时间轴验证。无硬件、实时吞吐、流式I/O或通用编解码认证。
 
-开发版 FLAC 解码新增 LPC 1–32阶、wasted-bit、left/side、right/side、mid/side；LPC残差限有符号32位最大绝对值，严格CRC与已知MD5。四份独立合成压缩双声道文件及负数预测/奇数mid-side与合法CRC非法控制，官方 Mac ARM64 Wang1.0.11 stock0 严格零诊断，12项各Source VM/WBC/Native通过（原9+新增3）。FFmpeg仅独立开发对照，不是运行依赖。此扩展进入v0.5.0，不修改不可变v0.4.0；编码仍为PCM16 fixed block constant/verbatim，变长块及高位宽未加入。
+开发版 FLAC 解码新增 LPC 1–32阶、wasted-bit、left/side、right/side、mid/side；LPC残差限有符号32位最大绝对值，严格CRC与已知MD5。四份独立合成压缩双声道文件及负数预测/奇数mid-side与合法CRC非法控制，官方 Mac ARM64 Wang1.0.11 stock0 严格零诊断，12项各Source VM/WBC/Native通过（原9+新增3）。FFmpeg仅独立开发对照，不是运行依赖。此扩展进入v0.5.0，不修改不可变v0.4.0；编码仍为PCM16 fixed block constant/verbatim，历史v0.5.0不含变长块及高位宽；开发分支新增解码见下。
 
 公共入口另实测精确mid-side采样及最后一帧窗口，官方严格所有权及公共3项各Source VM/WBC/Native通过。
 
@@ -60,3 +60,7 @@ CWANG=0 wang test --native tests/*.test.wang
 `NewOggPageAssembler()` 固定65,307字节单页缓存；`Feed(generation,data,offset,count)` 报告实际消费字节/完整页，`Take(generation)` 返回独立页。`NewOggIncrementalDemux` 的 `FeedPage(generation,page)` 先完整CRC、序号、续页、granule与累计预算验证，再提交状态，仅返回完成包，坏页可原状态重试。`Finish()` 要EOS且无未完成包；`Cancel()` 清除缓存，`Reset()` 显式换代，旧代Feed/Take拒绝。同步单所有者，不承诺设备、网络、并发回调或实时性能。官方Mac ARM64 Wang1.0.11 stock0各3/3独立测试（30B每个切分位置、多页同块、坏页重试、生命周期、65025B续页末零长度段）。非Opus音频解码。
 
 官方 Wang1.0.11 Mac ARM64 stock0 集成 v0.5.0 严格零诊断，10份测试各36/36 Source VM/WBC/Native，含新增LPC、声道去相关、公共增量生命周期。无硬件、并发回调、实时性能或外部进程运行时认证。
+
+开发版 `DecodeFlac24`/`DecodeFlac24Window` 与现有16位入口支持有界固定/可变块（可变块要求STREAMINFO最小最大值不同），规范连续帧/样本编号，短末块，25位side中间值与24位Q31精确×256，已知MD5按3字节有符号小端交错校验。仍要求已知正样本数、单/双声道，不宣称PCM24编码、其余位宽或流式随机读取。官方独立14项测试各Source VM/WBC/Native通过（原12+两组16/24变块控制）。
+
+公共入口严格所有权零诊断，4项各Source/WBC/Native通过。独立合成变块16/24位文件经开发专用FFmpeg对照解码，652/978字节PCM与数学参考逐字节相同；无外部程序运行时、设备或实时性能承诺。

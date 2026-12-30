@@ -219,3 +219,6 @@ pub fn MuxOgg(packets:[bytes],granules:[int64],serial:int64,maxOutputBytes:int32
 // Explicit owner-local streaming page assembler and transactional demux.
 pub fn NewOggPageAssembler()->OggCodec.OggPageAssembler{return OggCodec.NewOggPageAssembler();}
 pub fn NewOggIncrementalDemux(maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32)->OggCodec.OggIncrementalDemux{return OggCodec.NewOggIncrementalDemux(maxInputBytes,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes);}
+
+pub fn DecodeFlac24(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlac24(data,maxInputBytes,maxDecodedBytes);}
+pub fn DecodeFlac24Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlac24Window(data,firstFrame,frameCount,maxInputBytes,maxDecodedBytes,maxWindowBytes);}

@@ -17,10 +17,12 @@
 
 - Raw PCM is `InspectWav`, `DecodeWavQ31`, `EncodeWavQ31`; use explicit caller budgets and Q31 signed little-endian interleaving. `wang-toolchain.toml` requires official Wang 1.0.11. Independent synthetic wire oracle is `scripts/WavReference.py`; never use copyrighted music fixtures, a runtime subprocess, or claim compressed decoding/playback from magic detection.
 
-- FLAC entry functions delegate `src/Flac.wang`; PCM16 fixed independent constant/verbatim encode; development decode additionally fixed predictor0–4 Rice4/5, LPC1–32, wasted bits and stereo decorrelation (signed checked, fixed PCM16 only). Never bypass CRC/MD5 or silently accept unsupported subframes. `Md5Present` differs from independently `Md5Verified`. `scripts/FlacReference.py` synthetic format oracle; no runtime subprocess.
+- FLAC entry functions delegate `src/Flac.wang`; PCM16 fixed independent constant/verbatim encode; decoder additionally fixed predictor0–4 Rice4/5, LPC1–32, wasted bits and stereo decorrelation (signed checked; see exact PCM16/24 and variable block scope below). Never bypass CRC/MD5 or silently accept unsupported subframes. `Md5Present` differs from independently `Md5Verified`. `scripts/FlacReference.py` synthetic format oracle; no runtime subprocess.
 - Rice parser uses `FlacBits` bounded bit cursor, exact residual/predictor bounds, zero alignment padding and all existing CRC/MD5 controls. Never expand unsupported subframes through an untyped fallback.
 
 - Ogg/Opus `DemuxOgg`,`OpusPacketDuration48k`,`InspectOggOpus` only container/framing/timeline. Do not claim decoded audio, real-time, network or external runtime. Preserve exact CRC/continuation/granule/packet bounds; independent synthetic dev oracle `scripts/OggReference.py`.
 - `MuxOgg` is packet remux only; preserve exact lacing, zero terminal lace, CRC, serial/sequence, granule and all bounded geometry. No unsupported codec or file/runtime fallback.
 
 - `NewOggPageAssembler` and `NewOggIncrementalDemux` are synchronous bounded generation-owned streaming framing. All complete-page CRC/sequence/granule/budget checks before demux state effects; malformed retry, zero-lace continuation, explicit cancel/reset; no external media process or hardware claim.
+
+- Development FLAC PCM24 and variable-block decoder validates declared prior count, strictly ordered canonical sample index and bounded frame geometry; digest extracts exact signed little-endian 3 bytes from Q31. Encoder remains PCM16 constant/verbatim until independent qualification.
