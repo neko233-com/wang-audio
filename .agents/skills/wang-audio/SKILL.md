@@ -38,3 +38,9 @@ Current receipt: stock0 strict root ownership0, VM2/2 on 1975465d, exact install
 ## Raw PCM API
 
 `InspectWav`, `DecodeWavQ31`, `EncodeWavQ31`: complete byte buffers, mono/stereo, 8–192 kHz, PCM 8/16/24/32 or IEEE float32. Packed signed Q31 LE, limits 64 MiB and caller budget; exact frame seek, unsigned PCM8, nonfinite float refusal and clipping. `tests/WavPcm.test.wang` covers the new path; `scripts/WavReference.py` independently constructs exact synthetic byte images. Official Wang1.0.11 Mac ARM64 stock0 strict and source/WBC/native 6 tests per mode actual. No compressed codec/physical hardware/platform-wide claim.
+
+## FLAC PCM16
+
+`EncodeFlac16`, `DecodeFlac16`, `DecodeFlac16Window` are bounded native FLAC fixed-block independent mono/stereo constant/verbatim. Exact Q31 PCM16; CRC8/16 and explicit known/unknown MD5. Window validates full stream; no streaming or generic compressed decoder claim. Test `tests/Flac.test.wang` and `tests/FlacPublic.test.wang`; independently synthetic `scripts/FlacReference.py`.
+
+Actual official Mac ARM64 stock0 strict, source/WBC/native 4/4 codec + 1/1 public entry; independent synthetic afconvert exact sample proof.

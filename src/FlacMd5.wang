@@ -1,0 +1,62 @@
+// FLAC stream checksum over already validated PCM16 samples represented in Q31.
+// Independent arithmetic implementation of RFC 1321; not for security purposes.
+import Binary;
+
+fn andNibble(a:int32,b:int32)->int32{
+    var x=a;var y=b;var result:int32=0;var bit:int32=1;
+    while(bit<16){if(x%2==1&&y%2==1){result+=bit;}x/=2;y/=2;bit*=2;}
+    return result;
+}
+fn andTable()->bytes{
+    const table=Bytes.New(256);
+    for i in 0..256{table[i]=andNibble(i/16,i%16);}
+    return table;
+}
+fn and32(table:bytes,a:int64,b:int64)->int64{
+    var x=a;var y=b;var value:int64=0;var scale:int64=1;
+    while(x>0&&y>0){const index=(x%16*16+y%16) as int32;value+=(table[index] as int64)*scale;x/=16;y/=16;scale*=16;}
+    return value;
+}
+fn xor32(table:bytes,a:int64,b:int64)->int64{return a+b-2*and32(table,a,b);}
+fn or32(table:bytes,a:int64,b:int64)->int64{return a+b-and32(table,a,b);}
+fn rotate(value:int64,power:int64)->int64{
+    // Split before multiplication so the intermediate never exceeds 2^32.
+    const split=4294967296/power;return value%split*power+value/split;
+}
+fn rotationPower(i:int32)->int64{
+    const k=i%4;
+    if(i<16){if(k==0){return 128;}if(k==1){return 4096;}if(k==2){return 131072;}return 4194304;}
+    if(i<32){if(k==0){return 32;}if(k==1){return 512;}if(k==2){return 16384;}return 1048576;}
+    if(i<48){if(k==0){return 16;}if(k==1){return 2048;}if(k==2){return 65536;}return 8388608;}
+    if(k==0){return 64;}if(k==1){return 1024;}if(k==2){return 32768;}return 2097152;
+}
+
+pub fn DigestQ31Pcm16(samples:bytes)->bytes{
+    if(samples.Len()%4!=0||samples.Len()>67108864){return Bytes.New(0);}
+    const k=Crypto.HexDecodeBytes("78a46ad756b7c7e8db702024eecebdc1af0f7cf52ac68747134630a8019546fdd8988069aff7448bb15bffffbed75c892211906b937198fd8e4379a62108b44962251ef640b340c0515a5e26aac7b6e95d102fd65314440281e6a1d8c8fbd3e7e6cde121d60737c3870dd5f4ed145a4505e9e3a9f8a3effcd9026f678a4c2a8d4239faff81f6718722619d6d0c38e5fd44eabea4a9cfde4b604bbbf670bcbfbec67e9b28fa27a1ea8530efd4051d880439d0d4d9e599dbe6f87ca21f6556acc4442229f497ff2a43a72394ab39a093fcc3595b6592cc0c8f7df4efffd15d84854f7ea86fe0e62cfe144301a3a111084e827e53f735f23abdbbd2d72a91d386eb");
+    const table=andTable();const block=Bytes.New(64);
+    const length=samples.Len()/2;const padded=((length+9+63)/64)*64;
+    var h0:int64=1732584193;var h1:int64=4023233417;var h2:int64=2562383102;var h3:int64=271733878;
+    var pos:int32=0;
+    while(pos<padded){
+        for i in 0..64{
+            const p=pos+i;var v:int32=0;
+            if(p<length){v=samples[p/2*4+2+p%2] as int32;}else if(p==length){v=128;}
+            block[i]=v;
+        }
+        if(pos==padded-64){Binary.write_le(block,56,8,(length as int64)*8);}
+        var a=h0;var b=h1;var c=h2;var d=h3;
+        for i in 0..64{
+            var f:int64=0;var g:int32=0;
+            if(i<16){f=xor32(table,d,and32(table,b,xor32(table,c,d)));g=i;}
+            else if(i<32){f=xor32(table,c,and32(table,d,xor32(table,b,c)));g=(5*i+1)%16;}
+            else if(i<48){f=xor32(table,xor32(table,b,c),d);g=(3*i+5)%16;}
+            else{f=xor32(table,c,or32(table,b,4294967295-d));g=7*i%16;}
+            const value=(a+f+Binary.read_le(k,i*4,4)+Binary.read_le(block,g*4,4))%4294967296;
+            const next=(b+rotate(value,rotationPower(i)))%4294967296;
+            a=d;d=c;c=b;b=next;
+        }
+        h0=(h0+a)%4294967296;h1=(h1+b)%4294967296;h2=(h2+c)%4294967296;h3=(h3+d)%4294967296;pos+=64;
+    }
+    const out=Bytes.New(16);Binary.write_le(out,0,4,h0);Binary.write_le(out,4,4,h1);Binary.write_le(out,8,4,h2);Binary.write_le(out,12,4,h3);return out;
+}

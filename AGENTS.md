@@ -16,3 +16,5 @@
 - Canonical entry `src/Audio.wang`, consumer alias `Audio`; exact normal v3 dependency ByteCodec e5fda831. No partial WAV success or codec claims.
 
 - Raw PCM is `InspectWav`, `DecodeWavQ31`, `EncodeWavQ31`; use explicit caller budgets and Q31 signed little-endian interleaving. `wang-toolchain.toml` requires official Wang 1.0.11. Independent synthetic wire oracle is `scripts/WavReference.py`; never use copyrighted music fixtures, a runtime subprocess, or claim compressed decoding/playback from magic detection.
+
+- FLAC entry functions delegate `src/Flac.wang`; PCM16 fixed independent constant/verbatim only. Never bypass CRC/MD5 or silently accept unsupported subframes. `Md5Present` differs from independently `Md5Verified`. `scripts/FlacReference.py` synthetic format oracle; no runtime subprocess.

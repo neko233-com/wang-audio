@@ -1,0 +1,41 @@
+import "../src/Flac.wang" as Flac;
+import "../src/FlacMd5.wang" as FlacMd5;
+import Binary;
+
+fn samples()->bytes{
+    const s=Bytes.New(17*8);
+    for i in 0..17{Binary.write_signed_le(s,i*8,4,(i as int64*1973-15000)*65536);Binary.write_signed_le(s,i*8+4,4,-1234*65536);}
+    return s;
+}
+@Test
+fn IndependentConstantVerbatimAndDigest(){
+    const s=samples();AssertEq(Crypto.HexEncode(FlacMd5.DigestQ31Pcm16(s)),"041cef66eb58f643f21bf58f0e6c53a1");
+    AssertEq(Crypto.HexEncode(FlacMd5.DigestQ31Pcm16(Bytes.New(0))),"d41d8cd98f00b204e9800998ecf8427e");
+    const e=Flac.EncodeFlac16(s,48000,2,1024);Assert(e.Ok);Assert(e.Md5Present);Assert(!e.Md5Verified);AssertEq(Crypto.HexEncode(e.Data),"664c614380000022100010000000300000300bb802f000000011041cef66eb58f643f21bf58f0e6c53a1fff87a18000010d002c568cd1dd4d2dc87e43cebf1f3a6fb5b03100ac5127a1a2f21e42999314e390340b800fb2e167d");
+    const r=Flac.DecodeFlac16(Crypto.HexDecodeBytes("664c614380000022100010000000300000300bb802f000000011041cef66eb58f643f21bf58f0e6c53a1fff87a18000010d002c568cd1dd4d2dc87e43cebf1f3a6fb5b03100ac5127a1a2f21e42999314e390340b800fb2e167d"),1024,136);Assert(r.Ok);Assert(r.Md5Present);Assert(r.Md5Verified);AssertEq(r.Frames,17);AssertEq(r.SampleRate,48000);AssertEq(r.Channels,2);AssertEq(Crypto.HexEncode(r.Data),Crypto.HexEncode(s));
+}
+@Test
+fn MultiBlockAndShortFinal(){
+    const s=Bytes.New(4097*4);Binary.write_signed_le(s,4096*4,4,-2147483648);
+    const e=Flac.EncodeFlac16(s,44100,1,1024);Assert(e.Ok);Assert(e.Data.Len()<100);const d=Flac.DecodeFlac16(e.Data,1024,s.Len());Assert(d.Ok);Assert(d.Md5Verified);AssertEq(d.Frames,4097);AssertEq(Crypto.HexEncode(d.Data),Crypto.HexEncode(s));
+}
+@Test
+fn MalformedAndUnknownDigest(){
+    const s=samples();const e=Flac.EncodeFlac16(s,48000,2,1024);Assert(e.Ok);
+    Assert(!Flac.EncodeFlac16(s,48000,2,e.Data.Len()-1).Ok);Assert(!Flac.DecodeFlac16(e.Data,e.Data.Len()-1,136).Ok);Assert(!Flac.DecodeFlac16(e.Data,1024,135).Ok);
+    Assert(!Flac.DecodeFlac16(e.Data.Slice(0,e.Data.Len()-1),1024,136).Ok);
+    const b=e.Data.Slice(0,e.Data.Len());b[50]=7;Assert(!Flac.DecodeFlac16(b,1024,136).Ok);
+    const a=e.Data.Slice(0,e.Data.Len());a[a.Len()-1]=((a[a.Len()-1] as int32)+1)%256;Assert(!Flac.DecodeFlac16(a,1024,136).Ok);
+    const c=e.Data.Slice(0,e.Data.Len());c[26]=0;Assert(!Flac.DecodeFlac16(c,1024,136).Ok);
+    for i in 26..42{c[i]=0;}
+    const unknown=Flac.DecodeFlac16(c,1024,136);Assert(unknown.Ok);Assert(!unknown.Md5Present);Assert(!unknown.Md5Verified);
+    Binary.write_signed_le(s,0,4,1);Assert(!Flac.EncodeFlac16(s,48000,2,1024).Ok);
+}
+
+@Test
+fn CompleteIntegrityWindow(){
+    const s=samples();const e=Flac.EncodeFlac16(s,48000,2,1024);Assert(e.Ok);
+    const w=Flac.DecodeFlac16Window(e.Data,2,3,1024,136,24);Assert(w.Ok);AssertEq(w.Frames,3);AssertEq(w.Data.Len(),24);AssertEq(Crypto.HexEncode(w.Data),Crypto.HexEncode(s.Slice(16,40)));
+    Assert(!Flac.DecodeFlac16Window(e.Data,16,2,1024,136,24).Ok);Assert(!Flac.DecodeFlac16Window(e.Data,2,3,1024,136,23).Ok);
+    Assert(Flac.DecodeFlac16Window(e.Data,17,0,1024,136,0).Ok);
+}

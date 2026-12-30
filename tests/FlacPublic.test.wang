@@ -1,0 +1,9 @@
+import "../src/Audio.wang" as Audio;
+import Binary;
+@Test
+fn FlacPublicEntryOwnsBytes(){
+    const data=Bytes.New(8);Binary.write_signed_le(data,0,4,-2147483648);Binary.write_signed_le(data,4,4,1073741824);
+    const f=Audio.EncodeFlac16(data,44100,2,1024);Assert(f.Ok);Assert(f.Md5Present);Assert(!f.Md5Verified);
+    const d=Audio.DecodeFlac16(f.Data,1024,8);Assert(d.Ok);Assert(d.Md5Verified);AssertEq(Crypto.HexEncode(d.Data),Crypto.HexEncode(data));
+    Assert(Audio.DecodeFlac16Window(f.Data,0,1,1024,8,8).Ok);
+}

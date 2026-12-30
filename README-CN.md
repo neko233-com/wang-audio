@@ -26,3 +26,13 @@ CWANG=0 wang test --native tests/*.test.wang
 - `EncodeWavQ31(samples,rate,channels,bits,formatCode,maxOutputBytes)` 接收交错 Q31 字节并生成完整 RIFF。整数格式向零量化，不加抖动；float32 以 binary32 舍入并携带 fact 帧数。输入/输出硬上限各 64 MiB，支持调用方更低预算。失败返回 `Ok=false` 及空字节，无部分结果或文件副作用。
 
 原 `ParseWav(hex)` 仅用于头部探测，新接口不需要 hex 中转。不宣称 FLAC/MP3/AAC/Ogg/Vorbis/Opus/MIDI 解码、RF64、扩展 WAV、多声道布局、流式文件 IO、硬件播放或实时分配能力。独立 `scripts/WavReference.py` 用 Python 标准库构造五份完整 RIFF；Wang 测试逐字节核验。官方 Wang 1.0.11 Mac ARM64 `CWANG=0` 实测所有权检查通过、Source VM/WBC/Native 各 6/6，仅合成小数据，非硬件或其他平台认证。依赖锁不变。
+
+## FLAC 独立 PCM16 帧子集
+
+- `EncodeFlac16` 接收可精确表示为 PCM16 的 Q31 交错字节；非 PCM16 对齐值拒绝。输出标准 `fLaC`、4096 固定块（末帧可短）、独立单/双声道 constant 或 verbatim 子帧、规范帧编号、STREAMINFO、CRC-8/16 与 PCM16 MD5。constant 可压缩，暂不支持通用预测压缩。
+- `DecodeFlac16` 校验完整有界文件、元数据、帧顺序、块几何、两个 CRC 与实际非零 MD5。全零 MD5 表明未知。`Md5Present` 表示非零摘要，`Md5Verified` 仅在解码器真实校验完整采样摘要后为 true；编码器计算摘要但不声称独立反解校验。MD5 是格式损坏检验，不是安全认证。
+- `DecodeFlac16Window` 完整校验、解码后返回独立窗口，并受全流及窗口预算约束。输入/解码硬上限各 64 MiB，元数据 1 MiB/64 块。不是无界流式读写或常量内存随机定位。
+
+不支持可变块、wasted-bit、声道去相关、fixed/Rice/LPC 或非 PCM16。独立 Python 合成参考与 macOS `afconvert` 文件解码采样 17 帧双声道完全一致；外部程序仅开发对照，不进入 Wang 运行时。依 RFC 9639 独立实现，不复制参考实现代码；不宣称完整 FFmpeg 替代或生产性能。
+
+官方 Wang 1.0.11 Mac ARM64 `CWANG=0` 最终 FLAC 所有权检查通过；4 项解码/编码/完整性测试 Source VM/WBC/Native 各 4/4，公共入口适配各 1/1；包含独立完整文件字节核验、两个帧及末短帧、窗口和错误摘要拒绝。非真实硬件、流式或其他平台认证。
