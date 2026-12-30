@@ -1,3 +1,4 @@
+import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 // wang-audio — WAV RIFF fmt/data parser and container magic detection (hex input), built on wang-ByteCodec.
 
 import "PcmConvert.wang" as PcmCodec;
@@ -320,3 +321,6 @@ pub fn ConvertSilkLsfToLpc(lsf:SilkLsfLpcCodec.SilkLsfQ15)->SilkLsfLpcCodec.Silk
 
 // SILK explicit prior/current stabilized LSF interpolation parameters.
 pub fn DecodeSilkLsfInterpolation(reader:OpusEntropyCodec.OpusEntropyReader,current:SilkLsfLpcCodec.SilkLsfQ15,previous:SilkLsfLpcCodec.SilkLsfQ15,durationMs:int32,priorAvailable:bool)->SilkLsfLpcCodec.SilkLsfInterpolation{return SilkLsfLpcCodec.DecodeSilkLsfInterpolation(reader,current,previous,durationMs,priorAvailable);}
+
+// Explicit unvoiced LPC sample reference; not an Opus packet decoder.
+pub fn NewSilkUnvoicedSynthesizer(rate:int32)->SilkUnvoicedCodec.SilkUnvoicedSynthesizer{return SilkUnvoicedCodec.NewSilkUnvoicedSynthesizer(rate);}

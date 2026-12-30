@@ -1,0 +1,18 @@
+import "../src/Audio.wang" as Audio;
+import "../src/SilkPulse.wang" as Pulse;
+import "../src/SilkGain.wang" as Gain;
+import Binary;
+@Test fn ExplicitPublicUnvoicedQ31Reference(){
+ const s=Audio.NewSilkUnvoicedSynthesizer(8000);Assert(s.BeginEpoch(2));
+ const q=Bytes.New(320);for i in 0..80{Binary.write_signed_le(q,i*4,4,((i*7919+13)%8193-4096) as int64);}
+ const e=new Pulse.SilkQ23Excitation{Ok:true,Samples:80,FinalSeed:4294967295,Data:q};
+ const lg=Crypto.HexDecodeBytes("141f");const values=Bytes.New(8);for i in 0..2{Binary.write_signed_le(values,i*4,4,Gain.SilkGainFromLogQ16(lg[i] as int32));}
+ const g=new Gain.SilkGains{Ok:true,Subframes:2,IndependentFirst:true,FinalLogGain:31,LogIndices:lg,GainsQ16:values};
+ const cur=Audio.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("df05ab0db01d7f25b3368d3c224efb53ab613d73"),10);
+ const prior=Audio.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("e803a00f581b1027c832803e384af055a8613075"),10);
+ const r=Audio.NewOpusEntropyReader(Bytes.New(8),8);const before=r.TellEighthBits();const inter=Audio.DecodeSilkLsfInterpolation(r,cur,prior,10,true);
+ Assert(inter.Ok&&r.TellEighthBits()==before);Assert(!s.Synthesize(2,1,1,e,g,inter,319).Ok);
+ const out=s.Synthesize(2,1,1,e,g,inter,320);Assert(out.Ok&&out.Samples==80&&out.ClippedSamples==0&&out.Sequence==1&&out.Epoch==2&&out.SampleRate==8000);
+ AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(out.Data)),"f460c769bacc6a8f92ed35b989de0361cb4293c5ddd4b23f7cceff5edd0565ec");
+ AssertEq(s.NextSequence(),2);Assert(s.Cancel(2));AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(out.Data)),"f460c769bacc6a8f92ed35b989de0361cb4293c5ddd4b23f7cceff5edd0565ec");
+}

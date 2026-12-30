@@ -1,0 +1,62 @@
+// RFC6716 §4.2.7.9.1–2 unvoiced LPC sample recurrence, deterministic
+// Q24 internal reference (one signed-floor rounding per sample), Q31LE output.
+// Explicit caller metadata, no packet decoder, voiced LTP, stereo or resampling.
+import "SilkPulse.wang" as Pulse;
+import "SilkGain.wang" as Gain;
+import "SilkLsfLpc.wang" as Lsf;
+import Binary;
+// ClippedSamples counts values outside normalized [-1,+1]; +1 itself
+// maps to the maximum representable positive Q31 without counting as outside.
+pub class SilkUnvoicedFrame{Ok:bool;Epoch:int64;Sequence:int64;SampleRate:int32;Samples:int32;ClippedSamples:int32;Data:bytes;}
+fn Bad()->SilkUnvoicedFrame{return new SilkUnvoicedFrame{Ok:false,Epoch:0,Sequence:0,SampleRate:0,Samples:0,ClippedSamples:0,Data:Bytes.New(0)};}
+fn FloorQ24(num:int64)->int64{if(num<0){return -((-num+32767)/32768);}return num/32768;}
+pub class SilkUnvoicedSynthesizer{
+ private rate:int32;private order:int32;private epoch:int64;private next:int64;private active:bool;private head:int32;private history:bytes;
+ pub fn Ready()->bool{return self.active;}
+ pub fn Epoch()->int64{return self.epoch;}
+ pub fn NextSequence()->int64{return self.next;}
+ fn Clear(){for i in 0..self.history.Len(){self.history[i]=0;}self.head=0;}
+ pub fn BeginEpoch(epoch:int64)->bool{if(self.rate==0||epoch<=self.epoch){return false;}self.Clear();self.epoch=epoch;self.next=1;self.active=true;return true;}
+ pub fn Cancel(epoch:int64)->bool{if(!self.active||epoch!=self.epoch){return false;}self.Clear();self.active=false;return true;}
+ pub fn Synthesize(epoch:int64,sequence:int64,signalType:int32,excitation:Pulse.SilkQ23Excitation,gains:Gain.SilkGains,interpolation:Lsf.SilkLsfInterpolation,maxOutputBytes:int32)->SilkUnvoicedFrame{
+  if(!self.active||epoch!=self.epoch||sequence!=self.next||sequence==9223372036854775807||(signalType!=0&&signalType!=1)||!excitation.Ok||!gains.Ok||!interpolation.Ok){return Bad();}
+  const duration=interpolation.DurationMs;if((duration!=10&&duration!=20)||interpolation.Order!=self.order||interpolation.First.Order!=self.order||interpolation.Current.Order!=self.order){return Bad();}
+  const samples=self.rate*duration/1000;const subframes=duration/5;
+  if(excitation.Samples!=samples||excitation.Data.Len()!=samples*4||excitation.FinalSeed<0||excitation.FinalSeed>4294967295||maxOutputBytes<samples*4||gains.Subframes!=subframes||gains.LogIndices.Len()!=subframes||gains.GainsQ16.Len()!=subframes*4){return Bad();}
+  if(gains.FinalLogGain!=(gains.LogIndices[subframes-1] as int32)){return Bad();}
+  for k in 0..subframes{const g=Gain.SilkGainFromLogQ16(gains.LogIndices[k] as int32);if(g<=0||Binary.read_signed_le(gains.GainsQ16,k*4,4)!=g){return Bad();}}
+  for i in 0..samples{const e=Binary.read_signed_le(excitation.Data,i*4,4);if(e< -4194304||e>4194303){return Bad();}}
+  const weight=interpolation.EffectiveWeightQ2;const encoded=interpolation.EncodedWeightQ2;
+  if(weight<0||weight>4){return Bad();}
+  if(duration==10){if(interpolation.FactorPresent||encoded!= -1||weight!=4){return Bad();}}
+  else if(!interpolation.FactorPresent||encoded<0||encoded>4||(encoded!=weight&&weight!=4)){return Bad();}
+  if(weight==4){if(interpolation.First.Data.Len()!=self.order*2||interpolation.Current.Data.Len()!=self.order*2){return Bad();}for i in 0..self.order*2{if(interpolation.First.Data[i]!=interpolation.Current.Data[i]){return Bad();}}}
+  const first=Lsf.ConvertSilkLsfToLpc(interpolation.First);const current=Lsf.ConvertSilkLsfToLpc(interpolation.Current);if(!first.Ok||!current.Ok){return Bad();}
+  // At most 320 samples and 128-byte private ring. History maintains
+  // |Q24|<=2^40-1, so 8*16*history*int16 and excitation*gain fit signed64.
+  const candidate=self.history.Slice(0,self.history.Len());var cursor=self.head;const out=Bytes.New(samples*4);var clipped:int32=0;
+  const subframesize=self.rate/200;
+  for i in 0..samples{
+   const sf=i/subframesize;const gain=Binary.read_signed_le(gains.GainsQ16,sf*4,4);var sum:int64=0;
+   for k in 0..self.order{
+    const pos=(cursor+self.order-1-k)%self.order;var a=Binary.read_signed_le(current.Data,k*2,2);
+    if(duration==20&&sf<2){a=Binary.read_signed_le(first.Data,k*2,2);}
+    sum+=Binary.read_signed_le(candidate,pos*8,8)*a;
+   }
+   const value=FloorQ24(Binary.read_signed_le(excitation.Data,i*4,4)*gain+8*sum);
+   if(value< -1099511627775||value>1099511627775){return Bad();}
+   Binary.write_signed_le(candidate,cursor*8,8,value);cursor=(cursor+1)%self.order;
+   var q=value*128;if(value< -16777216){q= -2147483648;clipped+=1;}else if(value>16777216){q=2147483647;clipped+=1;}else if(value==16777216){q=2147483647;}
+   Binary.write_signed_le(out,i*4,4,q);
+  }
+  // Commit only after all samples satisfy the internal bound. Published PCM
+  // clamping never changes the private filter history.
+  for i in 0..self.history.Len(){self.history[i]=candidate[i];}
+  self.head=cursor;self.next+=1;
+  return new SilkUnvoicedFrame{Ok:true,Epoch:epoch,Sequence:sequence,SampleRate:self.rate,Samples:samples,ClippedSamples:clipped,Data:out};
+ }
+}
+pub fn NewSilkUnvoicedSynthesizer(rate:int32)->SilkUnvoicedSynthesizer{
+ var selected=rate;var order:int32=10;if(rate==16000){order=16;}else if(rate!=8000&&rate!=12000){selected=0;order=0;}
+ return new SilkUnvoicedSynthesizer{rate:selected,order:order,epoch:0,next:1,active:false,head:0,history:Bytes.New(order*8)};
+}

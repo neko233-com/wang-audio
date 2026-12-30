@@ -1,0 +1,49 @@
+import "../src/SilkUnvoiced.wang" as U;
+import "../src/SilkLsfLpc.wang" as L;
+import "../src/SilkGain.wang" as G;
+import "../src/SilkPulse.wang" as P;
+import "../src/OpusEntropy.wang" as E;
+import Binary;
+fn Interp(rate:int32,duration:int32)->L.SilkLsfInterpolation{
+ var n:int32=10;var old="e803a00f581b1027c832803e384af055a8613075";var cur="df05ab0db01d7f25b3368d3c224efb53ab613d73";
+ if(rate==16000){n=16;old="d007a00f7017401f1027e02eb036803e5046204ef055c05d9065606d3075007d";cur="2608940a5e11d71bce286d322c3c02404046724c7d5201587b5e0068806e0077";}
+ const r=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0d0d0d0d0d0d0d0d"),8);
+ return L.DecodeSilkLsfInterpolation(r,L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes(cur),n),L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes(old),n),duration,true);
+}
+fn Gains(logs:bytes)->G.SilkGains{
+ const data=Bytes.New(logs.Len()*4);for i in 0..logs.Len(){Binary.write_signed_le(data,i*4,4,G.SilkGainFromLogQ16(logs[i] as int32));}
+ const copy=logs.Slice(0,logs.Len());return new G.SilkGains{Ok:true,Subframes:logs.Len(),IndependentFirst:true,FinalLogGain:logs[logs.Len()-1] as int32,LogIndices:copy,GainsQ16:data};
+}
+fn Exc(rate:int32,duration:int32,profile:int32)->P.SilkQ23Excitation{
+ const n=rate*duration/1000;const data=Bytes.New(n*4);
+ for i in 0..n{var v:int64=0;if(profile==0){if(i==0||i==n-1){v=4194303;}else if(i==7){v= -4194304;}}else if(profile==1){v=((i*7919+13)%8193-4096) as int64;}Binary.write_signed_le(data,i*4,4,v);}
+ return new P.SilkQ23Excitation{Ok:true,Samples:n,FinalSeed:4294967295,Data:data};
+}
+fn Digest(data:bytes)->string{return Crypto.Sha256Hex(Crypto.HexEncode(data));}
+fn CheckRate(rate:int32,firstSha:string,afterSha:string,freshSha:string,firstClips:int32,afterClips:int32){
+ const s=U.NewSilkUnvoicedSynthesizer(rate);Assert(s.BeginEpoch(8));
+ const first=Interp(rate,20);const next=Interp(rate,10);Assert(first.Ok&&next.Ok);
+ const impulse=Exc(rate,20,0);const zero=Exc(rate,10,2);const mix=Exc(rate,10,1);
+ const big=Gains(Crypto.HexDecodeBytes("3f3f2d3f"));const quiet=Gains(Crypto.HexDecodeBytes("1414"));const mixed=Gains(Crypto.HexDecodeBytes("141f"));
+ Assert(!s.Synthesize(8,1,1,impulse,big,first,impulse.Samples*4-1).Ok);AssertEq(s.NextSequence(),1);
+ const f=s.Synthesize(8,1,1,impulse,big,first,1280);Assert(f.Ok);AssertEq(f.SampleRate,rate);AssertEq(f.Samples,rate/50);AssertEq(f.ClippedSamples,firstClips);AssertEq(Digest(f.Data),firstSha);
+ Assert(!s.Synthesize(8,1,1,zero,quiet,next,1280).Ok);Assert(!s.Synthesize(8,2,2,zero,quiet,next,1280).Ok);AssertEq(s.NextSequence(),2);
+ const b=s.Synthesize(8,2,0,zero,quiet,next,1280);Assert(b.Ok);AssertEq(b.ClippedSamples,afterClips);AssertEq(Digest(b.Data),afterSha);AssertEq(Digest(f.Data),firstSha);
+ Assert(!s.Cancel(7));Assert(s.Cancel(8));Assert(!s.Ready());Assert(!s.BeginEpoch(8));Assert(s.BeginEpoch(9));
+ Assert(!s.Synthesize(8,1,1,mix,mixed,next,1280).Ok);
+ const c=s.Synthesize(9,1,1,mix,mixed,next,1280);Assert(c.Ok);AssertEq(c.ClippedSamples,0);AssertEq(Digest(c.Data),freshSha);
+}
+@Test fn ByteExactThreeRatesUnclampedHistory(){
+ CheckRate(8000,"b03f5afc2bb4bd40e5823a93c3482979f45f4c0951aa39f6f6df512a425b6a59","cac21e1a0c0d8aad70e4e4ac2c7f7ece636f22d71ab31ae020de145d1925b50f","f460c769bacc6a8f92ed35b989de0361cb4293c5ddd4b23f7cceff5edd0565ec",124,80);
+ CheckRate(12000,"2000dc049773addd1917e2aaaa5f6d70398a72e68cb54a0196997745d74dda8f","4b89076b9a585e4802b038573fc40f6cd9722d448d3ac87aa7a707408400b444","dfcf8eb18790b160cbc0ce066cdf1238baf7a80eda777669f5c34fc450ac4e06",122,119);
+ CheckRate(16000,"b3eb5c774a6b8ed40d118dbd9ce84d66ad758a8db098ae815022d6c196c7c46a","13d5c22879032949b75582a1f7107754d0a33380011490227b6a520378723e18","7b6821fa9e99f55dfb0fc39f835683838c93ed351bbe89db056345145b4f7a28",124,158);
+}
+@Test fn ForgedMetadataRefusesBeforeState(){
+ const invalid=U.NewSilkUnvoicedSynthesizer(48000);Assert(!invalid.BeginEpoch(1));
+ const s=U.NewSilkUnvoicedSynthesizer(8000);Assert(s.BeginEpoch(1));
+ const exc=Exc(8000,10,1);const gains=Gains(Crypto.HexDecodeBytes("141f"));const inter=Interp(8000,10);const foreign=Interp(16000,10);
+ Assert(!s.Synthesize(1,1,1,exc,gains,foreign,320).Ok);
+ const forged=Gains(Crypto.HexDecodeBytes("141f"));forged.GainsQ16[0]=255;Assert(!s.Synthesize(1,1,1,exc,forged,inter,320).Ok);
+ const bad=Exc(8000,10,1);Binary.write_signed_le(bad.Data,0,4,4194304);Assert(!s.Synthesize(1,1,1,bad,gains,inter,320).Ok);
+ AssertEq(s.NextSequence(),1);const good=s.Synthesize(1,1,1,exc,gains,inter,320);Assert(good.Ok);AssertEq(Digest(good.Data),"f460c769bacc6a8f92ed35b989de0361cb4293c5ddd4b23f7cceff5edd0565ec");
+}
