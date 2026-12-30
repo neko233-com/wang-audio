@@ -1,0 +1,10 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicG711BothLaws(){
+ const q=Crypto.HexDecodeBytes("0000ffff0000000000000100");const mu=Audio.EncodeG711Q31(q,1,3);const al=Audio.EncodeG711Q31(q,2,3);Assert(mu.Ok&&al.Ok);AssertEq(Crypto.HexEncode(mu.Data),"7fffff");AssertEq(Crypto.HexEncode(al.Data),"55d5d5");
+ const md=Audio.DecodeG711Q31(mu.Data,1,12);const ad=Audio.DecodeG711Q31(al.Data,2,12);Assert(md.Ok&&ad.Ok);AssertEq(Crypto.HexEncode(md.Data),"000000000000000000000000");AssertEq(Crypto.HexEncode(ad.Data),"0000f8ff0000080000000800");Assert(!Audio.DecodeG711Q31(mu.Data,1,11).Ok);
+}
+@Test
+fn PublicImaWavFinalTrim(){
+ const b=Crypto.HexDecodeBytes("524946464e00000057415645666d74201400000011000200401f00008e37000010000400020009004a554e4b010000007800666163740400000007000000646174611000000000000000d08a5800107f8e427f118e70");const d=Audio.DecodeImaAdpcmWavQ31(b,1024,56);Assert(d.Ok);AssertEq(d.Frames,7);AssertEq(d.Channels,2);AssertEq(Crypto.HexEncode(d.Data),"000000000000d08a0000000000000080000001000000fc6f0000f6ff0000ff7f000014000000ff7f0000ddff000011d40000d6ff000012c4");Assert(!Audio.DecodeImaAdpcmWavQ31(b,1024,55).Ok);
+}

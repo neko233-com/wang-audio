@@ -82,3 +82,9 @@ CWANG=0 wang test --native tests/*.test.wang
 ## FLAC PCM24编码
 
 `EncodeFlac24` 与16位共用有界固定块constant/verbatim编码，单/双声道Q31严格256倍数对齐，规范帧头/CRC及有符号3字节交错小端MD5。非预测压缩编码。官方Mac ARM64 Wang1.0.11 stock0严格零诊断，15项编解码、5项公共入口各Source/WBC/Native通过。独立72字节合成FLAC经维护者专用FFmpeg解码精确30字节PCM，无运行时外部依赖或设备。
+
+## G.711与IMA ADPCM WAVE
+
+`DecodeImaAdpcmWavQ31` 有界完整WAVE IMA/DVI 0x11单/双声道分组块，严格RIFF/fmt/fact/块/索引/边界，有符号预测及饱和，fact末块精确裁剪。独立两份完整合成样本与FFmpeg维护者对照逐字节一致，末块裁剪28字节前缀一致（FFmpeg输出36字节完整填充块）。无ADPCM编码或其他族。
+
+`DecodeG711Q31`/`EncodeG711Q31` 原始law1 μ-law/law2 A-law，应用层协商8kHz单声道，Q31向零转PCM16后压扩，不自动重采样。每律256码独立解码全部一致；A-law14边界编码全一致，μ-law13/14，PCM16 −1本实现0x7f负零、FFmpeg 0x7e解码−8；ITU G.711表2b归一化决策0/−1/−3，本16位缩放−1为−0.25，明确近零量化约定，正零/+1为0xff，两个零码均解码0；非通用16位编码字节等同。官方严格零诊断，4项编解码+2项公共各Source/WBC/Native通过，无硬件、RTP/实时或运行时外部程序承诺。

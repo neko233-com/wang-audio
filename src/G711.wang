@@ -1,0 +1,33 @@
+// Independent G.711 A-law / mu-law mono 8 kHz raw companding. No RTP,
+// socket/device, container, sample-rate conversion or external codec process.
+import Binary;
+pub class G711Result{Ok:bool;Data:bytes;Samples:int32;Law:int32;}
+fn bad()->G711Result{return new G711Result{Ok:false,Data:Bytes.New(0),Samples:0,Law:0};}
+fn power2(n:int32)->int32{var x:int32=1;for i in 0..n{x*=2;}return x;}
+fn toggleA(n:int32)->int32{
+    var v=n;for i in 0..4{const p=power2(i*2);if(v/p%2==0){v+=p;}else{v-=p;}}return v;
+}
+fn expand(code:int32,law:int32)->int32{
+    if(law==1){const v=255-code;const exponent=v/16%8;const magnitude=(v%16*8+132)*power2(exponent)-132;if(v>=128){return -magnitude;}return magnitude;}
+    const v=toggleA(code);const exponent=v/16%8;var magnitude=v%16*16+8;
+    if(exponent>=1){magnitude+=256;magnitude*=power2(exponent-1);}
+    if(v>=128){return magnitude;}return -magnitude;
+}
+fn segment(magnitude:int32)->int32{var threshold:int32=255;var seg:int32=0;while(seg<7&&magnitude>threshold){threshold=threshold*2+1;seg+=1;}return seg;}
+fn compress(sample:int32,law:int32)->int32{
+    var x=sample;
+    if(law==1){var negative=false;if(x<0){negative=true;x= -x;}if(x>32635){x=32635;}x+=132;const seg=segment(x);const mantissa=x/power2(seg+3)%16;const packed=seg*16+mantissa;if(negative){return 127-packed;}return 255-packed;}
+    var positive=true;if(x<0){positive=false;x= -x-1;}const seg=segment(x);var shift:int32=4;if(seg>=2){shift=seg+3;}var packed=seg*16+x/power2(shift)%16;if(positive){packed+=128;}return toggleA(packed);
+}
+// Law 1 mu-law, 2 A-law. Exact raw G.711 code bytes -> Q31 signed samples.
+pub fn DecodeG711Q31(encoded:bytes,law:int32,maxOutputBytes:int32)->G711Result{
+    if((law!=1&&law!=2)||maxOutputBytes<0||encoded.Len()>16777216||encoded.Len()>maxOutputBytes/4){return bad();}
+    const out=Bytes.New(encoded.Len()*4);for i in 0..encoded.Len(){Binary.write_signed_le(out,i*4,4,(expand(encoded[i] as int32,law) as int64)*65536);}
+    return new G711Result{Ok:true,Data:out,Samples:encoded.Len(),Law:law};
+}
+// Q31 -> PCM16 toward-zero, then canonical companding. No implicit resample.
+pub fn EncodeG711Q31(samples:bytes,law:int32,maxOutputBytes:int32)->G711Result{
+    if((law!=1&&law!=2)||maxOutputBytes<0||samples.Len()>67108864||samples.Len()%4!=0||samples.Len()/4>maxOutputBytes){return bad();}
+    const count=samples.Len()/4;const out=Bytes.New(count);for i in 0..count{const v=(Binary.read_signed_le(samples,i*4,4)/65536) as int32;out[i]=compress(v,law);}
+    return new G711Result{Ok:true,Data:out,Samples:count,Law:law};
+}

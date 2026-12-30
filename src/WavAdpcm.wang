@@ -1,0 +1,60 @@
+// Bounded RIFF WAVE Microsoft IMA ADPCM (format 0x11). Mono/stereo complete
+// blocks, exact fact frame count (short logical final block), signed Q31 output.
+// Independent implementation of IMA/DVI DATWG Recommendation (21 Oct 1992), §6.2 integer nibble predictor; exact normative 89-step table.
+import Binary;
+pub class ImaResult{Ok:bool;Data:bytes;Frames:int32;Channels:int32;SampleRate:int32;}
+fn bad()->ImaResult{return new ImaResult{Ok:false,Data:Bytes.New(0),Frames:0,Channels:0,SampleRate:0};}
+fn steps()->bytes{return Crypto.HexDecodeBytes("0700080009000a000b000c000d000e001000110013001500170019001c001f002200250029002d00320037003c00420049005000580061006b00760082008f009d00ad00be00d100e600fd0017013301510173019801c101ee01200256029202d4021c036c03c30324048e04020583051006ab0656071208e008c309bd0ad00bff0c4c0eba0f4c110713ee1406175419dc1ba51eb6211525ca28df2c5b314b36b93bb24144487e4f71572f60ce696274ff7f");}
+fn adjust(n:int32)->int32{const c=n%8;if(c<4){return -1;}return c*2-6;}
+fn predict(old:int32,step:int32,n:int32)->int32{
+    var delta=step/8;if(n%2==1){delta+=step/4;}if(n/2%2==1){delta+=step/2;}if(n/4%2==1){delta+=step;}
+    var v=old+delta;if(n>=8){v=old-delta;}if(v< -32768){v= -32768;}if(v>32767){v=32767;}return v;
+}
+class Geometry{Ok:bool;Channels:int32;Rate:int32;Align:int32;Samples:int32;Offset:int32;Size:int32;Frames:int32;}
+fn noGeometry()->Geometry{return new Geometry{Ok:false,Channels:0,Rate:0,Align:0,Samples:0,Offset:0,Size:0,Frames:0};}
+fn geometry(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->Geometry{
+    const n=raw.Len();if(n<48||n>67108864||n>maxInputBytes||maxOutputBytes<0||Binary.read_le(raw,0,4)!=0x46464952||Binary.read_le(raw,4,4)!=n as int64-8||Binary.read_le(raw,8,4)!=0x45564157){return noGeometry();}
+    var pos:int32=12;var channels:int32=0;var rate:int32=0;var align:int32=0;var samples:int32=0;var dataOffset:int32=0;var dataSize:int32=0;var frames:int64= -1;var fmt=false;var haveData=false;var haveFact=false;var chunks:int32=0;
+    while(pos<n){
+        if(pos>n-8||chunks>=4096){return noGeometry();}chunks+=1;const id=Binary.read_le(raw,pos,4);const size=Binary.read_le(raw,pos+4,4);const at=pos+8;
+        if(size>n as int64-at as int64||size+size%2>n as int64-at as int64){return noGeometry();}
+        if(id==0x20746d66){
+            if(fmt||haveData||size!=20||Binary.read_le(raw,at,2)!=17||Binary.read_le(raw,at+14,2)!=4||Binary.read_le(raw,at+16,2)!=2){return noGeometry();}
+            channels=Binary.read_le(raw,at+2,2) as int32;const r=Binary.read_le(raw,at+4,4);const avg=Binary.read_le(raw,at+8,4);align=Binary.read_le(raw,at+12,2) as int32;samples=Binary.read_le(raw,at+18,2) as int32;
+            if(channels<1||channels>2||r<8000||r>192000||avg<1||align<8*channels||align>65535||(align-4*channels)%(4*channels)!=0||samples!=1+(align-4*channels)*2/channels){return noGeometry();}rate=r as int32;fmt=true;
+        }else if(id==0x74636166){if(haveFact||haveData||size!=4){return noGeometry();}frames=Binary.read_le(raw,at,4);haveFact=true;}
+        else if(id==0x61746164){if(haveData||!fmt||!haveFact||size==0){return noGeometry();}dataOffset=at;dataSize=size as int32;haveData=true;}
+        pos=at+size as int32+(size%2) as int32;
+    }
+    if(!fmt||!haveData||!haveFact||dataSize%align!=0){return noGeometry();}
+    const blocks=dataSize/align;const maxFrames=(blocks as int64)*(samples as int64);
+    if(frames<=maxFrames-samples as int64||frames>maxFrames||frames>67108864/(channels*4) as int64||frames>maxOutputBytes as int64/(channels*4) as int64){return noGeometry();}
+    return new Geometry{Ok:true,Channels:channels,Rate:rate,Align:align,Samples:samples,Offset:dataOffset,Size:dataSize,Frames:frames as int32};
+}
+// Every full block is validated including logically trimmed final padding.
+// No data is returned before all headers/ranges/nibbles have been consumed.
+pub fn DecodeImaAdpcmWavQ31(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->ImaResult{
+    const g=geometry(raw,maxInputBytes,maxOutputBytes);if(!g.Ok){return bad();}
+    const table=steps();if(table.Len()!=178){return bad();}const out=Bytes.New(g.Frames*g.Channels*4);const blocks=g.Size/g.Align;
+    for block in 0..blocks{
+        const begin=g.Offset+block*g.Align;const dest=block*g.Samples;
+        for ch in 0..g.Channels{
+            const h=begin+ch*4;var value=Binary.read_signed_le(raw,h,2) as int32;var index=raw[h+2] as int32;if(index>88||raw[h+3] as int32!=0){return bad();}
+            if(dest<g.Frames){Binary.write_signed_le(out,(dest*g.Channels+ch)*4,4,(value as int64)*65536);}
+            var i:int32=1;const groups=(g.Align-4*g.Channels)/(4*g.Channels);
+            for group in 0..groups{
+                const base=begin+4*g.Channels+group*4*g.Channels+ch*4;
+                for j in 0..4{
+                    const octet=raw[base+j] as int32;
+                    for half in 0..2{
+                        var code=octet%16;if(half==1){code=octet/16;}
+                        const step=Binary.read_le(table,index*2,2) as int32;value=predict(value,step,code);index+=adjust(code);if(index<0){index=0;}if(index>88){index=88;}
+                        if(dest+i<g.Frames){Binary.write_signed_le(out,((dest+i)*g.Channels+ch)*4,4,(value as int64)*65536);}i+=1;
+                    }
+                }
+            }
+            if(i!=g.Samples){return bad();}
+        }
+    }
+    return new ImaResult{Ok:true,Data:out,Frames:g.Frames,Channels:g.Channels,SampleRate:g.Rate};
+}

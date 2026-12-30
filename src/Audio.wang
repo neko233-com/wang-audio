@@ -2,6 +2,8 @@
 
 import "PcmConvert.wang" as PcmCodec;
 import "CaptureMixer.wang" as CaptureCodec;
+import "WavAdpcm.wang" as ImaCodec;
+import "G711.wang" as VoiceCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -235,3 +237,8 @@ pub fn NewCaptureMixer(originCaptureUs:int64,capacityFrames:int32,toleranceFrame
 
 // Fixed PCM24 constant/verbatim encoding, exact Q31 alignment.
 pub fn EncodeFlac24(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.EncodeFlac24(samples,rate,channels,maxOutputBytes);}
+
+// Bounded block IMA ADPCM WAVE decode and raw G.711 companding.
+pub fn DecodeImaAdpcmWavQ31(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->ImaCodec.ImaResult{return ImaCodec.DecodeImaAdpcmWavQ31(raw,maxInputBytes,maxOutputBytes);}
+pub fn DecodeG711Q31(encoded:bytes,law:int32,maxOutputBytes:int32)->VoiceCodec.G711Result{return VoiceCodec.DecodeG711Q31(encoded,law,maxOutputBytes);}
+pub fn EncodeG711Q31(samples:bytes,law:int32,maxOutputBytes:int32)->VoiceCodec.G711Result{return VoiceCodec.EncodeG711Q31(samples,law,maxOutputBytes);}
