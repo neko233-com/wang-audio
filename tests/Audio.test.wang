@@ -1,21 +1,28 @@
-import "../src/lib.wang" as audio;
+import "../src/Audio.wang" as Audio;
 
 @Test
-fn parses_wav_header_and_detects_magics(){
-    let wav = "524946462400000057415645666d7420100000000100020044ac000010b10200040010006461746110b10200";
-    AssertEq(audio.Detect(wav), "wav");
-    let a = audio.ParseWav(wav);
-    Assert(a.Ok);
-    AssertEq(a.Channels, 2);
-    AssertEq(a.SampleRate, 44100);
-    AssertEq(a.Bits, 16);
-    AssertEq(a.ByteRate, 176400);
-    AssertEq(a.DataBytes, 176400);
-    AssertEq(a.DurationMs, 1000);
-    AssertEq(a.DataOffset, 88);
-    AssertEq(audio.Detect("fff1"), "mp3");
-    AssertEq(audio.Detect("4f676753"), "ogg");
-    AssertEq(audio.Detect("664c6143"), "flac");
-    AssertEq(audio.Detect("0000"), "unknown");
-    Assert(!audio.ParseWav("0000").Ok);
+fn complete_pcm_and_magic_detection(){
+    const wav="524946462800000057415645666d7420100000000100020044ac000010b102000400100064617461040000000000ffff";
+    AssertEq(Audio.Detect(wav),"wav");
+    const a=Audio.ParseWav(wav);Assert(a.Ok);
+    AssertEq(a.Channels,2);AssertEq(a.SampleRate,44100);AssertEq(a.Bits,16);
+    AssertEq(a.ByteRate,176400);AssertEq(a.DataBytes,4);AssertEq(a.DurationMs,0);AssertEq(a.DataOffset,88);
+    AssertEq(Audio.Detect("fff1"),"aac-adts");AssertEq(Audio.Detect("fffb"),"mp3");
+    AssertEq(Audio.Detect("4f676753"),"ogg");AssertEq(Audio.Detect("664c6143"),"flac");
+    AssertEq(Audio.Detect("0000"),"unknown");Assert(!Audio.ParseWav("0000").Ok);
+}
+@Test
+fn checked_riff_ranges_odd_padding_and_virtual_duration(){
+    const odd="524946462600000057415645666d74201000000001000100401f0000401f00000100080064617461010000008000";
+    Assert(Audio.ParseWav(odd).Ok);AssertEq(Audio.ParseWav(odd).DataBytes,1);
+    Assert(!Audio.ParseWav(odd.Substr(0,odd.Len()-2)).Ok);
+    Assert(!Audio.ParseWav("524946462400000057415645666d7420100000000100020044ac000010b10200040010006461746110b10200").Ok);
+    Assert(!Audio.ParseWav(odd.Substr(0,odd.Len()-2)+"zz").Ok);
+    Assert(!Audio.ParseWav(odd.Substr(0,56)+"00000000"+odd.Substr(64,odd.Len()-64)).Ok);
+    AssertEq(Audio.WavDurationMs(176400,176400),1000);
+    AssertEq(Audio.WavDurationMs(9223372036854775807,9223372036854775807),1000);
+    AssertEq(Audio.WavDurationMs(9223372036854775806,9223372036854775807),999);
+    AssertEq(Audio.WavDurationMs(9223372036854775807,1000),9223372036854775807);
+    AssertEq(Audio.WavDurationMs(9223372036854775807,1),0);
+    AssertEq(Audio.WavDurationMs(-1,1),0);
 }

@@ -13,6 +13,8 @@ WAV 头解析与音频格式魔数检测。
 ## 测试
 
 ```bash
-wang test libraries/wang-audio/tests/*.test.wang
-wang test --native libraries/wang-audio/tests/*.test.wang
+CWANG=0 wang test tests/*.test.wang
+CWANG=0 wang test --native tests/*.test.wang
 ```
+
+仅支持完整小端 RIFF PCM（8/16/24/32 位），检查容器、数据块、奇数填充、元数据及数据对齐。DataOffset 为十六进制字符串字符索引，DataBytes 为字节数。Detect 仅检测前缀，区分 ADTS 和 MP3，不代表解码。WavDurationMs 对无效或不可表示输入返回 0。
