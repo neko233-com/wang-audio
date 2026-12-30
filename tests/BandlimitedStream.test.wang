@@ -1,0 +1,30 @@
+import "../src/PcmConvert.wang" as C;
+import Binary;
+fn Input(n:int32,channels:int32)->bytes{const b=Bytes.New(n*channels*4);for i in 0..n{for k in 0..channels{const x=((i*17+k*19)%23-11) as int64*123456789;Binary.write_signed_le(b,(i*channels+k)*4,4,x);}}return b;}
+fn CompareSplit(input:bytes,n:int32,channels:int32,from:int32,to:int32,split:int32){
+ const batch=C.ResampleQ31Bandlimited(input,channels,from,to,8192);Assert(batch.Ok);const s=C.NewQ31BandlimitedStream(channels,from,to,n as int64);AssertEq(s.Generation(),1);const row=channels*4;
+ const a=s.Feed(1,input.Slice(0,split*row),8192);Assert(a.Ok);const b=s.Feed(1,input.Slice(split*row,n*row),8192);Assert(b.Ok);const c=s.Finish(1,8192);Assert(c.Ok&&s.Finished());AssertEq(s.InputFrames(),n);AssertEq(s.OutputFrames(),batch.Frames);
+ const out=Bytes.New(a.Data.Len()+b.Data.Len()+c.Data.Len());Assert(Binary.copy(out,0,a.Data,0,a.Data.Len()));Assert(Binary.copy(out,a.Data.Len(),b.Data,0,b.Data.Len()));Assert(Binary.copy(out,a.Data.Len()+b.Data.Len(),c.Data,0,c.Data.Len()));AssertEq(Crypto.HexEncode(out),Crypto.HexEncode(batch.Data));
+}
+@Test
+fn ExactAllShortSplitsFourProfiles(){
+ const input=Input(27,1);
+ AssertEq(Crypto.HexEncode(C.ResampleQ31Bandlimited(input,1,48000,16000,8192).Data),"fda912d1f9e3bf158d495a0d1c690d08145b3803fc6a97fc46ffd7f8d13be8ef596814f2");
+ AssertEq(Crypto.HexEncode(C.ResampleQ31Bandlimited(input,1,48000,24000,8192).Data),"0624e6d5f24b1e027a5700220c2962ffe3e9f016df2ac0fa0623b70d19c289f41cb7bf05fd0e85ed66e2e3fd11d48ee7ad2d95f2");
+ AssertEq(Crypto.HexEncode(C.ResampleQ31Bandlimited(input,1,44100,48000,8192).Data),"253c06acfdeffd274ec96811575223c8b610b3301ae1294315d3c710972835d2216a06fa93c04246015a0e1fb59946da27a5cdd7d75fab2ca72cd330a2ee25e84c6a03c32a4fb008ee723135e25af1fc023c7abd0fb680df2f33392e3dfe050c3d3803cb81266fb9294bbe16a7dca61c0663bdce");
+ AssertEq(Crypto.HexEncode(C.ResampleQ31Bandlimited(input,1,48000,44100,8192).Data),"0c0ef5b2c6ac5f303dd6dde9796918f5453820527715530e93dfead55ea31212b0187944f35cd0e9cdea10d540ee482aa00179270c256bcbc1bc2de50a8e0c34d6036301d195edb9122107fff43ac929f292d9db9d6f05b76602a41ad441be07");
+ for split in 0..28{CompareSplit(input,27,1,48000,16000,split);CompareSplit(input,27,1,48000,24000,split);CompareSplit(input,27,1,44100,48000,split);CompareSplit(input,27,1,48000,44100,split);}
+}
+@Test
+fn CarryAndEndpointClamp(){
+ const data=Input(67,2);for offset in 0..5{const split=45+offset;CompareSplit(data,67,2,48000,16000,split);CompareSplit(data,67,2,44100,48000,split);}
+ const a=Input(2,1);CompareSplit(a,2,1,48000,44100,1);CompareSplit(a,2,1,48000,48000,1);CompareSplit(Bytes.New(0),0,1,48000,16000,0);
+}
+@Test
+fn ExactGenerationAndTransactionalBudget(){
+ const s=C.NewQ31BandlimitedStream(1,48000,16000,25);const data=Input(25,1);const first=s.Feed(1,data.Slice(0,96),0);Assert(first.Ok);AssertEq(first.Frames,0);AssertEq(s.InputFrames(),24);
+ Assert(!s.Feed(1,data.Slice(96,100),0).Ok);AssertEq(s.InputFrames(),24);AssertEq(s.OutputFrames(),0);const next=s.Feed(1,data.Slice(96,100),4);Assert(next.Ok);AssertEq(next.Frames,1);AssertEq(s.InputFrames(),25);AssertEq(s.OutputFrames(),1);
+ Assert(!s.Finish(1,0).Ok);Assert(!s.Finished());AssertEq(s.OutputFrames(),1);Assert(!s.Feed(1,Bytes.New(4),4).Ok);const last=s.Finish(1,28);Assert(last.Ok&&s.Finished());AssertEq(last.Frames,7);
+ Assert(!s.Cancel(1));Assert(s.Reset(1));AssertEq(s.Generation(),2);Assert(!s.Feed(1,data,100).Ok);Assert(!s.Cancel(1));Assert(!s.Reset(1));Assert(!s.Finish(1,100).Ok);AssertEq(s.InputFrames(),0);Assert(s.Cancel(2));Assert(!s.Feed(2,data,100).Ok);Assert(s.Reset(2));AssertEq(s.Generation(),3);
+ const invalid=C.NewQ31BandlimitedStream(1,8000,48000,25);AssertEq(invalid.Generation(),0);Assert(!invalid.Feed(0,data,100).Ok);
+}

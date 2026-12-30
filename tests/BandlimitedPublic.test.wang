@@ -1,0 +1,7 @@
+import "../src/Audio.wang" as Audio;
+import Binary;
+@Test
+fn PublicBandlimitedMatchesBatchAndGeneration(){
+ const data=Bytes.New(27*4);for i in 0..27{Binary.write_signed_le(data,i*4,4,(i as int64-13)*100000000);}
+ const batch=Audio.ResampleQ31Bandlimited(data,1,48000,16000,36);Assert(batch.Ok);const s=Audio.NewQ31BandlimitedStream(1,48000,16000,27);const a=s.Feed(1,data.Slice(0,96),0);Assert(a.Ok);AssertEq(a.Frames,0);Assert(!s.Feed(1,data.Slice(96,108),0).Ok);const b=s.Feed(1,data.Slice(96,108),4);Assert(b.Ok);AssertEq(b.Frames,1);const c=s.Finish(1,32);Assert(c.Ok&&s.Finished());const out=Bytes.New(36);Assert(Binary.copy(out,0,b.Data,0,4));Assert(Binary.copy(out,4,c.Data,0,32));AssertEq(Crypto.HexEncode(out),Crypto.HexEncode(batch.Data));Assert(s.Reset(1));Assert(!s.Feed(1,data,36).Ok);
+}

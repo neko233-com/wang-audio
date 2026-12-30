@@ -269,3 +269,6 @@ pub fn DecodeOpusPvq(reader:OpusEntropyCodec.OpusEntropyReader,n:int32,k:int32,m
 pub fn NormalizeOpusPulseQ30(vector:bytes,n:int32,maxOutputBytes:int32)->CeltMathCodec.CeltVector{return CeltMathCodec.NormalizePulseQ30(vector,n,maxOutputBytes);}
 pub fn OpusOverlapWindowQ30(maxOutputBytes:int32)->CeltMathCodec.CeltVector{return CeltMathCodec.OverlapWindowQ30(maxOutputBytes);}
 pub fn InverseOpusMdctReferenceQ30(coefficients:bytes,n:int32,maxOutputBytes:int32,maxTerms:int64)->CeltMathCodec.CeltVector{return CeltMathCodec.InverseMdctReferenceQ30(coefficients,n,maxOutputBytes,maxTerms);}
+
+// Exact batch-equivalent bounded 48-tap streaming profile.
+pub fn NewQ31BandlimitedStream(channels:int32,fromRate:int32,toRate:int32,maxTotalInputFrames:int64)->PcmCodec.Q31BandlimitedStream{return PcmCodec.NewQ31BandlimitedStream(channels,fromRate,toRate,maxTotalInputFrames);}
