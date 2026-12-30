@@ -1,0 +1,38 @@
+// Bounded CELT mathematical reference, not packet decoding. Numeric vectors
+// are signed int32 LE; normalized shape/window/coefficients are Q30.
+import Binary;
+const Q:float64=1073741824.0;
+const Pi:float64=3.14159265358979323846;
+pub class CeltVector{Ok:bool;Data:bytes;Count:int32;}
+fn Bad()->CeltVector{return new CeltVector{Ok:false,Data:Bytes.New(0),Count:0};}
+fn Quantize(v:float64)->int64{
+    var x=v*Q; if(x>=2147483647.0){return 2147483647;}if(x<= -2147483648.0){return -2147483648;}
+    if(x>=0.0){return (x+0.5) as int64;}return (x-0.5) as int64;
+}
+// Pulse normalization only; zero-energy stays zero. No synthesis/anti-collapse
+// noise, spread rotation, gain, folding, transient or band-allocation model.
+pub fn NormalizePulseQ30(vector:bytes,n:int32,maxOutputBytes:int32)->CeltVector{
+    if(n<1||n>256||vector.Len()!=n*4||maxOutputBytes<n*4||maxOutputBytes>8192){return Bad();}
+    var energy:int64=0;var pulses:int64=0;for i in 0..n{const x=Binary.read_signed_le(vector,i*4,4);var a=x;if(a<0){a= -a;}if(a>256-pulses){return Bad();}pulses+=a;energy+=x*x;}
+    const out=Bytes.New(n*4);if(energy==0){return new CeltVector{Ok:true,Data:out,Count:n};}const norm=Math.Sqrt(energy as float64);
+    for i in 0..n{const x=Binary.read_signed_le(vector,i*4,4);Binary.write_signed_le(out,i*4,4,Quantize((x as float64)/norm));}return new CeltVector{Ok:true,Data:out,Count:n};
+}
+// CELT 120-sample overlap window at 48k, RFC6716 §4.3.7: the rising half.
+// Complementary reverse half is not implicitly applied to any sample.
+pub fn OverlapWindowQ30(maxOutputBytes:int32)->CeltVector{
+    if(maxOutputBytes<480||maxOutputBytes>8192){return Bad();}const out=Bytes.New(480);
+    for i in 0..120{const a=Math.Sin(Pi*((i as float64)+0.5)/240.0);const v=Math.Sin((Pi/2.0)*a*a);Binary.write_signed_le(out,i*4,4,Quantize(v));}return new CeltVector{Ok:true,Data:out,Count:120};
+}
+// Explicit 2/N scaled, direct O(N²) inverse MDCT (2N unwindowed outputs).
+// Known CELT coefficient frame sizes at 48k; coefficients limited to ±1 Q30.
+// Reference, not optimized realtime, overlap-add, gain or codec synthesis.
+pub fn InverseMdctReferenceQ30(coefficients:bytes,n:int32,maxOutputBytes:int32,maxTerms:int64)->CeltVector{
+    if((n!=120&&n!=240&&n!=480&&n!=960)||coefficients.Len()!=n*4||maxOutputBytes<n*8||maxOutputBytes>8192||maxTerms<1||maxTerms>1843200){return Bad();}
+    const terms=(n as int64)*(n as int64)*2;if(terms>maxTerms){return Bad();}
+    for k in 0..n{const v=Binary.read_signed_le(coefficients,k*4,4);if(v< -1073741824||v>1073741824){return Bad();}}
+    const out=Bytes.New(n*8);const scale=2.0/(n as float64);const step=Pi/(n as float64);
+    for t in 0..n*2{var sum:float64=0.0;const a=step*((t as float64)+0.5+(n as float64)/2.0);
+        for k in 0..n{const v=Binary.read_signed_le(coefficients,k*4,4);if(v!=0){sum+=((v as float64)/Q)*Math.Cos(a*((k as float64)+0.5));}}
+        Binary.write_signed_le(out,t*4,4,Quantize(scale*sum));
+    }return new CeltVector{Ok:true,Data:out,Count:n*2};
+}

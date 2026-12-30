@@ -118,3 +118,7 @@ CWANG=0 wang test --native tests/*.test.wang
 ## CELT 脉冲向量索引（开发版本）
 
 RFC6716 有界整数脉冲码本计数、排名/反排名与调用方熵读取器均匀索引；有符号32位LE向量，维数1–256、脉冲0–256，表字节和32位无符号码本大小预检，非法码本不消耗熵。独立闭式计数与20小形状穷举，N=3/K=2全部18向量。官方Wang1.0.11 Mac ARM64 strict0，独立3和公开1测试各Source/WBC/native通过。不声称归一化、扩散、比特分配、MDCT、SILK、Opus PCM/编码、实时或设备。v0.7.0不可变。
+
+## CELT 数学参考（开发版本）
+
+`NormalizeOpusPulseQ30` 接收有界32位LE整数脉冲向量（维数1–256，总L1≤256），输出Q30，零向量保留零；`OpusOverlapWindowQ30` 返回48k的120采样上升窗；`InverseOpusMdctReferenceQ30` 是N120/240/480/960直接未加窗2/N逆MDCT，输入Q30限制±1，精确2N²工作预算与输出边界，独立2N结果。最近舍入、平局远离零与饱和，独立Decimal65三角参考误差≤2个Q30单位。实际独立3及公开1各Source/WBC/native，严格零诊断。不声称重叠相加、分配/增益、SILK、包到PCM解码、实时或设备。v0.7.0不可变。

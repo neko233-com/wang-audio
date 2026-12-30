@@ -1,0 +1,20 @@
+import "../src/CeltMath.wang" as C;
+import Binary;
+fn Near(data:bytes,i:int32,expected:int64){const actual=Binary.read_signed_le(data,i*4,4);Assert(Math.Iabs(actual-expected)<=2);}
+@Test
+fn ExactPulseEnergyAndBounds(){
+ const v=C.NormalizePulseQ30(Crypto.HexDecodeBytes("01000000feffffff03000000"),3,12);Assert(v.Ok);AssertEq(v.Count,3);Near(v.Data,0,286969573);Near(v.Data,1,-573939147);Near(v.Data,2,860908720);
+ const z=C.NormalizePulseQ30(Bytes.New(12),3,12);Assert(z.Ok);AssertEq(Crypto.HexEncode(z.Data),"000000000000000000000000");Assert(!C.NormalizePulseQ30(Crypto.HexDecodeBytes("00000080"),1,4).Ok);Assert(!C.NormalizePulseQ30(Bytes.New(12),3,11).Ok);
+}
+@Test
+fn NormativeWindowAndComplement(){
+ const w=C.OverlapWindowQ30(480);Assert(w.Ok);AssertEq(w.Count,120);Near(w.Data,0,72249);Near(w.Data,1,650165);Near(w.Data,59,751404636);Near(w.Data,60,767015370);Near(w.Data,118,1073741627);Near(w.Data,119,1073741822);
+ const q:int64=1073741824;for i in 0..120{const a=Binary.read_signed_le(w.Data,i*4,4);const b=Binary.read_signed_le(w.Data,(119-i)*4,4);Assert(Math.Iabs(a*a+b*b-q*q)<=4*q);if(i>0){Assert(a>=Binary.read_signed_le(w.Data,(i-1)*4,4));}}Assert(!C.OverlapWindowQ30(479).Ok);
+}
+@Test
+fn IndependentSparseImdctAndBudget(){
+ const p=Bytes.New(480);Binary.write_signed_le(p,0,4,1073741824);Binary.write_signed_le(p,7*4,4,-536870912);Binary.write_signed_le(p,119*4,4,268435456);
+ Assert(!C.InverseMdctReferenceQ30(p,120,960,28799).Ok);Assert(!C.InverseMdctReferenceQ30(p,120,959,28800).Ok);const v=C.InverseMdctReferenceQ30(p,120,960,28800);Assert(v.Ok);AssertEq(v.Count,240);
+ Near(v.Data,0,8838476);Near(v.Data,1,1286939);Near(v.Data,59,-3479660);Near(v.Data,60,3479660);Near(v.Data,119,-8838476);Near(v.Data,120,-3917494);Near(v.Data,179,-9019833);Near(v.Data,180,-9019833);Near(v.Data,238,-11783011);Near(v.Data,239,-3917494);
+ Binary.write_signed_le(p,0,4,1073741825);Assert(!C.InverseMdctReferenceQ30(p,120,960,28800).Ok);
+}

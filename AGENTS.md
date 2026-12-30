@@ -42,3 +42,5 @@
 - `OpusEntropy` exact bounded RFC6716 entropy range/bit reader only; preserve virtual zero front and raw overlap, positive-first byte iCDF, integer tell and corrupt symbol refusal. Do not present entropy framing as Opus PCM or external provider.
 
 - `OpusPvq` is bounded RFC6716 integer pulse index/count/rank/unrank only; retain exact independent closed-form/oracle, caller-owned entropy and no rejected-codebook state advance, no normalization/MDCT/PCM claim.
+
+- `CeltMath` bounded Q30 pulse normalization, exact nominal 120 overlap window and direct 2/N unwindowed inverse MDCT reference only. Keep explicit numeric tolerance and work cap; no Opus packet synthesis or performance claim.

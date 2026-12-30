@@ -1,0 +1,8 @@
+import "../src/Audio.wang" as Audio;
+import Binary;
+@Test
+fn PublicBoundedCeltMath(){
+ const v=Audio.OpusPvqUnrank(3,2,0,96);Assert(v.Ok);const q=Audio.NormalizeOpusPulseQ30(v.Data,3,12);Assert(q.Ok);AssertEq(Crypto.HexEncode(q.Data),"000000400000000000000000");
+ const w=Audio.OpusOverlapWindowQ30(480);Assert(w.Ok);AssertEq(w.Count,120);Assert(Math.Iabs(Binary.read_signed_le(w.Data,59*4,4)-751404636)<=2);
+ const coeff=Bytes.New(480);Binary.write_signed_le(coeff,0,4,1073741824);Assert(!Audio.InverseOpusMdctReferenceQ30(coeff,120,960,28799).Ok);const m=Audio.InverseOpusMdctReferenceQ30(coeff,120,960,28800);Assert(m.Ok);AssertEq(m.Count,240);AssertEq(Binary.read_signed_le(m.Data,0,4),-Binary.read_signed_le(m.Data,119*4,4));
+}

@@ -82,3 +82,5 @@ Actual strict ownership zero and 4 codec+3 public tests each Source/WBC/native.
 - v0.7.0 exact official Mac ARM64 stock0 source strict zero, all24 files/74 each Source/WBC/native. Raw PCM width conversion, deterministic IMA encoding and Opus entropy only; no Opus DSP/device/realtime claim.
 
 Development `OpusPvqCount/Rank/Unrank` and `DecodeOpusPvq` use exact integer pulse vectors and caller entropy uniform index (bounded dimension/pulses/table/count); actual standalone3/public1 each all3 strict0. No shape normalization or Opus DSP.
+
+Development `NormalizeOpusPulseQ30`, `OpusOverlapWindowQ30`, `InverseOpusMdctReferenceQ30`: bounded Q30 math only, explicit 2/N scale, 120/240/480/960 and term budget. Independent Decimal65 synthetic checks ±2 Q30; actual standalone3/public1 each three modes strict0. No packet→PCM/overlap-add/codec realtime.

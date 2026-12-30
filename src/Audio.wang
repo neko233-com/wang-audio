@@ -6,6 +6,7 @@ import "WavAdpcm.wang" as ImaCodec;
 import "G711.wang" as VoiceCodec;
 import "OpusEntropy.wang" as OpusEntropyCodec;
 import "OpusPvq.wang" as OpusPvqCodec;
+import "CeltMath.wang" as CeltMathCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -263,3 +264,8 @@ pub fn OpusPvqCount(n:int32,k:int32,maxTableBytes:int32)->int64{return OpusPvqCo
 pub fn OpusPvqRank(vector:bytes,n:int32,k:int32,maxTableBytes:int32)->int64{return OpusPvqCodec.PvqRank(vector,n,k,maxTableBytes);}
 pub fn OpusPvqUnrank(n:int32,k:int32,index:int64,maxTableBytes:int32)->OpusPvqCodec.PvqVector{return OpusPvqCodec.PvqUnrank(n,k,index,maxTableBytes);}
 pub fn DecodeOpusPvq(reader:OpusEntropyCodec.OpusEntropyReader,n:int32,k:int32,maxTableBytes:int32)->OpusPvqCodec.PvqVector{return OpusPvqCodec.DecodePvq(reader,n,k,maxTableBytes);}
+
+// Bounded mathematical CELT reference, unwindowed direct inverse transform only.
+pub fn NormalizeOpusPulseQ30(vector:bytes,n:int32,maxOutputBytes:int32)->CeltMathCodec.CeltVector{return CeltMathCodec.NormalizePulseQ30(vector,n,maxOutputBytes);}
+pub fn OpusOverlapWindowQ30(maxOutputBytes:int32)->CeltMathCodec.CeltVector{return CeltMathCodec.OverlapWindowQ30(maxOutputBytes);}
+pub fn InverseOpusMdctReferenceQ30(coefficients:bytes,n:int32,maxOutputBytes:int32,maxTerms:int64)->CeltMathCodec.CeltVector{return CeltMathCodec.InverseMdctReferenceQ30(coefficients,n,maxOutputBytes,maxTerms);}
