@@ -1,0 +1,35 @@
+import "../src/WavPcm16Writer.wang" as W;
+import Binary;
+fn Check(rate:int32,ch:int32,n:int64,rf:bool,rawHex:string,wireHex:string){
+ const raw=Crypto.HexDecodeBytes(rawHex);const want=Crypto.HexDecodeBytes(wireHex);var header:int32=44;if(rf){header=80;}const row=ch*4;const width=ch*2;
+ const w=W.NewWavPcm16Writer(rate,ch,n,rf,7);Assert(w.Ready()&&!w.Finished());AssertEq(w.Epoch(),7);AssertEq(w.DeclaredFrames(),n);AssertEq(w.DeclaredDataBytes(),n*width as int64);
+ Assert(!w.PrepareQ31(7,raw,100).Ok);Assert(!w.PrepareHeader(6,header).Ok);Assert(!w.PrepareHeader(7,header-1).Ok);Assert(!w.Pending());AssertEq(w.NextToken(),1);
+ const a=w.PrepareHeader(7,header);Assert(a.Ok&&a.Header&&a.Token==1&&a.Offset==0&&a.Frames==0&&a.Epoch==7);AssertEq(Crypto.HexEncode(a.Data),Crypto.HexEncode(want.Slice(0,header)));
+ Assert(w.Pending()&&!w.PrepareHeader(7,header).Ok&&!w.PrepareQ31(7,raw,100).Ok);Assert(!w.Ack(6,1,header));Assert(!w.Ack(7,2,header));Assert(!w.Ack(7,1,header-1));AssertEq(w.AcceptedBytes(),0);AssertEq(w.AcceptedFrames(),0);
+ Assert(w.Ack(7,1,header));Assert(!w.Ack(7,1,header));AssertEq(w.AcceptedBytes(),header);AssertEq(w.NextToken(),2);Assert(!w.Finish(7));Assert(!w.PrepareHeader(7,header).Ok);
+ const q=raw.Slice(0,row);Assert(!w.PrepareQ31(7,q,width-1).Ok);Assert(!w.Pending());AssertEq(w.AcceptedFrames(),0);const b=w.PrepareQ31(7,q,width);Assert(b.Ok&&!b.Header&&b.Token==2&&b.Offset==header&&b.Frames==1);
+ q[0]=(q[0] as int32+1)%256;AssertEq(Crypto.HexEncode(b.Data),Crypto.HexEncode(want.Slice(header,header+width)));Assert(!w.Finish(7));Assert(!w.Ack(7,2,width-1));AssertEq(w.AcceptedFrames(),0);Assert(w.Ack(7,2,width));AssertEq(w.AcceptedFrames(),1);
+ const c=w.PrepareQ31(7,raw.Slice(row,raw.Len()),((n-1)*width as int64) as int32);Assert(c.Ok&&c.Token==3&&c.Offset==header+width&&c.Frames==n-1);Assert(!w.PrepareQ31(7,raw,100).Ok);Assert(w.Ack(7,3,c.Data.Len()));AssertEq(w.AcceptedFrames(),n);AssertEq(w.AcceptedBytes(),want.Len());Assert(!w.PrepareQ31(7,raw,100).Ok);Assert(w.Finish(7)&&w.Finished()&&!w.Ready());Assert(!w.Finish(7)&&!w.Cancel(7));
+ const out=Bytes.New(want.Len());Assert(Binary.copy(out,0,a.Data,0,a.Data.Len()));Assert(Binary.copy(out,a.Data.Len(),b.Data,0,b.Data.Len()));Assert(Binary.copy(out,a.Data.Len()+b.Data.Len(),c.Data,0,c.Data.Len()));AssertEq(Crypto.HexEncode(out),wireHex);
+}
+fn Virtual(rate:int32,ch:int32,n:int64,rf:bool,byteCount:int64,expected:string){
+ const w=W.NewWavPcm16Writer(rate,ch,n,rf,1);Assert(w.Ready());AssertEq(w.DeclaredDataBytes(),byteCount);const a=w.PrepareHeader(1,80);Assert(a.Ok&&a.Header&&a.Token==1&&a.Offset==0);AssertEq(Crypto.HexEncode(a.Data),expected);AssertEq(w.AcceptedBytes(),0);AssertEq(w.AcceptedFrames(),0);Assert(!w.Finish(1));Assert(w.Cancel(1));Assert(!w.Ack(1,1,a.Data.Len())&&!w.Finished());AssertEq(Crypto.HexEncode(a.Data),expected);
+}
+@Test fn IndependentSmallSplitWire(){
+ Check(8000,1,5,false,"000000800100ffff0000ffffffff0000ffffff7f","524946462e00000057415645666d74201000000001000100401f0000803e000002001000646174610a00000000800000ffff0000ff7f");
+ Check(8000,1,5,true,"000000800100ffff0000ffffffff0000ffffff7f","52463634ffffffff57415645647336341c00000052000000000000000a00000000000000050000000000000000000000666d74201000000001000100401f0000803e00000200100064617461ffffffff00800000ffff0000ff7f");
+ Check(192000,2,5,false,"00000080ffffff7fffffffff010000000100feffffff0100000001000000ffff000000000080ffff","524946463800000057415645666d7420100000000100020000ee020000b80b000400100064617461140000000080ff7f00000000ffff01000100ffff00000000");
+ Check(192000,2,5,true,"00000080ffffff7fffffffff010000000100feffffff0100000001000000ffff000000000080ffff","52463634ffffffff57415645647336341c0000005c000000000000001400000000000000050000000000000000000000666d7420100000000100020000ee020000b80b000400100064617461ffffffff0080ff7f00000000ffff01000100ffff00000000");
+}
+@Test fn VirtualRiffRf64HeaderBoundaries(){
+ Virtual(8000,1,2147483629,false,4294967258,"52494646feffffff57415645666d74201000000001000100401f0000803e00000200100064617461daffffff");
+ Virtual(8000,1,2147483648,true,4294967296,"52463634ffffffff57415645647336341c00000048000000010000000000000001000000000000800000000000000000666d74201000000001000100401f0000803e00000200100064617461ffffffff");
+ Virtual(192000,2,274877906944,true,1099511627776,"52463634ffffffff57415645647336341c00000048000000000100000000000000010000000000004000000000000000666d7420100000000100020000ee020000b80b000400100064617461ffffffff");
+ Assert(!W.NewWavPcm16Writer(8000,1,2147483630,false,1).Ready());Assert(!W.NewWavPcm16Writer(192000,2,274877906945,true,1).Ready());Assert(!W.NewWavPcm16Writer(8000,2,9223372036854775807,true,1).Ready());Assert(!W.NewWavPcm16Writer(7999,1,0,false,1).Ready());Assert(!W.NewWavPcm16Writer(8000,3,0,true,1).Ready());Assert(!W.NewWavPcm16Writer(8000,1,-1,true,1).Ready());Assert(!W.NewWavPcm16Writer(8000,1,0,false,0).Ready());
+}
+@Test fn EmptyCancelAndInputPreflight(){
+ const z0=W.NewWavPcm16Writer(8000,1,0,false,9);const h0=z0.PrepareHeader(9,80);Assert(h0.Ok);AssertEq(Crypto.HexEncode(h0.Data),"524946462400000057415645666d74201000000001000100401f0000803e0000020010006461746100000000");Assert(z0.Ack(9,1,h0.Data.Len()));Assert(!z0.PrepareQ31(9,Bytes.New(0),0).Ok);Assert(z0.Finish(9)&&z0.Finished());
+ const z1=W.NewWavPcm16Writer(8000,1,0,true,9);const h1=z1.PrepareHeader(9,80);Assert(h1.Ok);AssertEq(Crypto.HexEncode(h1.Data),"52463634ffffffff57415645647336341c00000048000000000000000000000000000000000000000000000000000000666d74201000000001000100401f0000803e00000200100064617461ffffffff");Assert(z1.Ack(9,1,h1.Data.Len()));Assert(!z1.PrepareQ31(9,Bytes.New(0),0).Ok);Assert(z1.Finish(9)&&z1.Finished());
+ const p=W.NewWavPcm16Writer(8000,1,1,true,11);const hd=p.PrepareHeader(11,80);Assert(hd.Ok&&p.Ack(11,1,80));Assert(!p.PrepareQ31(11,Bytes.New(0),10).Ok);Assert(!p.PrepareQ31(11,Bytes.New(3),10).Ok);Assert(!p.PrepareQ31(11,Bytes.New(8),10).Ok);Assert(!p.PrepareQ31(11,Bytes.New(1048580),1048580).Ok);AssertEq(p.NextToken(),2);AssertEq(p.AcceptedBytes(),80);AssertEq(p.AcceptedFrames(),0);Assert(!p.Pending());
+ const a=p.PrepareQ31(11,Crypto.HexDecodeBytes("00000080"),2);Assert(a.Ok&&a.Offset==80);Assert(!p.Cancel(10)&&p.Cancel(11));Assert(!p.Ack(11,2,2)&&!p.Finish(11)&&!p.Pending());AssertEq(p.AcceptedFrames(),0);AssertEq(Crypto.HexEncode(a.Data),"0080");
+}

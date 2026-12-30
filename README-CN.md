@@ -221,3 +221,7 @@ RFC6716 §4.2.7.5.5/表26，20ms帧读取一次Q2 0..4权重（重置/未编码�
 ## v0.12.0 源码资格验证
 
 新增显式8/12/16k→48k FIR配置及独立的调用者提供单声道内部采样率 SILK 数值参考播放桥；共用Q30系数选择及批处理/流回归，固定48输入帧历史与24前视，严格有理数累计48k输出起始/计数/尾部，元数据/代次/序号/容量先检查，失败可重试。解码器独立，不验证数据来源、不承诺联合事务。稳定v0.11.0与原非浊音入口拒绝边界保留；仅数值Q24/Q31参考，不宣称标准Opus重采样、完整或比特精确Opus、任意PCM、立体声/hybrid/CELT包解码、LBRR/PLC、设备、音质、实时或外部运行时。官方Wang1.0.11 Mac ARM64 CWANG=0、Git-only PATH禁传输，严格510/29零诊断，70文件154用例Source/WBC/native各154（462次），无失败/跳过/不支持。97源码/测试及manifest/toolchain/lock前后不变，凭证 `abb939b73cbdc8249aac5f1ee16778df9d154b5477a6dfc6c6126fa64f642ed0`；独立不可变tag安装验证另行。
+
+## 已知最终帧数的顺序 PCM16 RIFF/RF64 写入器（开发中）
+
+`NewWavPcm16Writer(rate,channels,frames,rf64,epoch)` 单/双声道8–192kHz，仅预先确定最终帧数；显式RIFF或RF64，不自动切换。与既有整缓冲WAV编码共用经典格式/头部权威，旧PCM8/16/24/32及IEEE float32字节、64MiB容量和量化保持。RF64 依据 [EBU Tech3306 v1.1](https://tech.ebu.ch/docs/tech/tech3306v1_1.pdf) 第一块ds64、RIFF/data哨兵、检查64位逻辑尺寸/数据/样本帧数、零尺寸表；逻辑PCM载荷上限1TiB，不分配声明大小。经典RIFF超过准确尺寸字段拒绝。不提供RF64读取或未知长度/seek/回填。头部44/80字节，完整确认后，`PrepareQ31` 共用既有Q31→PCM16LE向零转换，完整非空块≤1MiB、输出≤512KiB。一次一个独立租约，调用者自行持有并在其sink完整接受后用epoch/token/字节数准确Ack才累计；无隐式重发、sink验证或物理回滚，Finish仅最终帧精确确认后完成，Cancel终止。Python struct/wave完整微小单/双声道RIFF/RF64分段字节，经典RIFF极限/4GiB RF64/1TiB只验证头部，不分配大数据或虚假ACK。官方Wang1.0.11 Mac ARM64 CWANG=0，独立3每模式严格112/4，公开新1+原8每模式严格535/31，均零诊断，共36次。无设备、真实文件写入、巨大实际传输、实时或音质声明；稳定v0.12.0不可变。

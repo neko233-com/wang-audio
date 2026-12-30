@@ -7,6 +7,8 @@ import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 // wang-audio — WAV RIFF fmt/data parser and container magic detection (hex input), built on wang-ByteCodec.
 
 import "PcmConvert.wang" as PcmCodec;
+import "WavWire.wang" as WavWireCodec;
+import "WavPcm16Writer.wang" as WavWriterCodec;
 import "CaptureMixer.wang" as CaptureCodec;
 import "WavAdpcm.wang" as ImaCodec;
 import "G711.wang" as VoiceCodec;
@@ -123,10 +125,7 @@ pub class WavBuffer {
 }
 fn badRawWav()->WavFormat{return new WavFormat{Ok:false,FormatCode:0,Channels:0,SampleRate:0,Bits:0,BlockAlign:0,DataOffset:0,DataBytes:0,Frames:0};}
 fn badWavBuffer()->WavBuffer{return new WavBuffer{Ok:false,Data:Bytes.New(0)};}
-fn validRawFormat(code:int64,channels:int64,rate:int64,bits:int64)->bool{
-    if(channels<1||channels>2||rate<8000||rate>192000){return false;}
-    return (code==1&&(bits==8||bits==16||bits==24||bits==32))||(code==3&&bits==32);
-}
+fn validRawFormat(code:int64,channels:int64,rate:int64,bits:int64)->bool{return WavWireCodec.ValidRawFormat(code,channels,rate,bits);}
 
 pub fn InspectWav(data:bytes,maxInputBytes:int32)->WavFormat{
     const total:int32=data.Len();
@@ -202,15 +201,7 @@ pub fn EncodeWavQ31(samples:bytes,rate:int32,channels:int32,bits:int32,formatCod
     const total=header as int64+dataBytes+dataBytes%2;
     if(total>maxOutputBytes as int64||total>67108864){return badWavBuffer();}
     const out=Bytes.New(total as int32);
-    Binary.write_le(out,0,4,0x46464952);Binary.write_le(out,4,4,total-8);Binary.write_le(out,8,4,0x45564157);
-    Binary.write_le(out,12,4,0x20746d66);Binary.write_le(out,16,4,16);
-    Binary.write_le(out,20,2,formatCode as int64);Binary.write_le(out,22,2,channels as int64);
-    Binary.write_le(out,24,4,rate as int64);Binary.write_le(out,28,4,(rate as int64)*(align as int64));
-    Binary.write_le(out,32,2,align as int64);Binary.write_le(out,34,2,bits as int64);
-    if(formatCode==3){
-        Binary.write_le(out,16,4,18);Binary.write_le(out,38,4,0x74636166);Binary.write_le(out,42,4,4);Binary.write_le(out,46,4,frames as int64);
-    }
-    Binary.write_le(out,header-8,4,0x61746164);Binary.write_le(out,header-4,4,dataBytes);
+    if(!WavWireCodec.WriteClassicHeader(out,rate,channels,bits,formatCode,frames as int64)){return badWavBuffer();}
     for i in 0..count{
         const v=Binary.read_signed_le(samples,i*4,4);const at=header+i*width;
         if(formatCode==3){
@@ -348,3 +339,6 @@ pub fn NewSilkMonoVoicedPacketReference(rate:int32)->SilkMonoPacketCodec.SilkMon
 
 // Explicit numerical native-rate SILK result to fixed48kHz FIR bridge.
 pub fn NewSilkPlayback48k(rate:int32,maxTotalInputFrames:int64)->SilkPlaybackCodec.SilkPlayback48k{return SilkPlaybackCodec.NewSilkPlayback48k(rate,maxTotalInputFrames);}
+
+// Known-final-frame PCM16 RIFF/RF64 detached sequential leases, no sink.
+pub fn NewWavPcm16Writer(rate:int32,channels:int32,frames:int64,rf64:bool,epoch:int64)->WavWriterCodec.WavPcm16Writer{return WavWriterCodec.NewWavPcm16Writer(rate,channels,frames,rf64,epoch);}

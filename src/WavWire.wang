@@ -1,0 +1,43 @@
+// Shared RIFF/WAVE format and header authority for whole-buffer and
+// explicitly known-final-size PCM16 sequential writing. RF64 ds64 layout:
+// EBU Tech 3306 v1.1 §3.2 / Annex A.2 (no table entries/extra chunks).
+import Binary;
+pub fn ValidRawFormat(code:int64,channels:int64,rate:int64,bits:int64)->bool{
+ if(channels<1||channels>2||rate<8000||rate>192000){return false;}
+ return (code==1&&(bits==8||bits==16||bits==24||bits==32))||(code==3&&bits==32);
+}
+fn HeaderBytes(code:int32)->int32{if(code==3){return 58;}return 44;}
+fn WriteFmt(out:bytes,at:int32,rate:int32,channels:int32,bits:int32,code:int32){
+ const align=channels*(bits/8);
+ Binary.write_le(out,at,4,0x20746d66);Binary.write_le(out,at+4,4,16);
+ Binary.write_le(out,at+8,2,code as int64);Binary.write_le(out,at+10,2,channels as int64);
+ Binary.write_le(out,at+12,4,rate as int64);Binary.write_le(out,at+16,4,(rate as int64)*(align as int64));Binary.write_le(out,at+20,2,align as int64);Binary.write_le(out,at+22,2,bits as int64);
+}
+fn WriteData(out:bytes,at:int32,size:int64){Binary.write_le(out,at,4,0x61746164);Binary.write_le(out,at+4,4,size);}
+pub fn WriteClassicHeader(out:bytes,rate:int32,channels:int32,bits:int32,code:int32,frames:int64)->bool{
+ if(!ValidRawFormat(code as int64,channels as int64,rate as int64,bits as int64)||frames<0){return false;}
+ const header=HeaderBytes(code);const align=channels*(bits/8);
+ if(frames>4294967295/(align as int64)||out.Len()<header){return false;}
+ const data=frames*(align as int64);const total=header as int64+data+data%2;
+ if(total-8>4294967295){return false;}
+ Binary.write_le(out,0,4,0x46464952);Binary.write_le(out,4,4,total-8);Binary.write_le(out,8,4,0x45564157);
+ WriteFmt(out,12,rate,channels,bits,code);
+ if(code==3){Binary.write_le(out,16,4,18);Binary.write_le(out,36,2,0);Binary.write_le(out,38,4,0x74636166);Binary.write_le(out,42,4,4);Binary.write_le(out,46,4,frames);}
+ WriteData(out,header-8,data);return true;
+}
+// Maximum declared PCM payload is 1 TiB; no data is allocated for the
+// logical extent. RIFF refuses instead of silently switching to RF64.
+pub fn Pcm16Extent(rate:int32,channels:int32,frames:int64,rf64:bool)->int64{
+ if(!ValidRawFormat(1,channels as int64,rate as int64,16)||frames<0){return -1;}
+ const align=channels*2;if(frames>1099511627776/(align as int64)){return -1;}
+ const size=frames*(align as int64);if(!rf64&&size+36>4294967295){return -1;}return size;
+}
+pub fn NewPcm16Header(rate:int32,channels:int32,frames:int64,rf64:bool)->bytes{
+ const size=Pcm16Extent(rate,channels,frames,rf64);if(size<0){return Bytes.New(0);}
+ if(!rf64){const out=Bytes.New(44);if(!WriteClassicHeader(out,rate,channels,16,1,frames)){return Bytes.New(0);}return out;}
+ const out=Bytes.New(80);
+ Binary.write_le(out,0,4,0x34364652);Binary.write_le(out,4,4,4294967295);Binary.write_le(out,8,4,0x45564157);
+ Binary.write_le(out,12,4,0x34367364);Binary.write_le(out,16,4,28);
+ Binary.write_le(out,20,8,size+72);Binary.write_le(out,28,8,size);Binary.write_le(out,36,8,frames);Binary.write_le(out,44,4,0);
+ WriteFmt(out,48,rate,channels,16,1);WriteData(out,72,4294967295);return out;
+}

@@ -1,0 +1,58 @@
+// Known-final-frame sequential RIFF/RF64 PCM16 wire producer. No sink
+// access; explicit caller acknowledgement of its detached lease is the
+// sole authority for logical progress, not proof of I/O or rollback.
+import "WavWire.wang" as Wire;
+import "PcmConvert.wang" as Pcm;
+pub class WavPcmLease{Ok:bool;Error:string;Epoch:int64;Token:int64;Offset:int64;Frames:int32;Header:bool;Data:bytes;}
+fn Refuse(code:string)->WavPcmLease{return new WavPcmLease{Ok:false,Error:code,Epoch:0,Token:0,Offset:0,Frames:0,Header:false,Data:Bytes.New(0)};}
+pub class WavPcm16Writer{
+ private rate:int32;private channels:int32;private declaredFrames:int64;private declaredBytes:int64;private rf64:bool;
+ private epoch:int64;private token:int64;private offset:int64;private frames:int64;private headerAcked:bool;private active:bool;private done:bool;
+ private pendingBytes:int32;private pendingFrames:int32;
+ pub fn Ready()->bool{return self.active;}
+ pub fn Finished()->bool{return self.done;}
+ pub fn Epoch()->int64{return self.epoch;}
+ pub fn DeclaredFrames()->int64{return self.declaredFrames;}
+ pub fn DeclaredDataBytes()->int64{return self.declaredBytes;}
+ pub fn AcceptedFrames()->int64{return self.frames;}
+ pub fn AcceptedBytes()->int64{return self.offset;}
+ pub fn Pending()->bool{return self.pendingBytes>0;}
+ pub fn NextToken()->int64{return self.token;}
+ fn HeaderBytes()->int32{if(self.rf64){return 80;}return 44;}
+ pub fn PrepareHeader(epoch:int64,maxOutputBytes:int32)->WavPcmLease{
+  if(!self.active||epoch!=self.epoch||self.Pending()||self.headerAcked){return Refuse("State");}
+  const size=self.HeaderBytes();if(maxOutputBytes<size){return Refuse("OutputLimit");}
+  const out=Wire.NewPcm16Header(self.rate,self.channels,self.declaredFrames,self.rf64);if(out.Len()!=size){return Refuse("Header");}
+  const result=new WavPcmLease{Ok:true,Error:"",Epoch:self.epoch,Token:self.token,Offset:0,Frames:0,Header:true,Data:out};self.pendingBytes=size;return result;
+ }
+ // Caller supplies complete interleaved signed Q31LE input; no chunk is
+ // retained. Input cap1MiB, PCM16 output≤512KiB. Empty payload rejected.
+ pub fn PrepareQ31(epoch:int64,samples:bytes,maxOutputBytes:int32)->WavPcmLease{
+  if(!self.active||epoch!=self.epoch||self.Pending()||!self.headerAcked){return Refuse("State");}
+  const row=self.channels*4;if(samples.Len()==0||samples.Len()>1048576||samples.Len()%row!=0){return Refuse("InputExtent");}
+  const count=samples.Len()/row;if(count as int64>self.declaredFrames-self.frames){return Refuse("FrameLimit");}
+  const out=Pcm.ConvertQ31ToPcm16LE(samples,self.channels,self.rate,maxOutputBytes);if(!out.Ok){return Refuse("OutputLimit");}
+  const result=new WavPcmLease{Ok:true,Error:"",Epoch:self.epoch,Token:self.token,Offset:self.offset,Frames:count,Header:false,Data:out.Data};self.pendingBytes=samples.Len()/2;self.pendingFrames=count;return result;
+ }
+ // The caller is responsible for retaining the returned lease until the
+ // entire extent is accepted by its sink. A retry is caller-owned; this
+ // producer neither reemits nor writes bytes. Ack compares the owner-local
+ // epoch/token/whole extent only, so it is not cryptographic sink proof.
+ pub fn Ack(epoch:int64,token:int64,acceptedBytes:int32)->bool{
+  if(!self.active||epoch!=self.epoch||!self.Pending()||token!=self.token||acceptedBytes!=self.pendingBytes){return false;}
+  if(!self.headerAcked){self.headerAcked=true;}
+  self.offset+=self.pendingBytes as int64;self.frames+=self.pendingFrames as int64;self.pendingBytes=0;self.pendingFrames=0;self.token+=1;return true;
+ }
+ pub fn Finish(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch||self.Pending()||!self.headerAcked||self.frames!=self.declaredFrames||self.offset!=self.HeaderBytes() as int64+self.declaredBytes){return false;}
+  self.active=false;self.done=true;return true;
+ }
+ pub fn Cancel(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.pendingBytes=0;self.pendingFrames=0;return true;
+ }
+}
+pub fn NewWavPcm16Writer(rate:int32,channels:int32,frames:int64,rf64:bool,epoch:int64)->WavPcm16Writer{
+ const size=Wire.Pcm16Extent(rate,channels,frames,rf64);const valid=size>=0&&epoch>0;
+ var e:int64=0;var t:int64=0;var n:int64=0;var byteCount:int64=0;if(valid){e=epoch;t=1;n=frames;byteCount=size;}
+ return new WavPcm16Writer{rate:rate,channels:channels,declaredFrames:n,declaredBytes:byteCount,rf64:rf64,epoch:e,token:t,offset:0,frames:0,headerAcked:false,active:valid,done:false,pendingBytes:0,pendingFrames:0};
+}
