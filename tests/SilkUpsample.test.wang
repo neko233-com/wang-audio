@@ -1,0 +1,29 @@
+import "../src/PcmConvert.wang" as C;
+import Binary;
+fn Input(kind:int32,n:int32)->bytes{const b=Bytes.New(n*4);for i in 0..n{var x:int64=0;if(kind==0&&i==32){x=2147483647;}if(kind==1){if(i%3==0){x=-2147483648;}if(i%3==1){x=2147483647;}}if(kind==2){x=((i*17)%23-11) as int64*123456789;}if(kind==3){x=-2147483648;}Binary.write_signed_le(b,i*4,4,x);}return b;}
+fn Check(rate:int32,kind:int32,n:int32,expected:string){const a=Input(kind,n);const r=C.ResampleQ31Bandlimited(a,1,rate,48000,8192);Assert(r.Ok);AssertEq(r.Frames,n*48000/rate);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(r.Data)),expected);}
+fn Split(rate:int32,kind:int32,n:int32,split:int32){const raw=Input(kind,n);const ratio=48000/rate;const batch=C.ResampleQ31Bandlimited(raw,1,rate,48000,8192);Assert(batch.Ok);const s=C.NewQ31BandlimitedStream(1,rate,48000,n as int64);AssertEq(s.Generation(),1);const a=s.Feed(1,raw.Slice(0,split*4),8192);Assert(a.Ok);const b=s.Feed(1,raw.Slice(split*4,n*4),8192);Assert(b.Ok);const c=s.Finish(1,8192);Assert(c.Ok&&s.Finished());AssertEq(s.InputFrames(),n);AssertEq(s.OutputFrames(),n*ratio);const out=Bytes.New(a.Data.Len()+b.Data.Len()+c.Data.Len());Assert(Binary.copy(out,0,a.Data,0,a.Data.Len()));Assert(Binary.copy(out,a.Data.Len(),b.Data,0,b.Data.Len()));Assert(Binary.copy(out,a.Data.Len()+b.Data.Len(),c.Data,0,c.Data.Len()));AssertEq(Crypto.HexEncode(out),Crypto.HexEncode(batch.Data));}
+@Test
+fn IndependentUpsampleExact(){
+ Check(8000,0,67,"3e2a21c5d69ebec90e0b7d1da5d3fc8efce4f0c4ec21f4f494a87803aa65a692");
+ Check(8000,1,67,"67c416fb7d17d474b7b86f0d8446429d76fc386eb8781380fc80bfb16ee89fb5");
+ Check(8000,2,27,"143e095f5397ad29259a17a45f076d7b0e8828e9d49014067f2910a88ec1aaf8");
+ Check(8000,3,1,"8522255bdec52151d732c8aa2e68efe7b4204b62a6ed3eaf5766e8815874d345");
+ Check(8000,0,0,"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+ Check(12000,0,67,"f37dd0af30d51971497e2e7d6f548ee1d59174fe319d1d8ae02ba09242f1d5de");
+ Check(12000,1,67,"218ba81462c5a218c540ac1a8cf5544ef5919683ff36f7f222ec3e36455a3bc4");
+ Check(12000,2,27,"e9ca16e052c651b41a1f45e890092b9f27c1e3cc010207f60bb3ce4c6f0d4247");
+ Check(12000,3,1,"df141773470ba96aff5d6e9264a0bd638c9c6f3bb7ad30881cf4db943b5dd021");
+ Check(12000,0,0,"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+ Check(16000,0,67,"99a1b041750352913df19f8380426d1da9205503842b9be06641c629b4de20f5");
+ Check(16000,1,67,"05cdb1f1431d7cd5c6b3b6946bac94738c1d56b8542563853fd871d93b9d14fe");
+ Check(16000,2,27,"8cd3432d44702aedf198b1cc34e9dc3bd5b8112b9d810f1c8f5730ddfad7b0b2");
+ Check(16000,3,1,"99b90b0bc89e6c5b2b1de8ccccc4aa7ea4df509eba0dc1a9cfdcf60060bf9930");
+ Check(16000,0,0,"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+}
+@Test
+fn UpsampleCarryBudgetAndGeneration(){
+ for index in 0..3{var rate:int32=8000;if(index==1){rate=12000;}if(index==2){rate=16000;}Split(rate,2,27,0);Split(rate,2,27,1);Split(rate,2,27,23);Split(rate,2,27,24);Split(rate,2,27,25);Split(rate,2,27,27);Split(rate,1,67,45);Split(rate,1,67,47);Split(rate,1,67,48);Split(rate,1,67,49);Split(rate,1,67,66);Split(rate,3,1,0);Split(rate,0,0,0);
+ const ratio=48000/rate;const s=C.NewQ31BandlimitedStream(1,rate,48000,25);const d=Input(2,25);Assert(s.Feed(1,d.Slice(0,96),0).Ok);AssertEq(s.InputFrames(),24);Assert(!s.Feed(1,d.Slice(96,100),ratio*4-1).Ok);AssertEq(s.InputFrames(),24);AssertEq(s.OutputFrames(),0);const a=s.Feed(1,d.Slice(96,100),ratio*4);Assert(a.Ok);AssertEq(a.Frames,ratio);Assert(!s.Finish(1,24*ratio*4-1).Ok);Assert(!s.Finished());const b=s.Finish(1,24*ratio*4);Assert(b.Ok&&s.Finished());AssertEq(b.Frames,24*ratio);Assert(s.Reset(1));AssertEq(s.Generation(),2);Assert(!s.Feed(1,d,8192).Ok);AssertEq(s.InputFrames(),0);Assert(s.Cancel(2));Assert(!s.Finish(2,8192).Ok);
+ }
+}

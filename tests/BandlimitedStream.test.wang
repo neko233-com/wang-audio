@@ -26,5 +26,5 @@ fn ExactGenerationAndTransactionalBudget(){
  Assert(!s.Feed(1,data.Slice(96,100),0).Ok);AssertEq(s.InputFrames(),24);AssertEq(s.OutputFrames(),0);const next=s.Feed(1,data.Slice(96,100),4);Assert(next.Ok);AssertEq(next.Frames,1);AssertEq(s.InputFrames(),25);AssertEq(s.OutputFrames(),1);
  Assert(!s.Finish(1,0).Ok);Assert(!s.Finished());AssertEq(s.OutputFrames(),1);Assert(!s.Feed(1,Bytes.New(4),4).Ok);const last=s.Finish(1,28);Assert(last.Ok&&s.Finished());AssertEq(last.Frames,7);
  Assert(!s.Cancel(1));Assert(s.Reset(1));AssertEq(s.Generation(),2);Assert(!s.Feed(1,data,100).Ok);Assert(!s.Cancel(1));Assert(!s.Reset(1));Assert(!s.Finish(1,100).Ok);AssertEq(s.InputFrames(),0);Assert(s.Cancel(2));Assert(!s.Feed(2,data,100).Ok);Assert(s.Reset(2));AssertEq(s.Generation(),3);
- const invalid=C.NewQ31BandlimitedStream(1,8000,48000,25);AssertEq(invalid.Generation(),0);Assert(!invalid.Feed(0,data,100).Ok);
+ const invalid=C.NewQ31BandlimitedStream(1,8000,44100,25);AssertEq(invalid.Generation(),0);Assert(!invalid.Feed(0,data,100).Ok);
 }

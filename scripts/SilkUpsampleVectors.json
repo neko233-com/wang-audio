@@ -1,0 +1,86 @@
+{
+  "8000": {
+    "absmax": 2420196956,
+    "dc": 1073741824,
+    "phases": 6,
+    "table": "4a1ffef3332267c7f72b16b28b9c4f4aabfd8e0a5d5b37db22f9ae136c81b961",
+    "vectors": {
+      "dc": {
+        "frames": 6,
+        "sha256": "8522255bdec52151d732c8aa2e68efe7b4204b62a6ed3eaf5766e8815874d345"
+      },
+      "edges": {
+        "frames": 402,
+        "sha256": "67c416fb7d17d474b7b86f0d8446429d76fc386eb8781380fc80bfb16ee89fb5"
+      },
+      "empty": {
+        "frames": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "impulse": {
+        "frames": 402,
+        "sha256": "3e2a21c5d69ebec90e0b7d1da5d3fc8efce4f0c4ec21f4f494a87803aa65a692"
+      },
+      "short": {
+        "frames": 162,
+        "sha256": "143e095f5397ad29259a17a45f076d7b0e8828e9d49014067f2910a88ec1aaf8"
+      }
+    }
+  },
+  "12000": {
+    "absmax": 2420196956,
+    "dc": 1073741824,
+    "phases": 4,
+    "table": "b2d4885b2f7391b93be2ac7d27083edfae59c79c20742c9a5f6dd635bae87bd0",
+    "vectors": {
+      "dc": {
+        "frames": 4,
+        "sha256": "df141773470ba96aff5d6e9264a0bd638c9c6f3bb7ad30881cf4db943b5dd021"
+      },
+      "edges": {
+        "frames": 268,
+        "sha256": "218ba81462c5a218c540ac1a8cf5544ef5919683ff36f7f222ec3e36455a3bc4"
+      },
+      "empty": {
+        "frames": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "impulse": {
+        "frames": 268,
+        "sha256": "f37dd0af30d51971497e2e7d6f548ee1d59174fe319d1d8ae02ba09242f1d5de"
+      },
+      "short": {
+        "frames": 108,
+        "sha256": "e9ca16e052c651b41a1f45e890092b9f27c1e3cc010207f60bb3ce4c6f0d4247"
+      }
+    }
+  },
+  "16000": {
+    "absmax": 2313895482,
+    "dc": 1073741824,
+    "phases": 3,
+    "table": "1cef25e18995e1cd0dba626a33ebd4f10d7ffec34ed6f260a6e66e430434d086",
+    "vectors": {
+      "dc": {
+        "frames": 3,
+        "sha256": "99b90b0bc89e6c5b2b1de8ccccc4aa7ea4df509eba0dc1a9cfdcf60060bf9930"
+      },
+      "edges": {
+        "frames": 201,
+        "sha256": "05cdb1f1431d7cd5c6b3b6946bac94738c1d56b8542563853fd871d93b9d14fe"
+      },
+      "empty": {
+        "frames": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "impulse": {
+        "frames": 201,
+        "sha256": "99a1b041750352913df19f8380426d1da9205503842b9be06641c629b4de20f5"
+      },
+      "short": {
+        "frames": 81,
+        "sha256": "8cd3432d44702aedf198b1cc34e9dc3bd5b8112b9d810f1c8f5730ddfad7b0b2"
+      }
+    }
+  }
+}

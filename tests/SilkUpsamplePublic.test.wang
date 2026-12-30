@@ -1,0 +1,9 @@
+import "../src/Audio.wang" as Audio;
+import Binary;
+@Test
+fn PublicExactNativeRateUpsample(){
+ const data=Bytes.New(27*4);for i in 0..27{Binary.write_signed_le(data,i*4,4,((i*17)%23-11) as int64*123456789);}
+ for index in 0..3{var rate:int32=8000;if(index==1){rate=12000;}if(index==2){rate=16000;}const ratio=48000/rate;const batch=Audio.ResampleQ31Bandlimited(data,1,rate,48000,648);Assert(batch.Ok);AssertEq(batch.Frames,27*ratio);
+ const s=Audio.NewQ31BandlimitedStream(1,rate,48000,27);const a=s.Feed(1,data.Slice(0,96),0);Assert(a.Ok);AssertEq(a.Frames,0);Assert(!s.Feed(1,data.Slice(96,108),3*ratio*4-1).Ok);const b=s.Feed(1,data.Slice(96,108),3*ratio*4);Assert(b.Ok);AssertEq(b.Frames,3*ratio);const c=s.Finish(1,24*ratio*4);Assert(c.Ok&&s.Finished());AssertEq(c.Frames,24*ratio);const out=Bytes.New(27*ratio*4);Assert(Binary.copy(out,0,b.Data,0,b.Data.Len()));Assert(Binary.copy(out,b.Data.Len(),c.Data,0,c.Data.Len()));AssertEq(Crypto.HexEncode(out),Crypto.HexEncode(batch.Data));Assert(s.Reset(1));Assert(!s.Feed(1,data,648).Ok);
+ }
+}
