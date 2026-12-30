@@ -1,0 +1,8 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkLsfLpcParameters(){
+ Assert(!Audio.StabilizeSilkLsfQ15(Bytes.New(20),11).Ok);
+ const r=Audio.NewOpusEntropyReader(Bytes.New(32),40);const idx=Audio.DecodeSilkLsfIndices(r,0,8000);Assert(idx.Ok);const residual=Audio.ReconstructSilkLsfResidual(idx);Assert(residual.Ok);const l=Audio.ReconstructSilkLsfQ15(residual);Assert(l.Ok);AssertEq(l.Order,10);AssertEq(l.Adjustments,4);AssertEq(Crypto.HexEncode(l.Data),"fa00fd0003010601f60663143823a832a146e25d");
+ const a=Audio.ConvertSilkLsfToLpc(l);Assert(a.Ok);AssertEq(a.RangeRounds,3);AssertEq(a.GainRounds,10);AssertEq(Crypto.HexEncode(a.Data),"6940758e737470b1ef25d3f15d04e8fe3100fcff");AssertEq(r.TellEighthBits(),726);
+ const s=Audio.StabilizeSilkLsfQ15(l.Data,10);Assert(s.Ok&&!s.Fallback);AssertEq(s.Adjustments,0);AssertEq(Crypto.HexEncode(s.Data),Crypto.HexEncode(l.Data));
+}

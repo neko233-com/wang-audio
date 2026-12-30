@@ -1,0 +1,33 @@
+import "../src/SilkLsfLpc.wang" as L;
+import "../src/SilkLsfResidual.wang" as R;
+import Binary;
+@Test
+fn All64CoarseRowsThreeProfilesExact(){
+ const out=Bytes.New(10560);var at:int32=0;var mt:int32=0;var mr:int32=0;var mg:int32=0;
+ for wide in 0..2{var n:int32=10;if(wide==1){n=16;}
+  for stage in 0..32{for profile in 0..3{const data=Bytes.New(n*4);for k in 0..n{var v:int64=0;if(profile==1){v=((stage*71+k*1129)%16385-8192) as int64;}else if(profile==2){v= -8192;if(k%2==1){v=8192;}}Binary.write_signed_le(data,k*4,4,v);}
+   const r=new R.SilkLsfResidual{Ok:true,Order:n,Stage1:stage,Data:data};const l=L.ReconstructSilkLsfQ15(r);Assert(l.Ok);const a=L.ConvertSilkLsfToLpc(l);Assert(a.Ok);AssertEq(l.Order,n);AssertEq(a.Order,n);Assert(Binary.copy(out,at,l.Data,0,n*2));at+=n*2;Assert(Binary.copy(out,at,a.Data,0,n*2));at+=n*2;
+   out[at]=l.Adjustments;out[at+1]=a.RangeRounds;out[at+2]=a.GainRounds;at+=3;
+   if(l.Adjustments>mt){mt=l.Adjustments;}if(a.RangeRounds>mr){mr=a.RangeRounds;}if(a.GainRounds>mg){mg=a.GainRounds;}
+  }}
+ }
+ AssertEq(at,10560);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(out)),"eb995922614556bb1121815148d840bad9b32655b569738726b6feb3833b3393");AssertEq(mt,20);AssertEq(mr,3);AssertEq(mg,14);
+}
+@Test
+fn ExactFallbackRangeAndGainBoundaries(){
+ const l0=L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("0000ff7f0000ff7f0000ff7f0000ff7f0000ff7f"),10);Assert(l0.Ok);AssertEq(l0.Adjustments,20);AssertEq(l0.Fallback,true);AssertEq(Crypto.HexEncode(l0.Data),"fa00fc3f0240054008400b400f4012401540337e");const a0=L.ConvertSilkLsfToLpc(l0);Assert(a0.Ok);AssertEq(a0.RangeRounds,0);AssertEq(a0.GainRounds,12);AssertEq(Crypto.HexEncode(a0.Data),"e8ffd2dae0ffc7ec0a00d20e1e003d110a007304");
+ const l1=L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("0040004000400040004000400040004000400040"),10);Assert(l1.Ok);AssertEq(l1.Adjustments,20);AssertEq(l1.Fallback,true);AssertEq(Crypto.HexEncode(l1.Data),"fe3f014007400a400d401040144017401a401d40");const a1=L.ConvertSilkLsfToLpc(l1);Assert(a1.Ok);AssertEq(a1.RangeRounds,2);AssertEq(a1.GainRounds,12);AssertEq(Crypto.HexEncode(a1.Data),"d1ffaec87eff7fb379ff19cbc2ffb6edf5ff78fd");
+ const l2=L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("ff7fff7fff7fff7fff7fff7fff7fff7fff7fff7f"),10);Assert(l2.Ok);AssertEq(l2.Adjustments,20);AssertEq(l2.Fallback,true);AssertEq(Crypto.HexEncode(l2.Data),"147e177e1d7e207e237e267e2a7e2d7e307e337e");const a2=L.ConvertSilkLsfToLpc(l2);Assert(a2.Ok);AssertEq(a2.RangeRounds,6);AssertEq(a2.GainRounds,0);AssertEq(Crypto.HexEncode(a2.Data),"34bfe1895f807aa5f7d31ff18dfc7afff4ffffff");
+ const l3=L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("00000300060009000c000f001200150018001b00"),10);Assert(l3.Ok);AssertEq(l3.Adjustments,10);AssertEq(l3.Fallback,false);AssertEq(Crypto.HexEncode(l3.Data),"fa00fd000301060109010c011001130116011901");const a3=L.ConvertSilkLsfToLpc(l3);Assert(a3.Ok);AssertEq(a3.RangeRounds,6);AssertEq(a3.GainRounds,0);AssertEq(Crypto.HexEncode(a3.Data),"cf40db89a07f83a5ff2b25f171037aff0c00ffff");
+ const l4=L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("0000ff7f0000ff7f0000ff7f0000ff7f0000ff7f0000ff7f0000ff7f0000ff7f"),16);Assert(l4.Ok);AssertEq(l4.Adjustments,20);AssertEq(l4.Fallback,true);AssertEq(Crypto.HexEncode(l4.Data),"6400ec3f144017401a401d40224030403e404840534056405e4067406e40a57e");const a4=L.ConvertSilkLsfToLpc(l4);Assert(a4.Ok);AssertEq(a4.RangeRounds,2);AssertEq(a4.GainRounds,12);AssertEq(Crypto.HexEncode(a4.Data),"19ffcac75efd38b33efd13d322ff09008f006d0f920006092f00430205003800");
+ const l5=L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("0040004000400040004000400040004000400040004000400040004000400040"),16);Assert(l5.Ok);AssertEq(l5.Adjustments,20);AssertEq(l5.Fallback,true);AssertEq(Crypto.HexEncode(l5.Data),"ed3ff53f1d402040234026402b403940474051405c405f406740704077407a40");const a5=L.ConvertSilkLsfToLpc(l5);Assert(a5.Ok);AssertEq(a5.RangeRounds,5);AssertEq(a5.GainRounds,0);AssertEq(Crypto.HexEncode(a5.Data),"e3fe36bdf0fb0b86a6f9c5807afa0cad1ffd64dd19fffaf6d8ffa8fefdffeaff");
+ const l6=L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("ff7fff7fff7fff7fff7fff7fff7fff7fff7fff7fff7fff7fff7fff7fff7fff7f"),16);Assert(l6.Ok);AssertEq(l6.Adjustments,20);AssertEq(l6.Fallback,true);AssertEq(Crypto.HexEncode(l6.Data),"1d7e207e487e4b7e4e7e517e567e647e727e7c7e877e8a7e927e9b7ea27ea57e");const a6=L.ConvertSilkLsfToLpc(l6);Assert(a6.Ok);AssertEq(a6.RangeRounds,10);AssertEq(a6.GainRounds,14);AssertEq(Crypto.HexEncode(a6.Data),"b6db69d956e73cf4fffbf5fecafff7ffffff0000000000000000000000000000");
+ const l7=L.StabilizeSilkLsfQ15(Crypto.HexDecodeBytes("00000300060009000c000f001200150018001b001e002100240027002a002d00"),16);Assert(l7.Ok);AssertEq(l7.Adjustments,16);AssertEq(l7.Fallback,false);AssertEq(Crypto.HexEncode(l7.Data),"640067008f009200950098009d00ab00b900c300ce00d100d900e200e900ec00");const a7=L.ConvertSilkLsfToLpc(l7);Assert(a7.Ok);AssertEq(a7.RangeRounds,10);AssertEq(a7.GainRounds,14);AssertEq(Crypto.HexEncode(a7.Data),"4c2467d9aa183bf40104f5fe3600f7ff01000000000000000000000000000000");
+}
+@Test
+fn MalformedCarrierRefuses(){
+ Assert(!L.StabilizeSilkLsfQ15(Bytes.New(20),11).Ok);const bad=Bytes.New(20);bad[1]=128;Assert(!L.StabilizeSilkLsfQ15(bad,10).Ok);
+ const forged=new L.SilkLsfQ15{Ok:true,Order:10,Data:Bytes.New(20),Adjustments:0,Fallback:false};Assert(!L.ConvertSilkLsfToLpc(forged).Ok);
+ const x=new R.SilkLsfResidual{Ok:true,Order:10,Stage1:32,Data:Bytes.New(40)};Assert(!L.ReconstructSilkLsfQ15(x).Ok);
+ const over=Bytes.New(40);Binary.write_signed_le(over,0,4,8193);const y=new R.SilkLsfResidual{Ok:true,Order:10,Stage1:0,Data:over};Assert(!L.ReconstructSilkLsfQ15(y).Ok);
+}

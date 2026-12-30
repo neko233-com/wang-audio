@@ -1,0 +1,80 @@
+// Original RFC6716 normalized LSF reconstruction, stabilization and LPC numerical conversion.
+import "SilkLsfResidual.wang" as Residual;
+import Binary;
+pub class SilkLsfQ15{Ok:bool;Order:int32;Data:bytes;Adjustments:int32;Fallback:bool;}
+pub class SilkLpcQ12{Ok:bool;Order:int32;Data:bytes;RangeRounds:int32;GainRounds:int32;}
+fn BadLsf()->SilkLsfQ15{return new SilkLsfQ15{Ok:false,Order:0,Data:Bytes.New(0),Adjustments:0,Fallback:false};}
+fn BadLpc()->SilkLpcQ12{return new SilkLpcQ12{Ok:false,Order:0,Data:Bytes.New(0),RangeRounds:0,GainRounds:0};}
+fn Shift(v:int64,d:int64)->int64{if(v<0){return -((-v+d-1)/d);}return v/d;}
+fn Pow2(n:int32)->int64{var z:int64=1;for i in 0..n{z*=2;}return z;}
+fn ILog(v:int64)->int32{var n=v;var i:int32=0;while(n>0){i+=1;n/=2;}return i;}
+fn Clamp(v:int64,lo:int64,hi:int64)->int64{if(v<lo){return lo;}if(v>hi){return hi;}return v;}
+fn Magnitude(v:int64)->int64{if(v<0){return -v;}return v;}
+fn MinDistance(n:int32)->[int32]{if(n==10){return [250,3,6,3,3,3,4,3,3,3,461];}return [100,3,40,3,3,3,5,14,14,10,11,3,8,9,7,3,347];}
+fn Coarse(n:int32)->bytes{if(n==10){return Crypto.HexDecodeBytes("0c233c536c849db4cee40f20374d657d97afc9e1132a42597289a2b8d1e60c193248617893acc8df1a2c455a72879fb4cde10d1635506a829cb4cde40f192c405a738ea8c4de13183e52647891a8bed6161f324f677897aacbe3151d2d416a7c96abc4e01e314b61798ea5bad1e5131934465d748fa6c0db1a223e4b617691a7c2d9192138465b718fa5c4df15223348617591abc4de141d32435a7590a8c5dd161f30425f7592a8c4de1821334d74869eb4c8e0151c46576a7c95aac2d91a213540537598adcce11b22415f6c819baed2e1141a486371839ab0c8db222b3d4e5d729bb1cde5171d36617c8aa3b3d1e51e26385976819eb2c8e7151d313f556f8ea3c1de1b304d67859eb3c4d7e81d2f4a637c97b0c6dced212a3d4c5d799baecfe11d355770889aaabcd0e3181e34548396a6bacbe52530405468769cb1c9e6");}return Crypto.HexDecodeBytes("07172636455564748393a2b2c1d0dfef0d192937455362707f8e9dabbbcbdcec0f1522333d4e5c6a7e8898a7b9cde1f00a1524323f4f5f6e7e8d9dadbdcddded111425333b4e596b7b8696a4b8cde0f00a0f203343516070818e9eadbdccdcec08152533414f62717e8a9ba8b3c0d1da0c0f22373f4e576c768394a7b9cbdbec10132024384f5b6c76889aabbaccdced0b1c2b3a4a5969788796a5b4c4d3e2f10610212e3c4b5c6b7b899ca9b9c7d6e10b131e2c394a5969798798a9bacadaea0c131d2e39475864788494a5b6c7d8e91117232e384d5c6a7b8698a7b9ccdeed0e112d353f4b596b738497abbcceddf009101d283847586777899aabbdcddeed10132430394c5769768496a7b9cadaec0c111d3647515e687e8895a4b6c9dded0f1c2f3e4f6173818e9ba8b4c2d0dfee080e1e2d3e4e5e6f7f8f9fafc0cfdfef111e313e4f5c6b778491a0aebeccdceb0e13242d3d4c5b6c798a9aacbdcddeee0c121f2d3c4c5b6b7b8a9aabbbccddec0d111f2b35465367728395a7b9cbdced1116232a3a4e5d6e7d8b9baabccee0f0080f2232435363738392a2b2c1d1e0ef0d10294249565f6f808996a3b7cee1f1111925343f4b5c66778490a0afbfd4e7131f31415364758593a1aebbc8d5e3f2121f34445867757e8a95a3b1c0cfdfef101d2f3d4c5a6a778593a1b0c1d1e0f00f1523323d4956616e77818dafc6daed");}
+fn Weight(a:int64,b:int64,c:int64)->int64{if(a>=b||b>=c){return 0;}const q=(1024/(b-a)+1024/(c-b))*65536;const i=ILog(q);if(i<8||i>32){return 0;}const f=(q/Pow2(i-8))%128;var y:int64=46214;if(i%2==1){y=32768;}y/=Pow2((32-i)/2);return y+213*f*y/65536;}
+
+// Signed16LE normalized LSF input (0..32767) and exact RFC Table25 correction.
+// Owner-local copy, at most 20 pair adjustments then bounded sort and two passes.
+// Forward fallback uses RFC8251 §7 saturated int16 addition.
+pub fn StabilizeSilkLsfQ15(data:bytes,n:int32)->SilkLsfQ15{
+ if((n!=10&&n!=16)||data.Len()!=n*2){return BadLsf();}const min=MinDistance(n);const x:List<int64> = List.New();
+ for k in 0..n{const v=Binary.read_signed_le(data,k*2,2);if(v<0||v>32767){return BadLsf();}x.Push(v);}
+ var adjustments:int32=0;var fallback=false;
+ for t in 0..20{var worst:int64=32768;var at:int32=0;var prior:int64=0;
+  for k in 0..(n+1){var v:int64=32768;if(k<n){v=x.Get(k);}const gap=v-prior-(min[k] as int64);if(gap<worst){worst=gap;at=k;}prior=v;}
+  if(worst>=0){break;}adjustments+=1;
+  if(at==0){x.Set(0,min[0] as int64);}else if(at==n){x.Set(n-1,32768-(min[n] as int64));}
+  else{const half=(min[at] as int64)/2;var lo=half;var hi=32768-half;for k in 0..at{lo+=min[k] as int64;}for k in (at+1)..(n+1){hi-=min[k] as int64;}const c=Clamp((x.Get(at-1)+x.Get(at)+1)/2,lo,hi);x.Set(at-1,c-half);x.Set(at,c-half+(min[at] as int64));}
+ }
+ if(adjustments==20){fallback=true;for k in 1..n{var j=k;while(j>0&&x.Get(j)<x.Get(j-1)){const v=x.Get(j);x.Set(j,x.Get(j-1));x.Set(j-1,v);j-=1;}}
+  var prior:int64=0;for k in 0..n{var v=x.Get(k);const low=Clamp(prior+(min[k] as int64),0,32767);if(v<low){v=low;}x.Set(k,v);prior=v;}
+  var next:int64=32768;for k in 0..n{const j=n-1-k;var v=x.Get(j);const hi=next-(min[j+1] as int64);if(v>hi){v=hi;}x.Set(j,v);next=v;}
+ }
+ const out=Bytes.New(n*2);var prior:int64=0;for k in 0..n{const v=x.Get(k);if(v-prior<(min[k] as int64)||v>32767){return BadLsf();}Binary.write_signed_le(out,k*2,2,v);prior=v;}
+ if(32768-prior<(min[n] as int64)){return BadLsf();}return new SilkLsfQ15{Ok:true,Order:n,Data:out,Adjustments:adjustments,Fallback:fallback};
+}
+// Entire residual carrier validated before coarse reconstruction. RFC23/24 and IHMW Q9 weights.
+pub fn ReconstructSilkLsfQ15(r:Residual.SilkLsfResidual)->SilkLsfQ15{
+ if(!r.Ok||(r.Order!=10&&r.Order!=16)||r.Stage1<0||r.Stage1>31||r.Data.Len()!=r.Order*4){return BadLsf();}const n=r.Order;
+ for k in 0..n{const v=Binary.read_signed_le(r.Data,k*4,4);if(v< -8192||v>8192){return BadLsf();}}
+ const cb=Coarse(n);const at=r.Stage1*n;if(cb.Len()!=32*n){return BadLsf();}const raw=Bytes.New(n*2);
+ for k in 0..n{var a:int64=0;const b=cb[at+k] as int64;var c:int64=256;if(k>0){a=cb[at+k-1] as int64;}if(k<n-1){c=cb[at+k+1] as int64;}const w=Weight(a,b,c);if(w<1819||w>5227){return BadLsf();}const v=Clamp(b*128+Binary.read_signed_le(r.Data,k*4,4)*16384/w,0,32767);Binary.write_signed_le(raw,k*2,2,v);}
+ return StabilizeSilkLsfQ15(raw,n);
+}
+fn Cosine(i:int32)->int64{const cos:[int32]=[4096,4095,4091,4085,4076,4065,4052,4036,4017,3997,3973,3948,3920,3889,3857,3822,3784,3745,3703,3659,3613,3564,3513,3461,3406,3349,3290,3229,3166,3102,3035,2967,2896,2824,2751,2676,2599,2520,2440,2359,2276,2191,2106,2019,1931,1842,1751,1660,1568,1474,1380,1285,1189,1093,995,897,799,700,601,501,401,301,201,101,0];if(i<=64){return cos[i] as int64;}return -(cos[128-i] as int64);}
+fn Ordering(n:int32)->[int32]{if(n==10){return [0,9,6,3,4,5,8,1,2,7];}return [0,15,8,7,4,11,12,3,2,13,10,5,6,9,14,1];}
+fn Zeros(n:int32)->List<int64>{const a:List<int64> = List.New();for i in 0..n{a.Push(0);}return a;}
+// Full symmetric polynomial recurrence in descending coefficient order. Each old
+// operand is still available; quantized product rounding exactly matches RFC.
+fn Polynomial(c:List<int64>,n:int32,lane:int32)->List<int64>{
+ const a=Zeros(n+1);a.Set(0,65536);
+ for k in 0..(n/2){const t=c.Get(k*2+lane);const degree=2*k;for j0 in 0..(degree+3){const j=degree+2-j0;var u:int64=0;var v:int64=0;var w:int64=0;if(j<=degree){u=a.Get(j);}if(j>0&&j-1<=degree){v=a.Get(j-1);}if(j>1){w=a.Get(j-2);}a.Set(j,u+w-Shift(t*v+32768,65536));}}
+ return a;
+}
+fn Expand(a:List<int64>,n:int32,chirp:int64)->List<int64>{const out=Zeros(n);var scale=chirp;for k in 0..n{out.Set(k,Shift(a.Get(k)*scale,65536));scale=Shift(chirp*scale+32768,65536);}return out;}
+// §4.2.7.5.8 inverse-gain qualification with RFC8251 §6 saturated subtraction
+// and checked int32 new-row result. Caller expands on unstable rather than wrap.
+fn Stable(a:List<int64>,n:int32)->bool{
+ var prev=Zeros(n);var dc:int64=0;
+ for k in 0..n{const v=Shift(a.Get(k)+16,32);if(v< -32768||v>32767){return false;}dc+=v;prev.Set(k,v*4096);}
+ if(dc>4096){return false;}var gain:int64=1073741824;
+ for i in 0..n{const k=n-1-i;const last=prev.Get(k);if(Magnitude(last)>16773022){return false;}const rc= -last*128;const div=1073741824-Shift(rc*rc,4294967296);gain=Shift(gain*div,4294967296)*4;if(gain<107374){return false;}
+  if(k>0){const b1=ILog(div);const b2=b1-16;if(b1<20||b1>31){return false;}const denom=div/Pow2(b2+1);if(denom<=0){return false;}const inv=536870911/denom;const err=536870912-Shift(div*Pow2(15-b2)*inv,65536);const mul=inv*65536+Shift(err*inv,8192);if(mul<0||mul>2147483648){return false;}
+   const next=Zeros(n);for j in 0..k{const num=Clamp(prev.Get(j)-Shift(prev.Get(k-j-1)*rc+1073741824,2147483648),-2147483648,2147483647);const v=Shift(num*mul+Pow2(b1-1),Pow2(b1));if(v< -2147483648||v>2147483647){return false;}next.Set(j,v);}prev=next;
+  }
+ }
+ return true;
+}
+// Validates actual stabilized spacing (not a caller's flag alone). Exact Q12
+// coefficients after both normative limiters; no sample filter application.
+pub fn ConvertSilkLsfToLpc(lsf:SilkLsfQ15)->SilkLpcQ12{
+ if(!lsf.Ok||(lsf.Order!=10&&lsf.Order!=16)||lsf.Data.Len()!=lsf.Order*2){return BadLpc();}const n=lsf.Order;const min=MinDistance(n);const order=Ordering(n);const c=Zeros(n);var prior:int64=0;
+ for k in 0..n{const v=Binary.read_signed_le(lsf.Data,k*2,2);if(v-prior<(min[k] as int64)||v>32767){return BadLpc();}const i=(v/256) as int32;const f=v%256;const a=Cosine(i);const b=Cosine(i+1);c.Set(order[k],Shift(a*256+(b-a)*f+4,8));prior=v;}
+ if(32768-prior<(min[n] as int64)){return BadLpc();}const p=Polynomial(c,n,0);const q=Polynomial(c,n,1);var a=Zeros(n);
+ for k in 0..(n/2){const d=q.Get(k+1)-q.Get(k);const s=p.Get(k+1)+p.Get(k);const u= -d-s;const v=d-s;if(u< -2147483648||u>2147483647||v< -2147483648||v>2147483647){return BadLpc();}a.Set(k,u);a.Set(n-k-1,v);}
+ var rangeRounds:int32=0;for t in 0..10{var largest:int64=0;var at:int32=0;for k in 0..n{const v=Magnitude(a.Get(k));if(v>largest){largest=v;at=k;}}const m=Clamp((largest+16)/32,0,163838);if(m<=32767){break;}const scale=65470-(m-32767)*16384/(m*(at+1)/4);if(scale<0||scale>65536){return BadLpc();}a=Expand(a,n,scale);rangeRounds+=1;}
+ if(rangeRounds==10){for k in 0..n{a.Set(k,Clamp(Shift(a.Get(k)+16,32),-32768,32767)*32);}}
+ var gainRounds:int32=0;for t in 0..16{if(Stable(a,n)){break;}a=Expand(a,n,65536-Pow2(t+1));gainRounds+=1;}
+ if(!Stable(a,n)){return BadLpc();}const out=Bytes.New(n*2);for k in 0..n{const v=Shift(a.Get(k)+16,32);if(v< -32768||v>32767){return BadLpc();}Binary.write_signed_le(out,k*2,2,v);}return new SilkLpcQ12{Ok:true,Order:n,Data:out,RangeRounds:rangeRounds,GainRounds:gainRounds};
+}

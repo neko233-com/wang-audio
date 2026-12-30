@@ -13,6 +13,7 @@ import "SilkLtp.wang" as SilkLtpCodec;
 import "SilkGain.wang" as SilkGainCodec;
 import "SilkLsfIndex.wang" as SilkLsfIndexCodec;
 import "SilkLsfResidual.wang" as SilkLsfResidualCodec;
+import "SilkLsfLpc.wang" as SilkLsfLpcCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -311,3 +312,8 @@ pub fn DecodeSilkLsfIndices(reader:OpusEntropyCodec.OpusEntropyReader,signalType
 
 // SILK backward residual dequantization only.
 pub fn ReconstructSilkLsfResidual(indices:SilkLsfIndexCodec.SilkLsfIndices)->SilkLsfResidualCodec.SilkLsfResidual{return SilkLsfResidualCodec.ReconstructSilkLsfResidual(indices);}
+
+// SILK stabilized normalized Q15 LSF and exact bounded Q12 LPC coefficients.
+pub fn StabilizeSilkLsfQ15(data:bytes,n:int32)->SilkLsfLpcCodec.SilkLsfQ15{return SilkLsfLpcCodec.StabilizeSilkLsfQ15(data,n);}
+pub fn ReconstructSilkLsfQ15(residual:SilkLsfResidualCodec.SilkLsfResidual)->SilkLsfLpcCodec.SilkLsfQ15{return SilkLsfLpcCodec.ReconstructSilkLsfQ15(residual);}
+pub fn ConvertSilkLsfToLpc(lsf:SilkLsfLpcCodec.SilkLsfQ15)->SilkLsfLpcCodec.SilkLpcQ12{return SilkLsfLpcCodec.ConvertSilkLsfToLpc(lsf);}
