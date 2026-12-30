@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.9.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.10.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -120,3 +120,5 @@ SILK explicit unvoiced/inactive Q24 sample recurrence reference to detached Q31L
 SILK mono10/20ms header VAD/LBRR and explicit frame type/offset metadata (RFC6716 §4.2.3/Table9–10); caller supplies actual frame position and active context, LBRR bit never authorizes skip. Actual independent14 witnesses and standalone2 each3 strict0, public1 each3 strict459/24 zero. No packet-to-PCM or full Opus.
 
 Restricted mono SILK-only code0 NB/MB/WB 10/20ms inactive/unvoiced packet Q24 reference to native-rate Q31LE; sole range reader, final actual bit extent and transactional history/previous gain/LSF. Refuse LBRR, voiced, stereo, multiframe, DTX empty, rate switch, other profiles and no automatic PLC. Actual standalone2 each3 strict0 (nine mixed synthetic vectors and two genuine original independent developer libopus NB20 packets); public1 each3 strict469/25 zero. Not bitexact/general Opus, no resampling, physical/realtime or external runtime.
+
+- v0.10.0 actual stock Wang1.0.11 Mac ARM64 CWANG=0 strict469/25 zero, 60 files136 each Source/WBC/native (408 executions), unchanged exact83 readset/lock/version and no skips/failures/unsupported. New explicit previous/current LSF, unvoiced/inactive bounded Q24 sample reference, single mono header/type and restricted mono code0 SILK-only inactive/unvoiced packet composition to native-rate Q31LE. No bitexact libopus/full Opus, arbitrary PCM output, voiced/LBRR/stereo/hybrid/CELT, multiframe, physical/realtime or external runtime. Aggregate receipt `72179dc92dbc67eb65370e62a8e67e8e12ad1934914add908ac4f66d37d2a413`; independent exact immutable-tag installed consumer still required.
