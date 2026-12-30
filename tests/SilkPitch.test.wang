@@ -1,0 +1,18 @@
+import "../src/SilkPitch.wang" as P;
+import "../src/OpusEntropy.wang" as E;
+@Test
+fn ExactAbsoluteRelativeContours(){
+ const r0=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000"),8);const p0=P.DecodeSilkPitch(r0,8000,10,0,false,0);Assert(p0.Ok);AssertEq(p0.PrimaryLag,16);AssertEq(p0.ContourIndex,0);AssertEq(p0.AbsoluteUsed,true);AssertEq(p0.DeltaIndex,-1);AssertEq(Crypto.HexEncode(p0.Data),"10001000");AssertEq(r0.Range(),899678208);AssertEq(r0.Value(),899678207);AssertEq(r0.TellEighthBits(),83);
+ const r1=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p1=P.DecodeSilkPitch(r1,8000,20,0,false,0);Assert(p1.Ok);AssertEq(p1.PrimaryLag,143);AssertEq(p1.ContourIndex,10);AssertEq(p1.AbsoluteUsed,true);AssertEq(p1.DeltaIndex,-1);AssertEq(Crypto.HexEncode(p1.Data),"90008f008f008e00");AssertEq(r1.Range(),20971520);AssertEq(r1.Value(),0);AssertEq(r1.TellEighthBits(),126);
+ const r2=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("12ab34cd56ef7890"),8);const p2=P.DecodeSilkPitch(r2,12000,10,0,false,0);Assert(p2.Ok);AssertEq(p2.PrimaryLag,45);AssertEq(p2.ContourIndex,2);AssertEq(p2.AbsoluteUsed,true);AssertEq(p2.DeltaIndex,-1);AssertEq(Crypto.HexEncode(p2.Data),"2e002d00");AssertEq(r2.Range(),604471296);AssertEq(r2.Value(),217946452);AssertEq(r2.TellEighthBits(),87);
+ const r3=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p3=P.DecodeSilkPitch(r3,16000,20,0,false,0);Assert(p3.Ok);AssertEq(p3.PrimaryLag,287);AssertEq(p3.ContourIndex,33);AssertEq(p3.AbsoluteUsed,true);AssertEq(p3.DeltaIndex,-1);AssertEq(Crypto.HexEncode(p3.Data),"16011c0120012001");AssertEq(r3.Range(),268435456);AssertEq(r3.Value(),0);AssertEq(r3.TellEighthBits(),160);
+ const r4=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000"),8);const p4=P.DecodeSilkPitch(r4,12000,20,1,true,24);Assert(p4.Ok);AssertEq(p4.PrimaryLag,24);AssertEq(p4.ContourIndex,0);AssertEq(p4.AbsoluteUsed,true);AssertEq(p4.DeltaIndex,0);AssertEq(Crypto.HexEncode(p4.Data),"1800180018001800");AssertEq(r4.Range(),25065216);AssertEq(r4.Value(),25065215);AssertEq(r4.TellEighthBits(),124);
+ const r5=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p5=P.DecodeSilkPitch(r5,16000,20,2,true,298);Assert(p5.Ok);AssertEq(p5.PrimaryLag,309);AssertEq(p5.ContourIndex,33);AssertEq(p5.AbsoluteUsed,false);AssertEq(p5.DeltaIndex,20);AssertEq(Crypto.HexEncode(p5.Data),"2001200120012001");AssertEq(r5.Range(),16777216);AssertEq(r5.Value(),0);AssertEq(r5.TellEighthBits(),128);
+ const r6=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("31ab34cd56ef7890"),8);const p6=P.DecodeSilkPitch(r6,8000,20,1,true,16);Assert(p6.Ok);AssertEq(p6.PrimaryLag,9);AssertEq(p6.ContourIndex,8);AssertEq(p6.AbsoluteUsed,false);AssertEq(p6.DeltaIndex,2);AssertEq(Crypto.HexEncode(p6.Data),"1000100010001000");AssertEq(r6.Range(),285212672);AssertEq(r6.Value(),275093844);AssertEq(r6.TellEighthBits(),96);
+}
+@Test
+fn InvalidContextBeforeEntropy(){
+ const r=E.NewOpusEntropyReader(Bytes.New(8),8);const n=r.TellEighthBits();
+ Assert(!P.DecodeSilkPitch(r,48000,20,0,false,0).Ok);Assert(!P.DecodeSilkPitch(r,8000,10,1,false,0).Ok);Assert(!P.DecodeSilkPitch(r,8000,20,0,true,16).Ok);Assert(!P.DecodeSilkPitch(r,8000,20,1,true,144).Ok);Assert(!P.DecodeSilkPitch(r,16000,20,2,true,299).Ok);Assert(!P.DecodeSilkPitch(r,8000,20,1,false,16).Ok);AssertEq(r.TellEighthBits(),n);
+ const bad=E.NewOpusEntropyReader(Bytes.New(8),1);Assert(!P.DecodeSilkPitch(bad,8000,20,0,false,0).Ok);Assert(!bad.Ok());
+}

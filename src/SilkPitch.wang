@@ -1,0 +1,31 @@
+// Original RFC6716 Tables29-36 voiced SILK pitch parameter primitive.
+import "OpusEntropy.wang" as Entropy;
+import Binary;
+pub class SilkPitch{Ok:bool;PrimaryLag:int32;Subframes:int32;ContourIndex:int32;AbsoluteUsed:bool;DeltaIndex:int32;Data:bytes;}
+fn Bad()->SilkPitch{return new SilkPitch{Ok:false,PrimaryLag:0,Subframes:0,ContourIndex:-1,AbsoluteUsed:false,DeltaIndex:-1,Data:Bytes.New(0)};}
+fn HighPdf()->[int32]{return [3,3,6,11,21,30,32,19,11,10,12,13,13,12,11,9,8,7,6,4,2,2,2,1,1,1,1,1,1,1,1,1];}
+fn LowPdf(rate:int32)->[int32]{if(rate==8000){return [64,64,64,64];}if(rate==12000){return [43,42,43,43,42,43];}return [32,32,32,32,32,32,32,32];}
+fn DeltaPdf()->[int32]{return [46,2,2,3,4,6,10,15,26,38,30,22,15,10,7,6,4,4,2,2,2];}
+fn ContourPdf(which:int32)->[int32]{if(which==0){return [143,50,63];}if(which==1){return [68,12,21,17,19,22,30,24,17,16,10];}if(which==2){return [91,46,39,19,14,12,8,7,6,5,5,4];}return [33,22,18,16,15,14,14,13,13,10,9,9,8,6,6,6,5,4,4,4,3,3,3,2,2,2,2,2,2,2,1,1,1,1];}
+fn Contours(which:int32)->bytes{if(which==0){return Crypto.HexDecodeBytes("09090a09090a");}if(which==1){return Crypto.HexDecodeBytes("090909090b0a090808090a0b0809090a080909090909090a09090a0a0a0a09090a090909090909080a090908");}if(which==2){return Crypto.HexDecodeBytes("0909090a0a09080a0a08080b0b08070b0b07070c0c07060c");}return Crypto.HexDecodeBytes("0909090909090a0a0a0a0909080909090909090a0a0909090809090a0909090808090a0b0a09090807080a0b0b0a09080709090b07090a0c0b0a080706080a0c0b0909070c0a090706080b0d05080a0d0c0a080605080b0e0d0b08060d0a080504080b0f0e0b080503070b0f04070b0e0f0b080402070c110f0b07030e0b0704110c070200060c12");}
+
+// Caller supplies already-decoded voiced frame's own channel/type interval
+// 0..2 within one Opus frame. Prior coded+voiced only permits relative
+// coding after interval zero; 10ms frames cannot have later intervals.
+// Previous primary remains UNCLAMPED, final subframe lags only are clamped.
+// Detached unsigned signed-compatible little-endian 16-bit lag per subframe.
+// Reader failures are terminal/no partial output; invalid metadata no consume.
+pub fn DecodeSilkPitch(reader:Entropy.OpusEntropyReader,rate:int32,durationMs:int32,frameIndex:int32,priorCodedVoiced:bool,previousPrimary:int32)->SilkPitch{
+ if(!reader.Ok()||(rate!=8000&&rate!=12000&&rate!=16000)||(durationMs!=10&&durationMs!=20)||frameIndex<0||frameIndex>2||(durationMs==10&&frameIndex!=0)){return Bad();}
+ const low=rate/500;const high=low*9;const scale=rate/2000;const subframes=durationMs/5;
+ if(priorCodedVoiced){if(frameIndex==0||previousPrimary<low-8*(frameIndex-1)||previousPrimary>high-1+11*(frameIndex-1)){return Bad();}}
+ else if(previousPrimary!=0){return Bad();}
+ var lag:int32=0;var delta:int32=-1;var absolute=true;
+ if(priorCodedVoiced){delta=reader.DecodePdf(DeltaPdf());if(delta<0||delta>20){return Bad();}if(delta>0){absolute=false;lag=previousPrimary+delta-9;}}
+ if(absolute){const h=reader.DecodePdf(HighPdf());if(h<0||h>31){return Bad();}const l=reader.DecodePdf(LowPdf(rate));if(l<0||l>=scale){return Bad();}lag=h*scale+l+low;}
+ var which:int32=0;if(rate!=8000){which=2;}if(durationMs==20){which+=1;}
+ const p=ContourPdf(which);const contour=reader.DecodePdf(p);if(contour<0||contour>=p.Len()){return Bad();}
+ const table=Contours(which);if(table.Len()!=p.Len()*subframes){return Bad();}
+ const out=Bytes.New(subframes*2);for i in 0..subframes{var v=lag+(table[contour*subframes+i] as int32)-9;if(v<low){v=low;}if(v>high){v=high;}Binary.write_signed_le(out,i*2,2,v as int64);}
+ return new SilkPitch{Ok:true,PrimaryLag:lag,Subframes:subframes,ContourIndex:contour,AbsoluteUsed:absolute,DeltaIndex:delta,Data:out};
+}

@@ -8,6 +8,7 @@ import "OpusEntropy.wang" as OpusEntropyCodec;
 import "OpusPvq.wang" as OpusPvqCodec;
 import "CeltMath.wang" as CeltMathCodec;
 import "SilkPulse.wang" as SilkPulseCodec;
+import "SilkPitch.wang" as SilkPitchCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -289,3 +290,6 @@ pub fn DecodeSilkExcitationSigns(reader:OpusEntropyCodec.OpusEntropyReader,count
 
 // RFC SILK complete raw excitation to signed Q23 arithmetic, not PCM.
 pub fn ReconstructSilkExcitationQ23(counts:SilkPulseCodec.SilkPulseCounts,raw:SilkPulseCodec.SilkRawExcitation,signalType:int32,offsetType:int32,initialSeed:int32,maxOutputBytes:int32)->SilkPulseCodec.SilkQ23Excitation{return SilkPulseCodec.ReconstructSilkExcitationQ23(counts,raw,signalType,offsetType,initialSeed,maxOutputBytes);}
+
+// Voiced SILK primary and per-subframe pitch metadata only.
+pub fn DecodeSilkPitch(reader:OpusEntropyCodec.OpusEntropyReader,rate:int32,durationMs:int32,frameIndex:int32,priorCodedVoiced:bool,previousPrimary:int32)->SilkPitchCodec.SilkPitch{return SilkPitchCodec.DecodeSilkPitch(reader,rate,durationMs,frameIndex,priorCodedVoiced,previousPrimary);}

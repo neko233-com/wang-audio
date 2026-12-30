@@ -98,3 +98,5 @@ Development `InverseOpusMdctFftQ30` same explicit unwindowed2/N Q30 math, 15×2^
 - v0.8.0 exact official Mac ARM64 stock0 strict 374/16 zero, 38 files/99 each Source/WBC/native. CELT codebook/normalization/window/IMDCT math, Q31 batch-equivalent filtered stream, SILK raw pulse counts/locations/LSB/sign only; no complete Opus PCM, external runtime or physical/realtime claim. Independent installed consumer separately required.
 
 ## SILK signed Q23 reconstruction (development) Exact RFC Table53/LCG, complete padded raw metadata validation then actual samples only, signed23 range refusal before allocation; independent six offset/four seed vectors. Actual standalone2/public1 × Source/WBC/native strict0. No prediction synthesis/PCM or device claim.
+
+SILK pitch Tables29–36 metadata only; explicit caller context, raw unclamped primary/delta and per-subframe clamps, actual standalone2/public1 each3 strict0.

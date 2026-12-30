@@ -1,0 +1,5 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkUnclampedPrimaryLag(){
+ const r=Audio.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const before=r.TellEighthBits();Assert(!Audio.DecodeSilkPitch(r,16000,20,2,true,299).Ok);AssertEq(r.TellEighthBits(),before);const p=Audio.DecodeSilkPitch(r,16000,20,2,true,298);Assert(p.Ok);AssertEq(p.PrimaryLag,309);AssertEq(p.DeltaIndex,20);Assert(!p.AbsoluteUsed);AssertEq(p.Subframes,4);AssertEq(Crypto.HexEncode(p.Data),"2001200120012001");
+}
