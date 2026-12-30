@@ -1,6 +1,7 @@
 import "SilkFrameReference.wang" as SilkFrameReferenceCodec;
 import "SilkVoicedResidual.wang" as SilkVoicedResidualCodec;
 import "SilkMonoPacket.wang" as SilkMonoPacketCodec;
+import "SilkPlayback48k.wang" as SilkPlaybackCodec;
 import "SilkFrameType.wang" as SilkFrameTypeCodec;
 import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 // wang-audio — WAV RIFF fmt/data parser and container magic detection (hex input), built on wang-ByteCodec.
@@ -344,3 +345,6 @@ pub fn NewSilkFrameReference(rate:int32)->SilkFrameReferenceCodec.SilkFrameRefer
 
 // Explicit opt-in voiced mono code0 packet numerical reference only.
 pub fn NewSilkMonoVoicedPacketReference(rate:int32)->SilkMonoPacketCodec.SilkMonoPacketReference{return SilkMonoPacketCodec.NewSilkMonoVoicedPacketReference(rate);}
+
+// Explicit numerical native-rate SILK result to fixed48kHz FIR bridge.
+pub fn NewSilkPlayback48k(rate:int32,maxTotalInputFrames:int64)->SilkPlaybackCodec.SilkPlayback48k{return SilkPlaybackCodec.NewSilkPlayback48k(rate,maxTotalInputFrames);}

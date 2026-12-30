@@ -1,0 +1,19 @@
+import "../src/Audio.wang" as Audio;
+import "../src/SilkPlayback48k.wang" as P;
+import "../src/SilkMonoPacket.wang" as S;
+fn D(data:bytes)->string{return Crypto.Sha256Hex(Crypto.HexEncode(data));}
+fn Check(p:P.SilkPlayback48k,s:S.SilkMonoPacketReference,seq:int64,packet:string,nativeSha:string,outSha:string,expect:[int64])->bytes{
+ const f=s.Decode(9,seq,Crypto.HexDecodeBytes(packet),16384,1280);Assert(f.Ok);AssertEq(D(f.Data),nativeSha);AssertEq(f.SignalType as int64,expect[3]);
+ const before=p.InputFrames();AssertEq(p.OutputFrames(),expect[0]);Assert(!p.Feed(f,(expect[1]*4-1) as int32).Ok);AssertEq(p.InputFrames(),before);AssertEq(p.OutputFrames(),expect[0]);AssertEq(p.NextSequence(),seq);AssertEq(s.NextSequence(),seq+1);
+ const r=p.Feed(f,(expect[1]*4) as int32);Assert(r.Ok&&!r.Final);AssertEq(r.Epoch,9);AssertEq(r.SourceSequence,seq);AssertEq(r.StartFrame,expect[0]);AssertEq(r.Frames as int64,expect[1]);AssertEq(r.InputFrames,expect[2]);AssertEq(r.SampleRate,48000);AssertEq(r.Data.Len() as int64,expect[1]*4);AssertEq(D(r.Data),outSha);AssertEq(p.NextSequence(),seq+1);Assert(!p.Feed(f,3840).Ok);
+ f.Data[0]=(f.Data[0] as int32+1)%256;AssertEq(D(r.Data),outSha);return r.Data;
+}
+fn Tail(p:P.SilkPlayback48k,start:int64,frames:int32,expected:string,total:int64){Assert(!p.Finish(9,frames*4-1).Ok);Assert(p.Ready()&&!p.Finished());AssertEq(p.OutputFrames(),start);const r=p.Finish(9,frames*4);Assert(r.Ok&&r.Final);AssertEq(r.Epoch,9);AssertEq(r.SourceSequence,0);AssertEq(r.StartFrame,start);AssertEq(r.Frames,frames);AssertEq(r.SampleRate,48000);AssertEq(D(r.Data),expected);AssertEq(p.OutputFrames(),total);Assert(p.Finished()&&!p.Ready());Assert(!p.Finish(9,frames*4).Ok);}
+@Test fn PublicExactGenuineDiagnosticPlayback(){
+ const p=Audio.NewSilkPlayback48k(8000,1000);const s=Audio.NewSilkMonoVoicedPacketReference(8000);Assert(p.BeginEpoch(9));Assert(s.BeginEpoch(9));
+ const first=Check(p,s,1,"080be63b23ab60","c8caac31a5e4ec5eab45cf202e330949f83369d5d3f82d8aee26e67623091156","8d2b06339ab20997a51b1f4d9e7e54020d67aff2ebb0fff17b19f450f32c7330",[0,816,160,0]);
+ Check(p,s,2,"0885826a529538a9a47d54eba0","e800e1e066e4b4662ebeba3c99a1225e1c7789607b52a571897cc5255a0ab8a8","7cf9697f067e6357ab8a9c975a92e1c690edef12b632cfd934f567981591177f",[816,960,320,1]);
+ Check(p,s,3,"08bc3c652c8a9843c98140fc712ce15100426e6a3774","905a4f716dbd80ee9fa0470c1c93be54210d4f646150520522c1f749853cefa6","3ae969b507ad83acaa2298d83fe298723f48360e0790539112804c4423a96ee0",[1776,960,480,2]);
+ Check(p,s,4,"08b99bc068737e7ec839e0dba935e32ca2dc74b240","9d8fc315fc3eb35b93a8ded83f78a2f498f96dc6d72627188393971c016dbc9f","cfee1b30c2461275cafa5a3918bd6cd61fea0ef230ce1a3bb0444fcaca954a0d",[2736,960,640,2]);
+ Tail(p,3696,144,"b1b14d2e42282d94bc414a9875c1269227e6c3f8ecd8bd4b4028426a10146d8f",3840);AssertEq(D(first),"8d2b06339ab20997a51b1f4d9e7e54020d67aff2ebb0fff17b19f450f32c7330");Assert(p.BeginEpoch(10));AssertEq(p.InputFrames(),0);AssertEq(p.OutputFrames(),0);AssertEq(p.NextSequence(),1);const empty=p.Finish(10,0);Assert(empty.Ok&&empty.Final&&empty.Frames==0);Assert(!p.BeginEpoch(10));
+}

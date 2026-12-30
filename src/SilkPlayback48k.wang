@@ -1,0 +1,49 @@
+// Explicit numeric playback bridge for caller-supplied detached restricted
+// mono SILK packet reference results. Same existing FIR owner and tables.
+// It is not a packet decoder, standard Opus resampler or hardware sink.
+import "SilkMonoPacket.wang" as Packet;
+import "PcmConvert.wang" as Pcm;
+pub class SilkPlaybackBlock{
+ Ok:bool;Error:string;Epoch:int64;SourceSequence:int64;StartFrame:int64;Frames:int32;InputFrames:int64;SampleRate:int32;Final:bool;Data:bytes;
+}
+fn Refuse(code:string)->SilkPlaybackBlock{return new SilkPlaybackBlock{Ok:false,Error:code,Epoch:0,SourceSequence:0,StartFrame:0,Frames:0,InputFrames:0,SampleRate:0,Final:false,Data:Bytes.New(0)};}
+pub class SilkPlayback48k{
+ private rate:int32;private stream:Pcm.Q31BandlimitedStream;private epoch:int64;private next:int64;private active:bool;
+ pub fn Ready()->bool{return self.active;}
+ pub fn Epoch()->int64{return self.epoch;}
+ pub fn NextSequence()->int64{return self.next;}
+ pub fn InputFrames()->int64{return self.stream.InputFrames();}
+ pub fn OutputFrames()->int64{return self.stream.OutputFrames();}
+ pub fn Finished()->bool{return self.stream.Finished();}
+ pub fn BeginEpoch(epoch:int64)->bool{
+  if(epoch<=self.epoch||self.stream.Generation()==0){return false;}
+  if(!self.stream.Reset(self.stream.Generation())){return false;}self.epoch=epoch;self.next=1;self.active=true;return true;
+ }
+ pub fn Cancel(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch||!self.stream.Cancel(self.stream.Generation())){return false;}
+  self.active=false;return true;
+ }
+ // Validates the concrete transport metadata/geometry, not provenance:
+ // a caller-created result with coherent fields is accepted as numerical input.
+ // Decoder advancement, if any, is external to this independent owner.
+ pub fn Feed(frame:Packet.SilkMonoPacketResult,maxOutputBytes:int32)->SilkPlaybackBlock{
+  if(!self.active||frame.Epoch!=self.epoch||frame.Sequence!=self.next||self.next==9223372036854775807){return Refuse("State");}
+  if(!frame.Ok||frame.Error!=""||frame.SampleRate!=self.rate||(frame.DurationMs!=10&&frame.DurationMs!=20)||frame.Samples!=self.rate*frame.DurationMs/1000||frame.Data.Len()!=frame.Samples*4){return Refuse("FrameExtent");}
+  if(frame.FrameType<0||frame.FrameType>5||frame.SignalType!=frame.FrameType/2||frame.OffsetType!=frame.FrameType%2||frame.FinalLogGain<0||frame.FinalLogGain>63||frame.FinalSeed<0||frame.FinalSeed>4294967295||frame.TellBits<1||frame.TellBits>10200||frame.FinalRange<=8388608||frame.FinalRange>2147483648||frame.ClippedSamples<0||frame.ClippedSamples>frame.Samples){return Refuse("FrameMetadata");}
+  const start=self.stream.OutputFrames();const out=self.stream.Feed(self.stream.Generation(),frame.Data,maxOutputBytes);
+  if(!out.Ok){return Refuse("OutputOrInputLimit");}
+  const result=new SilkPlaybackBlock{Ok:true,Error:"",Epoch:self.epoch,SourceSequence:self.next,StartFrame:start,Frames:out.Frames,InputFrames:self.stream.InputFrames(),SampleRate:48000,Final:false,Data:out.Data};self.next+=1;return result;
+ }
+ // Tail has SourceSequence=0; output starts at the exact accumulated
+ // 48kHz frame index. A cap refusal may retry before finalization.
+ pub fn Finish(epoch:int64,maxOutputBytes:int32)->SilkPlaybackBlock{
+  if(!self.active||epoch!=self.epoch){return Refuse("State");}
+  const start=self.stream.OutputFrames();const out=self.stream.Finish(self.stream.Generation(),maxOutputBytes);
+  if(!out.Ok){return Refuse("OutputLimit");}
+  const result=new SilkPlaybackBlock{Ok:true,Error:"",Epoch:self.epoch,SourceSequence:0,StartFrame:start,Frames:out.Frames,InputFrames:self.stream.InputFrames(),SampleRate:48000,Final:true,Data:out.Data};self.active=false;return result;
+ }
+}
+pub fn NewSilkPlayback48k(rate:int32,maxTotalInputFrames:int64)->SilkPlayback48k{
+ var profile:int32=0;if(rate==8000||rate==12000||rate==16000){profile=rate;}
+ return new SilkPlayback48k{rate:profile,stream:Pcm.NewQ31BandlimitedStream(1,profile,48000,maxTotalInputFrames),epoch:0,next:0,active:false};
+}
