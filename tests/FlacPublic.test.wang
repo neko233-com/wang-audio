@@ -7,3 +7,8 @@ fn FlacPublicEntryOwnsBytes(){
     const d=Audio.DecodeFlac16(f.Data,1024,8);Assert(d.Ok);Assert(d.Md5Verified);AssertEq(Crypto.HexEncode(d.Data),Crypto.HexEncode(data));
     Assert(Audio.DecodeFlac16Window(f.Data,0,1,1024,8,8).Ok);
 }
+
+@Test
+fn FlacPublicRiceDecode(){
+    const f=Audio.DecodeFlac16(Crypto.HexDecodeBytes("664c6143800000221000100000001c00001c0bb802f000000010953c7b7d52fca79897607fa9babefcf2fff86a18000fa814fed3fed804a2b456f283a307460e807e700068f7"),1024,128);Assert(f.Ok);Assert(f.Md5Present);Assert(f.Md5Verified);AssertEq(f.Frames,16);AssertEq(f.Channels,2);AssertEq(Binary.read_signed_le(f.Data,0,4),-301*65536);AssertEq(Binary.read_signed_le(f.Data,4,4),-800*65536);
+}

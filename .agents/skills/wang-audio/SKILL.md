@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.2.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.3.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -44,3 +44,5 @@ Current receipt: stock0 strict root ownership0, VM2/2 on 1975465d, exact install
 `EncodeFlac16`, `DecodeFlac16`, `DecodeFlac16Window` are bounded native FLAC fixed-block independent mono/stereo constant/verbatim. Exact Q31 PCM16; CRC8/16 and explicit known/unknown MD5. Window validates full stream; no streaming or generic compressed decoder claim. Test `tests/Flac.test.wang` and `tests/FlacPublic.test.wang`; independently synthetic `scripts/FlacReference.py`.
 
 Actual official Mac ARM64 stock0 strict, source/WBC/native 4/4 codec + 1/1 public entry; independent synthetic afconvert exact sample proof.
+
+Decoder also supports fixed predictors orders0–4 and Rice4/Rice5 partitions/escapes, bounded unary and residuals, zero footer padding. Encoder remains constant/verbatim. Independent source `scripts/FlacRiceReference.py`, `tests/FlacRice.test.wang` actual official Mac ARM64 all five additional tests in each mode; final integrated 17/17 each mode, strict ownership zero. No LPC, wasted bits, decorrelated stereo or full FLAC claim.

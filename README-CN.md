@@ -33,6 +33,8 @@ CWANG=0 wang test --native tests/*.test.wang
 - `DecodeFlac16` 校验完整有界文件、元数据、帧顺序、块几何、两个 CRC 与实际非零 MD5。全零 MD5 表明未知。`Md5Present` 表示非零摘要，`Md5Verified` 仅在解码器真实校验完整采样摘要后为 true；编码器计算摘要但不声称独立反解校验。MD5 是格式损坏检验，不是安全认证。
 - `DecodeFlac16Window` 完整校验、解码后返回独立窗口，并受全流及窗口预算约束。输入/解码硬上限各 64 MiB，元数据 1 MiB/64 块。不是无界流式读写或常量内存随机定位。
 
-不支持可变块、wasted-bit、声道去相关、fixed/Rice/LPC 或非 PCM16。独立 Python 合成参考与 macOS `afconvert` 文件解码采样 17 帧双声道完全一致；外部程序仅开发对照，不进入 Wang 运行时。依 RFC 9639 独立实现，不复制参考实现代码；不宣称完整 FFmpeg 替代或生产性能。
+解码器另支持 fixed predictor 0–4 阶、Rice4/Rice5 分区及 escape 原始残差，精确处理非字节对齐声道。编码器仍为 constant/verbatim。拒绝可变块、wasted-bit、声道去相关、LPC 或非 PCM16。独立 Python 合成参考与 macOS `afconvert` 文件解码采样 17 帧双声道完全一致；外部程序仅开发对照，不进入 Wang 运行时。依 RFC 9639 独立实现，不复制参考实现代码；不宣称完整 FFmpeg 替代或生产性能。
 
 官方 Wang 1.0.11 Mac ARM64 `CWANG=0` 最终 FLAC 所有权检查通过；4 项解码/编码/完整性测试 Source VM/WBC/Native 各 4/4，公共入口适配各 1/1；包含独立完整文件字节核验、两个帧及末短帧、窗口和错误摘要拒绝。非真实硬件、流式或其他平台认证。
+
+独立 `scripts/FlacRiceReference.py` 合成 fixed/Rice 两种方法、所有预测阶数、escape 分区、以及 CRC 合法但残差/填充非法样例。macOS afconvert 文件独立解码六份正例（两种 Rice 方法、0–4 阶预测），每份16帧双声道 PCM 完全一致。官方 Wang1.0.11 Mac ARM64 stock0 所有权严格检查通过，9项 codec 测试 Source VM/WBC/Native 各9/9；v0.3.0 集成全部17项各17/17（WAV6、FLAC9、公共入口2），含 CRC 合法但分区样本数等于预测阶数的规范拒绝。仅合成有界子集；非通用压缩、硬件或性能认证。

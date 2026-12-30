@@ -2,6 +2,7 @@
 // No third-party codec source, external process, system audio API or native dependency.
 import Binary;
 import "FlacMd5.wang" as FlacMd5;
+import "FlacBits.wang" as FlacBits;
 
 pub class FlacBuffer {
     Md5Present:bool;
@@ -164,7 +165,7 @@ fn metadata(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacMetadata{
     return new FlacMetadata{Ok:true,At:pos,Block:maxBlock,Channels:channels,Rate:rate,Frames:count as int32,MinFrame:minFrame,MaxFrame:maxFrame,DigestPresent:known};
 }
 
-// Decode exact fixed-block PCM16 constant/verbatim independent-channel frames.
+// Decode fixed-block PCM16 constant/verbatim/fixed-Rice independent-channel frames.
 // Complete file only, exact stream extent and per-frame CRC. Known stream MD5
 // is verified before exposing any data; unknown all-zero checksum is explicit.
 pub fn DecodeFlac16(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacBuffer{
@@ -175,16 +176,49 @@ pub fn DecodeFlac16(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacB
         const begin=pos;const h=parseHeader(data,pos,frame,m.Channels,m.Rate);if(!h.Ok){return rejected();}pos=h.At;
         var expected=m.Frames-start;if(expected>m.Block){expected=m.Block;}
         if(h.Block!=expected){return rejected();}
+        const reader=new FlacBits.BitCursor{Position:pos*8,Ok:true};
         for ch in 0..m.Channels{
-            if(pos>=data.Len()){return rejected();}const kind=data[pos] as int32;pos+=1;
+            const header=reader.Read(data,8);if(!reader.Ok||header>=128||header%2!=0){return rejected();}
+            const kind=header/2;
             if(kind==0){
-                if(pos>data.Len()-2){return rejected();}const value=Binary.read_signed_be(data,pos,2)*65536;pos+=2;
+                const value=reader.Signed(data,16)*65536;if(!reader.Ok){return rejected();}
                 for i in 0..h.Block{Binary.write_signed_le(out,((start+i)*m.Channels+ch)*4,4,value);}
-            }else if(kind==2){
-                if(pos>data.Len()-h.Block*2){return rejected();}
-                for i in 0..h.Block{const value=Binary.read_signed_be(data,pos,2)*65536;pos+=2;Binary.write_signed_le(out,((start+i)*m.Channels+ch)*4,4,value);}
+            }else if(kind==1){
+                for i in 0..h.Block{const value=reader.Signed(data,16)*65536;if(!reader.Ok){return rejected();}Binary.write_signed_le(out,((start+i)*m.Channels+ch)*4,4,value);}
+            }else if(kind>=8&&kind<=12){
+                const order=(kind-8) as int32;if(order>h.Block){return rejected();}
+                for i in 0..order{const value=reader.Signed(data,16)*65536;if(!reader.Ok){return rejected();}Binary.write_signed_le(out,((start+i)*m.Channels+ch)*4,4,value);}
+                const method=reader.Read(data,2);const partitionOrder=reader.Read(data,4) as int32;
+                if(!reader.Ok||method>1){return rejected();}var partitions:int32=1;for q in 0..partitionOrder{partitions*=2;}
+                if(h.Block%partitions!=0||h.Block/partitions<=order){return rejected();}
+                const perPartition=h.Block/partitions;var paramBits:int32=4;var escape:int32=15;
+                if(method==1){paramBits=5;escape=31;}
+                var index=order;
+                for part in 0..partitions{
+                    const k=reader.Read(data,paramBits) as int32;var rawWidth:int32=0;
+                    if(k==escape){rawWidth=reader.Read(data,5) as int32;}if(!reader.Ok){return rejected();}
+                    var number=perPartition;if(part==0){number-=order;}
+                    for j in 0..number{
+                        var residual:int64=0;
+                        if(k==escape){residual=reader.Signed(data,rawWidth);}else{residual=reader.Rice(data,k);}
+                        if(!reader.Ok||residual< -524288||residual>524288){return rejected();}
+                        const at=((start+index)*m.Channels+ch)*4;const step=m.Channels*4;
+                        var predictor:int64=0;
+                        if(order>=1){const p1=Binary.read_signed_le(out,at-step,4)/65536;predictor=p1;
+                            if(order>=2){const p2=Binary.read_signed_le(out,at-2*step,4)/65536;predictor=2*p1-p2;
+                                if(order>=3){const p3=Binary.read_signed_le(out,at-3*step,4)/65536;predictor=3*p1-3*p2+p3;
+                                    if(order>=4){const p4=Binary.read_signed_le(out,at-4*step,4)/65536;predictor=4*p1-6*p2+4*p3-p4;}
+                                }
+                            }
+                        }
+                        const value=predictor+residual;if(value< -32768||value>32767){return rejected();}
+                        Binary.write_signed_le(out,at,4,value*65536);index+=1;
+                    }
+                }
+                if(index!=h.Block){return rejected();}
             }else{return rejected();}
         }
+        const pad=(8-reader.Position%8)%8;if(reader.Read(data,pad)!=0||!reader.Ok){return rejected();}pos=reader.Position/8;
         if(pos>data.Len()-2||Binary.read_be(data,pos,2)!=crc(data,begin,pos,16) as int64){return rejected();}pos+=2;
         const size=pos-begin;if(size<actualMin){actualMin=size;}if(size>actualMax){actualMax=size;}
         start+=h.Block;frame+=1;
