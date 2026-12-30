@@ -40,3 +40,5 @@
 - Raw `ConvertQ31ToPcm16LE`/`ConvertPcm16LEToQ31`: explicit complete frames and caller rate metadata, toward-zero Q31 width conversion matching WAV or exact reverse scaling; no implicit rate/channel conversion or device access.
 
 - `OpusEntropy` exact bounded RFC6716 entropy range/bit reader only; preserve virtual zero front and raw overlap, positive-first byte iCDF, integer tell and corrupt symbol refusal. Do not present entropy framing as Opus PCM or external provider.
+
+- `OpusPvq` is bounded RFC6716 integer pulse index/count/rank/unrank only; retain exact independent closed-form/oracle, caller-owned entropy and no rejected-codebook state advance, no normalization/MDCT/PCM claim.

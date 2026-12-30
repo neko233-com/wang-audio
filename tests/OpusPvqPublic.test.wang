@@ -1,0 +1,6 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicPvqBoundAndExactUniform(){
+ AssertEq(Audio.OpusPvqCount(3,2,96),18);const v=Audio.OpusPvqUnrank(3,2,17,96);Assert(v.Ok);AssertEq(Crypto.HexEncode(v.Data),"ffffffffffffffff00000000");AssertEq(Audio.OpusPvqRank(v.Data,3,2,96),17);
+ const r=Audio.NewOpusEntropyReader(Bytes.New(0),4);const b=r.TellBits();Assert(!Audio.DecodeOpusPvq(r,16,16,8192).Ok);AssertEq(r.TellBits(),b);const loaded=Audio.DecodeOpusPvq(r,3,2,96);Assert(loaded.Ok);AssertEq(loaded.Index,0);AssertEq(loaded.Energy,4);
+}

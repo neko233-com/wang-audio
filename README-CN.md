@@ -114,3 +114,7 @@ CWANG=0 wang test --native tests/*.test.wang
 ## v0.7.0 源码验收
 
 官方 Wang1.0.11 Mac ARM64 stock CWANG=0：严格所有权零诊断（315函数/13模块），24测试文件各模式 Source VM/WBC/native 74/74，共222实际执行。相较不可变 v0.6.0，新增直接 PCM16LE↔Q31LE、IMA ADPCM WAVE 编码、RFC6716 熵读取基础；不声称 Opus PCM 解码、物理采集、实时性能或外部运行时。独立安装标签消费者为单独发布验收。
+
+## CELT 脉冲向量索引（开发版本）
+
+RFC6716 有界整数脉冲码本计数、排名/反排名与调用方熵读取器均匀索引；有符号32位LE向量，维数1–256、脉冲0–256，表字节和32位无符号码本大小预检，非法码本不消耗熵。独立闭式计数与20小形状穷举，N=3/K=2全部18向量。官方Wang1.0.11 Mac ARM64 strict0，独立3和公开1测试各Source/WBC/native通过。不声称归一化、扩散、比特分配、MDCT、SILK、Opus PCM/编码、实时或设备。v0.7.0不可变。

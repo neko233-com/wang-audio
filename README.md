@@ -116,3 +116,7 @@ Actual official Wang 1.0.11 strict ownership zero; 4 codec and 3 public tests ea
 ## v0.7.0 source qualification
 
 Official Wang1.0.11 Mac ARM64 stock CWANG=0: strict ownership zero (315 functions/13 modules); all24 test files, 74/74 each Source VM/WBC/native (222 actual cases). Additions since immutable v0.6.0 are explicit raw PCM16LE↔Q31LE, bounded IMA ADPCM WAVE encoding and RFC6716 entropy reader only. No Opus PCM, physical capture, realtime performance or external runtime claim. Raw aggregate receipt SHA256 `efc3e8790a1922355acf7f3bafa62276bafb4da963ee7d76ede9aa3f5a0f13b6`. Independent installed tag consumer is a separate release gate.
+
+## CELT pulse codebook indexing (development)
+
+`OpusPvqCount`, `OpusPvqRank`, `OpusPvqUnrank`, `DecodeOpusPvq` implement bounded RFC6716 integer pulse vector indexing and caller-owned entropy-uniform consumption. Signed32LE detached vectors, dimension1–256, pulses0–256, exact energy/count/index, checked table byte budget and count≤2^32−1; invalid codebook refuses before consuming entropy. Independent closed-form counts/exhaustive 20 small shapes including all18 vectors for N=3/K=2 (`scripts/OpusPvqReference.py`). Official Wang1.0.11 Mac ARM64 CWANG=0 strict0 and standalone3/public1 tests each Source/WBC/native. No normalization, spreading, bit allocation, MDCT, SILK, Opus PCM or encoding; no realtime/physical/external runtime. Immutable v0.7.0 unchanged.

@@ -5,6 +5,7 @@ import "CaptureMixer.wang" as CaptureCodec;
 import "WavAdpcm.wang" as ImaCodec;
 import "G711.wang" as VoiceCodec;
 import "OpusEntropy.wang" as OpusEntropyCodec;
+import "OpusPvq.wang" as OpusPvqCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -256,3 +257,9 @@ pub fn NewOpusEntropyReader(frame:bytes,maxOperations:int32)->OpusEntropyCodec.O
 
 // Bounded lossy IMA ADPCM WAVE, no external encoder.
 pub fn EncodeImaAdpcmWavQ31(samples:bytes,rate:int32,channels:int32,blockAlign:int32,maxOutputBytes:int32)->ImaCodec.ImaEncoded{return ImaCodec.EncodeImaAdpcmWavQ31(samples,rate,channels,blockAlign,maxOutputBytes);}
+
+// Exact CELT integer pulse codebook primitive; not shape/PCM decode.
+pub fn OpusPvqCount(n:int32,k:int32,maxTableBytes:int32)->int64{return OpusPvqCodec.PvqCount(n,k,maxTableBytes);}
+pub fn OpusPvqRank(vector:bytes,n:int32,k:int32,maxTableBytes:int32)->int64{return OpusPvqCodec.PvqRank(vector,n,k,maxTableBytes);}
+pub fn OpusPvqUnrank(n:int32,k:int32,index:int64,maxTableBytes:int32)->OpusPvqCodec.PvqVector{return OpusPvqCodec.PvqUnrank(n,k,index,maxTableBytes);}
+pub fn DecodeOpusPvq(reader:OpusEntropyCodec.OpusEntropyReader,n:int32,k:int32,maxTableBytes:int32)->OpusPvqCodec.PvqVector{return OpusPvqCodec.DecodePvq(reader,n,k,maxTableBytes);}
