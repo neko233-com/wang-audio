@@ -201,3 +201,7 @@ RFC6716 §4.2.7.5.5/表26，20ms帧读取一次Q2 0..4权重（重置/未编码�
 ## 显式 SILK 帧数值采样参考 owner（开发源码）
 
 `NewSilkFrameReference(rate)` 接收明确提供的 Q23 激励、增益、稳定 LSF 插值及浊音的最终限幅 lag、periodicity/filter 索引、LTP scale；支持 8/12/16kHz 及 10/20ms，不解析任何编码数据包。共享 LPC Q24 逐样本表达式用商余数拆分确保有符号64位运算，清楚拒绝超出内部边界；旧非浊音 reference 与既有受限数据包 reference 保持原 API 与数值结果。最多306个限幅 Q24 输出历史及16个未限幅内部历史，最多320个新样本私有候选，每帧全部成功才更新 owner generation/sequence 和历史，失败可原序号重试，取消/新 epoch 清空。Q31LE 限幅只影响发布，不改内部历史。独立 Fraction 三种采样率共12次混合转换、3次恢复以及晚期 sample bound 拒绝；官方 standalone 6×3、public 3×3 实测通过，包含既有非浊音和受限数据包未改断言。见英文精确记录。不是浊音 packet 解码、完整或位精确 Opus、标准输出重采样、音质、设备或实时性能保证。稳定 v0.10.0 不变。
+
+## 显式浊音 opt-in 单声道 SILK 数据包数值参考（开发源码）
+
+新增 `NewSilkMonoVoicedPacketReference(rate)`，仅在原单声道 code0 SILK-only 六种配置、固定 8/12/16kHz 内部采样率、10/20ms、无 LBRR 容许 type2 浊音；原构造器仍拒绝浊音，原有 inactive/unvoiced 数据包数值及元数据不变。复用唯一解析器及帧 owner：LSF 插值后解绝对 pitch、LTP filter、scale，再 seed 与已有 pulse Q23；最终位界检查后才提交完整数值采样状态及上一帧增益/LSF。定量 Q24 数值参考输出内部采样率 Q31LE，非标准 Opus 输出率、非完整或位精确解码，不支持立体声、混合/CELT、多帧、LBRR、空 DTX/丢包、重采样。独立原始15组混合压缩数值向量、开发者 libopus 原始非音乐周期诊断1600样本/11个数据包，前四个连续满足限制含两个真正浊音 NB20，仅作为独立编码接受与数学输出验证，不作位精确对比。两个所有权 strict 初始拒绝原始记录保留，未改断言；官方 standalone4×3 和 public2×3 实际通过，包括旧构造器回归。详见英文精确记录。稳定 v0.10.0 不变，无外部运行时、设备或实时性能保证。

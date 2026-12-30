@@ -1,0 +1,18 @@
+import "../src/Audio.wang" as Audio;
+import "../src/SilkMonoPacket.wang" as S;
+fn Check(s:S.SilkMonoPacketReference,epoch:int64,seq:int64,packetHex:string,expected:string,known:[int64])->bytes{
+ const input=Crypto.HexDecodeBytes(packetHex);const result=s.Decode(epoch,seq,input,16384,1280);
+ Assert(result.Ok);AssertEq(result.Error,"");AssertEq(result.Epoch,epoch);AssertEq(result.Sequence,seq);
+ AssertEq(result.SampleRate as int64,known[0]);AssertEq(result.DurationMs as int64,known[1]);AssertEq(result.Samples as int64,known[2]);AssertEq(result.FrameType as int64,known[3]);AssertEq(result.SignalType as int64,known[4]);AssertEq(result.OffsetType as int64,known[5]);AssertEq(result.FinalLogGain as int64,known[6]);AssertEq(result.FinalSeed,known[7]);AssertEq(result.TellBits,known[8]);AssertEq(result.FinalRange,known[9]);AssertEq(result.ClippedSamples as int64,known[10]);
+ AssertEq(result.Data.Len(),result.Samples*4);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(result.Data)),expected);AssertEq(s.NextSequence(),seq+1);return result.Data;
+}
+@Test fn PublicNamedVoicedDiagnosticPrefix(){
+ const s=Audio.NewSilkMonoVoicedPacketReference(8000);Assert(s.BeginEpoch(9));
+ const a=Check(s,9,1,"080be63b23ab60","c8caac31a5e4ec5eab45cf202e330949f83369d5d3f82d8aee26e67623091156",[8000,20,160,1,0,1,2,2852453154,44,382769648,0]);
+ const b=Check(s,9,2,"0885826a529538a9a47d54eba0","e800e1e066e4b4662ebeba3c99a1225e1c7789607b52a571897cc5255a0ab8a8",[8000,20,160,2,1,0,54,3164490697,92,488216070,0]);
+ AssertEq(s.Decode(9,3,Crypto.HexDecodeBytes("0b0000000000000000000000000000"),16384,640).Error,"TocProfile");AssertEq(s.Decode(9,3,Crypto.HexDecodeBytes("0840000000000000000000000000000000000000000000000000000000000000"),16384,640).Error,"LbrrProfile");AssertEq(s.NextSequence(),3);
+ AssertEq(s.Decode(9,3,Crypto.HexDecodeBytes("08bc3c652c8a9843c98140fc712ce15100426e6a3774"),16384,639).Error,"OutputLimit");AssertEq(s.NextSequence(),3);
+ const c=Check(s,9,3,"08bc3c652c8a9843c98140fc712ce15100426e6a3774","905a4f716dbd80ee9fa0470c1c93be54210d4f646150520522c1f749853cefa6",[8000,20,160,4,2,0,45,970395615,168,28453142,0]);
+ const d=Check(s,9,4,"08b99bc068737e7ec839e0dba935e32ca2dc74b240","9d8fc315fc3eb35b93a8ded83f78a2f498f96dc6d72627188393971c016dbc9f",[8000,20,160,4,2,0,45,240469827,156,269079907,0]);
+ Assert(s.Cancel(9));AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(c)),"905a4f716dbd80ee9fa0470c1c93be54210d4f646150520522c1f749853cefa6");AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(d)),"9d8fc315fc3eb35b93a8ded83f78a2f498f96dc6d72627188393971c016dbc9f");
+}

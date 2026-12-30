@@ -341,3 +341,6 @@ pub fn ReconstructSilkVoicedResidualQ24(context:SilkVoicedResidualCodec.SilkVoic
 
 // Explicit numeric sample frame reference, not voiced packet decoding.
 pub fn NewSilkFrameReference(rate:int32)->SilkFrameReferenceCodec.SilkFrameReference{return SilkFrameReferenceCodec.NewSilkFrameReference(rate);}
+
+// Explicit opt-in voiced mono code0 packet numerical reference only.
+pub fn NewSilkMonoVoicedPacketReference(rate:int32)->SilkMonoPacketCodec.SilkMonoPacketReference{return SilkMonoPacketCodec.NewSilkMonoVoicedPacketReference(rate);}
