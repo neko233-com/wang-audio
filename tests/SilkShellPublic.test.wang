@@ -1,0 +1,5 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkZeroLocations(){
+ const r=Audio.NewOpusEntropyReader(Bytes.New(16),12);const c=Audio.DecodeSilkPulseCounts(r,0,8000,10);Assert(c.Ok);const before=r.TellEighthBits();Assert(!Audio.DecodeSilkPulseLocations(r,c,79).Ok);AssertEq(r.TellEighthBits(),before);const v=Audio.DecodeSilkPulseLocations(r,c,80);Assert(v.Ok);AssertEq(v.Data.Len(),80);AssertEq(v.Samples,80);AssertEq(r.TellEighthBits(),before);for i in 0..80{AssertEq(v.Data[i],0);}
+}

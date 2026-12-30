@@ -90,3 +90,5 @@ Development `NewQ31BandlimitedStream` exact four batch 48-tap Q30 profiles or id
 Development `InverseOpusMdctFftQ30` same explicit unwindowed2/N Q30 math, 15×2^k FFT, exact bounded caller budgets; numeric oracle full7200 outputs all four sizes within ±2, actual2+3+1 each modes. Native tiny N480 median17.345ms direct vs0.393ms FFT on one host/fixture only, no realtime/Opus PCM.
 
 ## SILK rate level and shell pulse counts (development) Actual standalone strict28/2 zero3×3, package strict360/16 zero public1×3. No PCM/external runtime.
+
+## SILK shell pulse locations (development) Actual standalone strict32/2 zero2×3, package strict365/16 zero public1×3. No PCM/external runtime.

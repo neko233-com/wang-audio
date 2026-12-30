@@ -50,3 +50,5 @@
 - `InverseMdctFftQ30` mathematical reference-equivalent bounded mixed-radix 2N FFT. Retain direct reference and independent full dense/sparse numeric vectors, explicit term/workspace cap, test-only microbenchmark scope. Do not imply packet decoder, realtime or process allocation guarantee.
 
 - SILK rate level and shell pulse counts (development) exact bounded RFC primitive; preserve independent byte/state and metadata refusal; no packet PCM claim.
+
+- SILK shell pulse locations (development) exact bounded RFC primitive; preserve independent byte/state and metadata refusal; no packet PCM claim.

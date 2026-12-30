@@ -35,3 +35,30 @@ pub fn DecodeSilkPulseCounts(reader:Entropy.OpusEntropyReader,signalType:int32,r
     }
     return new SilkPulseCounts{Ok:true,RateLevel:level,Samples:samples,PaddedSamples:blocks*16,BlockCount:blocks,TotalPulses:pulseTotal,TotalExtraBits:extraTotal,Data:out};
 }
+
+// RFC6716 Tables47–50 inverse cumulative bytes, four 152-byte
+// partitions in order16/8/4/2; variable rows count1..16.
+fn SplitTables()->bytes{return Crypto.HexDecodeBytes("8200c83a00e7821a00f4b84c0c00f9d6822b0600fce8ad57180300fdf1cb83380e0200fef6dda75e23080100fef9e8c1824117050100fffbefd3a2632d0f040100fffbf3dfba834a210b030100fffcf5e6ca9e69391808020100fffdf7ebd6b384542c1307020100fffefaf0dfc49f7045240f06020100fffefdf5e7d1b0885d371b0b03020100fffefdfcefddc29e754c2a1204030201008100cb3600ea811700f5b8490a00fad781290500fce8ad56180300fdf0c881380f0200fdf4d9a45e260a0100fdf5e2bd84471b070100fdf6e7cb9f693817060100fff8ebd5b385552f13050100fffef3ddc29f7546250c020100fffef8ead0ab8055301608020100fffefaf0dcbd956b43241006020100fffefbf3e3c9a6805a371d0d05020100fffefcf6ead5b7936d492b160a040201008100cf3200ec811400f5b9480a00f9d5812a0600fae2a9571b0400fbe9c2823e140400faeccfa0632f110300fff0d9b68351290b0100fffee9c99f6b3d14020100fff9e9ceaa80563217070100fffaeed9ba946c462712060100fffcf3e2c8a6805a381e0d040100fffcf5e7d1b4926e4c2f190b040100fffdf8eddbc2a3805d3e251308030100fffefaf1e2cdb1916f4f331e0f060201008000d62a00eb801500f4b8480b00f8d6802a0700f8e1aa50190500fbecc67e36120300faeed39f52230f0500fae7cba8805835190600fceed8b9946c4728120400fdf3e1c7a6805a391f0d0300fef6e9d4b7936d492c170a0200fffaf0dfc6a6805a3a2110060100fffbf4e7d2b5926e4b2e190c050100fffdf8eeddc4a4805c3c231208030100fffdf9f2e5d0b4926e4c301b0e07030100");}
+pub class SilkPulseLocations{Ok:bool;Samples:int32;PaddedSamples:int32;Data:bytes;}
+fn NoLocations()->SilkPulseLocations{return new SilkPulseLocations{Ok:false,Samples:0,PaddedSamples:0,Data:Bytes.New(0)};}
+fn ValidCounts(c:SilkPulseCounts)->bool{
+    if(!c.Ok||c.RateLevel<0||c.RateLevel>8||(c.Samples!=80&&c.Samples!=120&&c.Samples!=160&&c.Samples!=240&&c.Samples!=320)||c.BlockCount!=(c.Samples+15)/16||c.PaddedSamples!=c.BlockCount*16||c.Data.Len()!=c.BlockCount*2){return false;}
+    var total:int32=0;var extra:int32=0;for i in 0..c.BlockCount{const n=c.Data[i*2] as int32;const e=c.Data[i*2+1] as int32;if(n>16||e>10){return false;}total+=n;extra+=e*16;}return total==c.TotalPulses&&extra==c.TotalExtraBits;
+}
+// Complete all block locations before LSB/sign decoding. Exact preorder,
+// zero-pulse partitions consume nothing. Fixed 5-entry depth stack reused
+// across blocks, detached unsigned one-byte pulse count per coefficient.
+// The caller maintains range-reader position across separately decoded phases.
+pub fn DecodeSilkPulseLocations(reader:Entropy.OpusEntropyReader,counts:SilkPulseCounts,maxOutputBytes:int32)->SilkPulseLocations{
+    if(!reader.Ok()||!ValidCounts(counts)||maxOutputBytes<counts.PaddedSamples||maxOutputBytes>320){return NoLocations();}
+    const tables=SplitTables();if(tables.Len()!=608){return NoLocations();}const out=Bytes.New(counts.PaddedSamples);const stack=Bytes.New(15);
+    for block in 0..counts.BlockCount{const n=counts.Data[block*2] as int32;if(n==0){continue;}stack[0]=0;stack[1]=16;stack[2]=n;var top:int32=1;
+        while(top>0){top-=1;const pos=stack[top*3] as int32;const size=stack[top*3+1] as int32;const count=stack[top*3+2] as int32;if(count==0){continue;}if(size==1){out[block*16+pos]=count;continue;}
+            var table:int32=0;if(size==8){table=1;}else if(size==4){table=2;}else if(size==2){table=3;}else if(size!=16){return NoLocations();}
+            const at=table*152+(count-1)*(count+2)/2;const left=reader.DecodeIcdf(tables.Slice(at,at+count+1),8);if(left<0||left>count){return NoLocations();}const right=count-left;const half=size/2;
+            // Push right first so left is popped first (preorder).
+            if(right>0){if(top>=5){return NoLocations();}stack[top*3]=pos+half;stack[top*3+1]=half;stack[top*3+2]=right;top+=1;}
+            if(left>0){if(top>=5){return NoLocations();}stack[top*3]=pos;stack[top*3+1]=half;stack[top*3+2]=left;top+=1;}
+        }
+    }return new SilkPulseLocations{Ok:true,Samples:counts.Samples,PaddedSamples:counts.PaddedSamples,Data:out};
+}

@@ -279,3 +279,6 @@ pub fn InverseOpusMdctFftQ30(coefficients:bytes,n:int32,maxOutputBytes:int32,max
 
 // SILK range-coded rate level and shell pulse metadata only.
 pub fn DecodeSilkPulseCounts(reader:OpusEntropyCodec.OpusEntropyReader,signalType:int32,rate:int32,durationMs:int32)->SilkPulseCodec.SilkPulseCounts{return SilkPulseCodec.DecodeSilkPulseCounts(reader,signalType,rate,durationMs);}
+
+// Complete ordered SILK shell locations; no LSB/sign/PCM.
+pub fn DecodeSilkPulseLocations(reader:OpusEntropyCodec.OpusEntropyReader,counts:SilkPulseCodec.SilkPulseCounts,maxOutputBytes:int32)->SilkPulseCodec.SilkPulseLocations{return SilkPulseCodec.DecodeSilkPulseLocations(reader,counts,maxOutputBytes);}
