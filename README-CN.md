@@ -72,3 +72,9 @@ CWANG=0 wang test --native tests/*.test.wang
 `NewQ31LinearStream` 线性流式预览与完整输入逐字节一致，最多26帧固定历史，显式generation，`Feed` 输出预算不足不消费输入，`Finish` 精确末帧，Cancel/Reset仅同步所有者控制。每块64MiB有界，总逻辑1e12输入帧；无带限流式、并发回调、设备或网络承诺。官方独立7项各Source VM/WBC/Native通过。
 
 公共Q31转换、流式与带限直流增益入口严格零诊断，1项各Source/WBC/Native通过；无设备性能或外部程序运行时。
+
+## 录制音频时间轴
+
+`NewCaptureMixer` 所有者同步控制48kHz有符号Q31小端单/双声道输入、双声道输出。单调CaptureUs微秒映射最近采样序号，精确FirstFrame/48000与Frames/48000不累计时间误差。扬声器/系统(1)与麦克风(2)独立授权，generation/epoch、序号、时间戳与Q16增益；换授权清空旧数据，拒旧代/授权前输入。小漂移按调用方容差对齐，大正间隙明确计数并输出缺失静音，重叠/迟到/溢出拒绝；不是自动速率校准。固定环≤65536帧、输入≤64KiB、输出watermark与预算，饱和混音。Cancel清空，Reset换代且不继承授权。官方Mac ARM64 Wang1.0.11 stock0严格零诊断，独立3项各Source/WBC/Native通过。无设备捕获、并发回调、实时性能或编码/网络承诺。
+
+公共入口严格所有权零诊断，1项各Source/WBC/Native通过。

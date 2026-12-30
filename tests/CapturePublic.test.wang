@@ -1,0 +1,8 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicRecordingMixerRoutesAndClock(){
+ const m=Audio.NewCaptureMixer(1000000,4,1);AssertEq(m.Generation(),1);AssertEq(m.OriginCaptureUs(),1000000);Assert(m.Configure(1,1,true,65536,1000000));Assert(m.Configure(1,2,true,32768,1000000));
+ const a=Crypto.HexDecodeBytes("640000009cffffff");const b=Crypto.HexDecodeBytes("64000000");Assert(m.Submit(1,1,1,1,1000000,2,48000,a).Ok);Assert(m.Submit(1,2,1,1,1000000,1,48000,b).Ok);
+ const x=m.Render(1,1,8);Assert(x.Ok);AssertEq(x.FirstFrame,0);AssertEq(Crypto.HexEncode(x.Data),"96000000ceffffff");AssertEq(x.SpeakerMissing,0);AssertEq(x.MicMissing,0);
+ m.Cancel();Assert(!m.Render(1,2,8).Ok);Assert(m.Reset(2000000));AssertEq(m.Generation(),2);Assert(!m.Configure(1,1,true,65536,2000000));
+}

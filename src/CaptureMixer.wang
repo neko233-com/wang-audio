@@ -1,0 +1,90 @@
+// Owner-local 48kHz recording timeline. Explicit monotonic microsecond CaptureUs origin,
+// exact sample-index timebase, no microphone/system capture, no OS permissions.
+// Speaker (1) and microphone (2) are independent caller-authorized routes.
+import Binary;
+pub class CaptureIngress{Ok:bool;Code:int32;FirstFrame:int64;Frames:int32;DriftFrames:int64;}
+pub class CaptureAudio{Ok:bool;FirstFrame:int64;Frames:int32;Data:bytes;SpeakerMissing:int32;MicMissing:int32;}
+fn refuse(code:int32)->CaptureIngress{return new CaptureIngress{Ok:false,Code:code,FirstFrame:0,Frames:0,DriftFrames:0};}
+fn empty()->CaptureAudio{return new CaptureAudio{Ok:false,FirstFrame:0,Frames:0,Data:Bytes.New(0),SpeakerMissing:0,MicMissing:0};}
+fn saturate(x:int64)->int64{if(x>2147483647){return 2147483647;}if(x< -2147483648){return -2147483648;}return x;}
+fn bump(x:int64)->int64{if(x<9223372036854775807){return x+1;}return x;}
+pub class CaptureMixer{
+    private origin:int64;private capacity:int32;private tolerance:int32;private cursor:int64;private generation:int64;private cancelled:bool;
+    private speaker:bytes;private mic:bytes;private present:bytes;private routeState:bytes;private late:int64;private overflow:int64;private stale:int64;
+    pub fn Generation()->int64{return self.generation;}
+    pub fn NextFrame()->int64{return self.cursor;}
+    pub fn OriginCaptureUs()->int64{return self.origin;}
+    pub fn LateDrops()->int64{return self.late;}
+    pub fn OverrunDrops()->int64{return self.overflow;}
+    pub fn StaleDrops()->int64{return self.stale;}
+    fn frameAt(timestamp:int64)->int64{
+        if(timestamp<self.origin){return -1;}const delta=timestamp-self.origin;if(delta>86400000000){return -1;}
+        // Nearest sample index avoids losing a sample when a rational timestamp is rounded to µs.
+        return (delta*48000+500000)/1000000;
+    }
+    fn meta(route:int32)->int32{return (route-1)*64;}
+    pub fn RouteEpoch(route:int32)->int64{if(route<1||route>2){return 0;}return Binary.read_signed_le(self.routeState,self.meta(route),8);}
+    pub fn RouteDiscontinuities(route:int32)->int64{if(route<1||route>2){return 0;}return Binary.read_signed_le(self.routeState,self.meta(route)+48,8);}
+    fn forget(route:int32){
+        for i in 0..self.capacity{
+            var mask=self.present[i] as int32;
+            if(route==1){if(mask%2==1){self.present[i]=mask-1;}Binary.write_signed_le(self.speaker,i*8,4,0);Binary.write_signed_le(self.speaker,i*8+4,4,0);}
+            else{if(mask/2==1){self.present[i]=mask-2;}Binary.write_signed_le(self.mic,i*8,4,0);Binary.write_signed_le(self.mic,i*8+4,4,0);}
+        }
+    }
+    // Configure is an explicit route boundary. Previous route data is wiped,
+    // epoch increments, no old callback or pre-enable timestamp is admitted.
+    pub fn Configure(expectedGeneration:int64,route:int32,enable:bool,gainQ16:int32,atCaptureUs:int64)->bool{
+        if(self.cancelled||expectedGeneration!=self.generation||self.generation==0||route<1||route>2||gainQ16<0||gainQ16>65536){return false;}
+        const start=self.frameAt(atCaptureUs);if(start<self.cursor){return false;}const m=self.meta(route);const epoch=Binary.read_signed_le(self.routeState,m,8);if(epoch==9223372036854775807){return false;}
+        self.forget(route);Binary.write_signed_le(self.routeState,m,8,epoch+1);var enabled:int64=0;if(enable){enabled=1;}Binary.write_le(self.routeState,m+8,4,enabled);Binary.write_le(self.routeState,m+12,4,gainQ16 as int64);Binary.write_signed_le(self.routeState,m+16,8,start);
+        Binary.write_signed_le(self.routeState,m+24,8,0);Binary.write_signed_le(self.routeState,m+32,8,-1);Binary.write_signed_le(self.routeState,m+40,8,start);Binary.write_signed_le(self.routeState,m+48,8,0);Binary.write_signed_le(self.routeState,m+56,8,atCaptureUs);return true;
+    }
+    // codes: 1 stale/disabled, 2 invalid format/sequence/time, 3 late or
+    // overlapping, 4 ring capacity. Drift is observed frames relative to
+    // previous route end; only caller-authorized tolerance may snap start.
+    pub fn Submit(expectedGeneration:int64,route:int32,expectedEpoch:int64,sequence:int64,timestamp:int64,channels:int32,sampleRate:int32,data:bytes)->CaptureIngress{
+        if(self.cancelled||self.generation==0||expectedGeneration!=self.generation||route<1||route>2){self.stale=bump(self.stale);return refuse(1);}
+        const m=self.meta(route);if(expectedEpoch!=self.RouteEpoch(route)||Binary.read_le(self.routeState,m+8,4)!=1){self.stale=bump(self.stale);return refuse(1);}
+        if(channels<1||channels>2||sampleRate!=48000||sequence<=0||data.Len()<4*channels||data.Len()>65536||data.Len()%(channels*4)!=0){return refuse(2);}
+        const oldSeq=Binary.read_signed_le(self.routeState,m+24,8);const oldTs=Binary.read_signed_le(self.routeState,m+32,8);const enabledAt=Binary.read_signed_le(self.routeState,m+56,8);
+        if(sequence<=oldSeq||timestamp<enabledAt||timestamp<oldTs){return refuse(2);}const rawStart=self.frameAt(timestamp);if(rawStart<0){return refuse(2);}
+        const oldEnd=Binary.read_signed_le(self.routeState,m+40,8);const floor=Binary.read_signed_le(self.routeState,m+16,8);var start=rawStart;var drift:int64=0;var gap=false;
+        if(oldSeq>0){drift=rawStart-oldEnd;if(drift>= -(self.tolerance as int64)&&drift<=self.tolerance as int64){start=oldEnd;}else if(drift<0){self.late=bump(self.late);return refuse(3);}else{gap=true;}}
+        const frames=data.Len()/(channels*4);const end=start+frames as int64;
+        if(start<self.cursor||start<floor){self.late=bump(self.late);return refuse(3);}if(end>self.cursor+self.capacity as int64||end>4147200000){self.overflow=bump(self.overflow);return refuse(4);}
+        for i in 0..frames{const slot=((start+i as int64)%self.capacity as int64) as int32;const bits=self.present[slot] as int32;if(bits/route%2==1){self.late=bump(self.late);return refuse(3);}}
+        for i in 0..frames{
+            const slot=((start+i as int64)%self.capacity as int64) as int32;const a=Binary.read_signed_le(data,i*channels*4,4);var b=a;if(channels==2){b=Binary.read_signed_le(data,i*8+4,4);}
+            if(route==1){Binary.write_signed_le(self.speaker,slot*8,4,a);Binary.write_signed_le(self.speaker,slot*8+4,4,b);}else{Binary.write_signed_le(self.mic,slot*8,4,a);Binary.write_signed_le(self.mic,slot*8+4,4,b);}self.present[slot]=(self.present[slot] as int32)+route;
+        }
+        if(gap){Binary.write_signed_le(self.routeState,m+48,8,bump(Binary.read_signed_le(self.routeState,m+48,8)));}
+        Binary.write_signed_le(self.routeState,m+24,8,sequence);Binary.write_signed_le(self.routeState,m+32,8,timestamp);Binary.write_signed_le(self.routeState,m+40,8,end);
+        return new CaptureIngress{Ok:true,Code:0,FirstFrame:start,Frames:frames,DriftFrames:drift};
+    }
+    // Caller advances an explicit sample-index watermark only when earlier
+    // capture input is no longer expected. Missing enabled samples are silence.
+    pub fn Render(expectedGeneration:int64,untilFrame:int64,maxOutputBytes:int32)->CaptureAudio{
+        if(self.cancelled||self.generation==0||expectedGeneration!=self.generation||untilFrame<self.cursor||untilFrame>4147200000||maxOutputBytes<0){return empty();}
+        const count=untilFrame-self.cursor;if(count>self.capacity as int64||count>maxOutputBytes as int64/8){return empty();}const n=count as int32;const out=Bytes.New(n*8);
+        const sg=Binary.read_le(self.routeState,12,4);const mg=Binary.read_le(self.routeState,76,4);const se=Binary.read_le(self.routeState,8,4)==1;const me=Binary.read_le(self.routeState,72,4)==1;const sf=Binary.read_signed_le(self.routeState,16,8);const mf=Binary.read_signed_le(self.routeState,80,8);
+        var sm:int32=0;var mm:int32=0;
+        for i in 0..n{
+            const frame=self.cursor+i as int64;const slot=(frame%self.capacity as int64) as int32;const mask=self.present[slot] as int32;const hasS=mask%2==1;const hasM=mask/2==1;
+            if(se&&frame>=sf&&!hasS){sm+=1;}if(me&&frame>=mf&&!hasM){mm+=1;}
+            for ch in 0..2{var v:int64=0;if(se&&hasS){v+=Binary.read_signed_le(self.speaker,slot*8+ch*4,4)*sg/65536;}if(me&&hasM){v+=Binary.read_signed_le(self.mic,slot*8+ch*4,4)*mg/65536;}Binary.write_signed_le(out,i*8+ch*4,4,saturate(v));Binary.write_signed_le(self.speaker,slot*8+ch*4,4,0);Binary.write_signed_le(self.mic,slot*8+ch*4,4,0);}
+            self.present[slot]=0;
+        }
+        const first=self.cursor;self.cursor=untilFrame;return new CaptureAudio{Ok:true,FirstFrame:first,Frames:n,Data:out,SpeakerMissing:sm,MicMissing:mm};
+    }
+    pub fn Cancel(){self.forget(1);self.forget(2);self.cancelled=true;for i in 0..self.routeState.Len(){self.routeState[i]=0;}}
+    pub fn Reset(originCaptureUs:int64)->bool{
+        if(self.generation==0||self.generation==9223372036854775807||originCaptureUs<0||originCaptureUs>9223371950454775807){return false;}
+        self.Cancel();self.generation+=1;self.origin=originCaptureUs;self.cursor=0;self.late=0;self.overflow=0;self.stale=0;self.cancelled=false;return true;
+    }
+}
+pub fn NewCaptureMixer(originCaptureUs:int64,capacityFrames:int32,toleranceFrames:int32)->CaptureMixer{
+    const ok=originCaptureUs>=0&&originCaptureUs<=9223371950454775807&&capacityFrames>=1&&capacityFrames<=65536&&toleranceFrames>=0&&toleranceFrames<=48;
+    var cap:int32=0;var gen:int64=0;if(ok){cap=capacityFrames;gen=1;}
+    return new CaptureMixer{origin:originCaptureUs,capacity:cap,tolerance:toleranceFrames,cursor:0,generation:gen,cancelled:!ok,speaker:Bytes.New(cap*8),mic:Bytes.New(cap*8),present:Bytes.New(cap),routeState:Bytes.New(128),late:0,overflow:0,stale:0};
+}
