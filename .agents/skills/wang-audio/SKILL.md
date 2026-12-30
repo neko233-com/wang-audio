@@ -100,3 +100,5 @@ Development `InverseOpusMdctFftQ30` same explicit unwindowed2/N Q30 math, 15×2^
 ## SILK signed Q23 reconstruction (development) Exact RFC Table53/LCG, complete padded raw metadata validation then actual samples only, signed23 range refusal before allocation; independent six offset/four seed vectors. Actual standalone2/public1 × Source/WBC/native strict0. No prediction synthesis/PCM or device claim.
 
 SILK pitch Tables29–36 metadata only; explicit caller context, raw unclamped primary/delta and per-subframe clamps, actual standalone2/public1 each3 strict0.
+
+SILK LTP Tables37–43 filter/scale/seed metadata only; signed Q7 taps and conditional Q14 scale + always-coded seed; actual standalone3/public1 each3 strict0.

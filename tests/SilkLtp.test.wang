@@ -1,0 +1,23 @@
+import "../src/SilkLtp.wang" as L;
+import "../src/OpusEntropy.wang" as E;
+@Test
+fn ExactAllCodebooks(){
+ const r0=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000"),8);const p0=L.DecodeSilkLtpFilters(r0,2,10);Assert(p0.Ok);AssertEq(p0.PeriodicityIndex,0);AssertEq(Crypto.HexEncode(p0.Indices),"0000");AssertEq(Crypto.HexEncode(p0.TapsQ7),"04061807050406180705");AssertEq(r0.Range(),337321600);AssertEq(r0.Value(),337321599);AssertEq(r0.TellEighthBits(),30);
+ const r1=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("7878787878787878"),8);const p1=L.DecodeSilkLtpFilters(r1,2,20);Assert(p1.Ok);AssertEq(p1.PeriodicityIndex,1);AssertEq(Crypto.HexEncode(p1.Indices),"04030301");AssertEq(Crypto.HexEncode(p1.TapsQ7),"06f54a35f701010801010101080101ff24401bfa");AssertEq(r1.Range(),2088960000);AssertEq(r1.Value(),319046595);AssertEq(r1.TellEighthBits(),137);
+ const r2=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p2=L.DecodeSilkLtpFilters(r2,2,20);Assert(p2.Ok);AssertEq(p2.PeriodicityIndex,2);AssertEq(Crypto.HexEncode(p2.Indices),"1f1f1f1f");AssertEq(Crypto.HexEncode(p2.TapsQ7),"0200090a580200090a580200090a580200090a58");AssertEq(r2.Range(),51904512);AssertEq(r2.Value(),0);AssertEq(r2.TellEighthBits(),243);
+}
+@Test
+fn ExactScaleSeedConditional(){
+ const r0=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000"),8);const p0=L.DecodeSilkScaleSeed(r0,2,20,0,false,false);Assert(p0.Ok);AssertEq(p0.ScalePresent,true);AssertEq(p0.ScaleQ14,15565);AssertEq(p0.Seed,0);AssertEq(r0.Range(),268435456);AssertEq(r0.Value(),268435455);AssertEq(r0.TellEighthBits(),32);
+ const r1=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("9696969696969696"),8);const p1=L.DecodeSilkScaleSeed(r1,2,20,0,false,false);Assert(p1.Ok);AssertEq(p1.ScalePresent,true);AssertEq(p1.ScaleQ14,12288);AssertEq(p1.Seed,1);AssertEq(r1.Range(),134217728);AssertEq(r1.Value(),78951604);AssertEq(r1.TellEighthBits(),40);
+ const r2=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p2=L.DecodeSilkScaleSeed(r2,2,20,0,false,false);Assert(p2.Ok);AssertEq(p2.ScalePresent,true);AssertEq(p2.ScaleQ14,8192);AssertEq(p2.Seed,3);AssertEq(r2.Range(),134217728);AssertEq(r2.Value(),0);AssertEq(r2.TellEighthBits(),40);
+ const r3=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p3=L.DecodeSilkScaleSeed(r3,2,20,1,false,false);Assert(p3.Ok);AssertEq(p3.ScalePresent,false);AssertEq(p3.ScaleQ14,15565);AssertEq(p3.Seed,3);AssertEq(r3.Range(),536870912);AssertEq(r3.Value(),0);AssertEq(r3.TellEighthBits(),24);
+ const r4=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("7878787878787878"),8);const p4=L.DecodeSilkScaleSeed(r4,2,20,1,true,false);Assert(p4.Ok);AssertEq(p4.ScalePresent,true);AssertEq(p4.ScaleQ14,15565);AssertEq(p4.Seed,3);AssertEq(r4.Range(),268435456);AssertEq(r4.Value(),63161283);AssertEq(r4.TellEighthBits(),32);
+ const r5=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p5=L.DecodeSilkScaleSeed(r5,2,20,2,true,true);Assert(p5.Ok);AssertEq(p5.ScalePresent,false);AssertEq(p5.ScaleQ14,15565);AssertEq(p5.Seed,3);AssertEq(r5.Range(),536870912);AssertEq(r5.Value(),0);AssertEq(r5.TellEighthBits(),24);
+ const r6=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("9696969696969696"),8);const p6=L.DecodeSilkScaleSeed(r6,1,20,0,false,false);Assert(p6.Ok);AssertEq(p6.ScalePresent,false);AssertEq(p6.ScaleQ14,15565);AssertEq(p6.Seed,2);AssertEq(r6.Range(),536870912);AssertEq(r6.Value(),347387060);AssertEq(r6.TellEighthBits(),24);
+}
+@Test
+fn InvalidContextAndBudget(){
+ const r=E.NewOpusEntropyReader(Bytes.New(8),8);const n=r.TellEighthBits();Assert(!L.DecodeSilkLtpFilters(r,1,20).Ok);Assert(!L.DecodeSilkLtpFilters(r,2,40).Ok);Assert(!L.DecodeSilkScaleSeed(r,3,20,0,false,false).Ok);Assert(!L.DecodeSilkScaleSeed(r,2,10,1,true,false).Ok);Assert(!L.DecodeSilkScaleSeed(r,2,20,0,false,true).Ok);AssertEq(r.TellEighthBits(),n);
+ const a=E.NewOpusEntropyReader(Bytes.New(8),1);Assert(!L.DecodeSilkLtpFilters(a,2,10).Ok);Assert(!a.Ok());const b=E.NewOpusEntropyReader(Bytes.New(8),1);Assert(!L.DecodeSilkScaleSeed(b,2,20,0,false,false).Ok);Assert(!b.Ok());
+}

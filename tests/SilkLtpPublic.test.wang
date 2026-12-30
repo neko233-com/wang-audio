@@ -1,0 +1,7 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkLtpParameters(){
+ const a=Audio.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const f=Audio.DecodeSilkLtpFilters(a,2,20);Assert(f.Ok);AssertEq(f.PeriodicityIndex,2);AssertEq(f.Subframes,4);AssertEq(Crypto.HexEncode(f.Indices),"1f1f1f1f");AssertEq(Crypto.HexEncode(f.TapsQ7),"0200090a580200090a580200090a580200090a58");
+ const b=Audio.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const c=Audio.DecodeSilkScaleSeed(b,2,20,1,false,false);Assert(c.Ok&&!c.ScalePresent);AssertEq(c.ScaleQ14,15565);AssertEq(c.Seed,3);
+ const d=Audio.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const e=Audio.DecodeSilkScaleSeed(d,2,20,1,true,false);Assert(e.Ok&&e.ScalePresent);AssertEq(e.ScaleQ14,8192);AssertEq(e.Seed,3);
+}

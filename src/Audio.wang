@@ -9,6 +9,7 @@ import "OpusPvq.wang" as OpusPvqCodec;
 import "CeltMath.wang" as CeltMathCodec;
 import "SilkPulse.wang" as SilkPulseCodec;
 import "SilkPitch.wang" as SilkPitchCodec;
+import "SilkLtp.wang" as SilkLtpCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -293,3 +294,7 @@ pub fn ReconstructSilkExcitationQ23(counts:SilkPulseCodec.SilkPulseCounts,raw:Si
 
 // Voiced SILK primary and per-subframe pitch metadata only.
 pub fn DecodeSilkPitch(reader:OpusEntropyCodec.OpusEntropyReader,rate:int32,durationMs:int32,frameIndex:int32,priorCodedVoiced:bool,previousPrimary:int32)->SilkPitchCodec.SilkPitch{return SilkPitchCodec.DecodeSilkPitch(reader,rate,durationMs,frameIndex,priorCodedVoiced,previousPrimary);}
+
+// Voiced LTP codebook taps and caller-context scale/seed parameters only.
+pub fn DecodeSilkLtpFilters(reader:OpusEntropyCodec.OpusEntropyReader,signalType:int32,durationMs:int32)->SilkLtpCodec.SilkLtpFilters{return SilkLtpCodec.DecodeSilkLtpFilters(reader,signalType,durationMs);}
+pub fn DecodeSilkScaleSeed(reader:OpusEntropyCodec.OpusEntropyReader,signalType:int32,durationMs:int32,frameIndex:int32,lbrr:bool,priorCoded:bool)->SilkLtpCodec.SilkScaleSeed{return SilkLtpCodec.DecodeSilkScaleSeed(reader,signalType,durationMs,frameIndex,lbrr,priorCoded);}
