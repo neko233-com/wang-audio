@@ -1,0 +1,64 @@
+// Explicit single-frame mono SILK code0 inactive/unvoiced Q24 reference.
+// One bounded range reader and owner-local previous gain/LSF/synthesis state.
+// No LBRR/voiced/hybrid/CELT/stereo/multiframe or Opus output-rate resampler.
+import "OpusEntropy.wang" as Entropy;
+import "SilkFrameType.wang" as Frame;
+import "SilkGain.wang" as Gain;
+import "SilkLsfIndex.wang" as Index;
+import "SilkLsfResidual.wang" as Residual;
+import "SilkLsfLpc.wang" as Lsf;
+import "SilkLtp.wang" as Seed;
+import "SilkPulse.wang" as Pulse;
+import "SilkUnvoiced.wang" as Synth;
+pub class SilkMonoPacketResult{
+ Ok:bool;Error:string;Epoch:int64;Sequence:int64;SampleRate:int32;DurationMs:int32;Samples:int32;
+ FrameType:int32;SignalType:int32;OffsetType:int32;FinalLogGain:int32;FinalSeed:int64;TellBits:int64;FinalRange:int64;ClippedSamples:int32;Data:bytes;
+}
+fn Refuse(code:string)->SilkMonoPacketResult{return new SilkMonoPacketResult{Ok:false,Error:code,Epoch:0,Sequence:0,SampleRate:0,DurationMs:0,Samples:0,FrameType:-1,SignalType:-1,OffsetType:-1,FinalLogGain:-1,FinalSeed:0,TellBits:0,FinalRange:0,ClippedSamples:0,Data:Bytes.New(0)};}
+pub class SilkMonoPacketReference{
+ private rate:int32;private order:int32;private synth:Synth.SilkUnvoicedSynthesizer;private prevLog:int32;private prevLsf:bytes;
+ pub fn Ready()->bool{return self.synth.Ready();}
+ pub fn Epoch()->int64{return self.synth.Epoch();}
+ pub fn NextSequence()->int64{return self.synth.NextSequence();}
+ fn ClearMetadata(){self.prevLog= -1;for i in 0..self.prevLsf.Len(){self.prevLsf[i]=0;}}
+ pub fn BeginEpoch(epoch:int64)->bool{if(!self.synth.BeginEpoch(epoch)){return false;}self.ClearMetadata();return true;}
+ pub fn Cancel(epoch:int64)->bool{if(!self.synth.Cancel(epoch)){return false;}self.ClearMetadata();return true;}
+ // Caller supplies one complete Opus packet, exact expected owner generation
+ // and order. Refusal consumes no published state; no automatic PLC.
+ pub fn Decode(epoch:int64,sequence:int64,packet:bytes,maxOperations:int32,maxOutputBytes:int32)->SilkMonoPacketResult{
+  if(!self.synth.Ready()||epoch!=self.synth.Epoch()||sequence!=self.synth.NextSequence()||sequence==9223372036854775807){return Refuse("State");}
+  if(packet.Len()<2||packet.Len()>1276||maxOperations<1||maxOperations>16384){return Refuse("PacketLimit");}
+  const toc=packet[0] as int32;const config=toc/8;
+  if(toc%8!=0||config>=12||config%4>1){return Refuse("TocProfile");}
+  const rate=8000+config/4*4000;const duration=10+config%4*10;if(rate!=self.rate){return Refuse("RateChange");}
+  const samples=rate*duration/1000;if(maxOutputBytes<samples*4){return Refuse("OutputLimit");}
+  const payload=packet.Slice(1,packet.Len());const reader=Entropy.NewOpusEntropyReader(payload,maxOperations);
+  const header=Frame.DecodeSilkMonoHeader(reader,rate,duration);if(!header.Ok){return Refuse("Header");}if(header.Lbrr){return Refuse("LbrrProfile");}
+  const kind=Frame.DecodeSilkFrameType(reader,header.Vad);if(!kind.Ok){return Refuse("FrameType");}if(kind.SignalType==2){return Refuse("VoicedProfile");}
+  const gains=Gain.DecodeSilkGains(reader,kind.SignalType,duration,0,false,self.prevLog);if(!gains.Ok){return Refuse("Gains");}
+  const indices=Index.DecodeSilkLsfIndices(reader,kind.SignalType,rate);if(!indices.Ok){return Refuse("LsfIndices");}
+  const residual=Residual.ReconstructSilkLsfResidual(indices);if(!residual.Ok){return Refuse("LsfResidual");}
+  const current=Lsf.ReconstructSilkLsfQ15(residual);if(!current.Ok){return Refuse("Lsf");}
+  const prior=new Lsf.SilkLsfQ15{Ok:self.prevLog>=0,Order:self.order,Data:self.prevLsf.Slice(0,self.prevLsf.Len()),Adjustments:0,Fallback:false};
+  const interp=Lsf.DecodeSilkLsfInterpolation(reader,current,prior,duration,self.prevLog>=0);if(!interp.Ok){return Refuse("Interpolation");}
+  const seed=Seed.DecodeSilkScaleSeed(reader,kind.SignalType,duration,0,false,false);if(!seed.Ok||seed.ScalePresent){return Refuse("Seed");}
+  const counts=Pulse.DecodeSilkPulseCounts(reader,kind.SignalType,rate,duration);if(!counts.Ok){return Refuse("PulseCounts");}
+  const locations=Pulse.DecodeSilkPulseLocations(reader,counts,320);if(!locations.Ok){return Refuse("PulseLocations");}
+  const magnitudes=Pulse.DecodeSilkExcitationLsbs(reader,counts,locations,1280);if(!magnitudes.Ok){return Refuse("PulseMagnitudes");}
+  const signed=Pulse.DecodeSilkExcitationSigns(reader,counts,magnitudes,kind.SignalType,kind.OffsetType,1280);if(!signed.Ok){return Refuse("PulseSigns");}
+  const excitation=Pulse.ReconstructSilkExcitationQ23(counts,signed,kind.SignalType,kind.OffsetType,seed.Seed,1280);
+  if(!excitation.Ok){return Refuse("Excitation");}
+  const used=reader.TellBits();const finalRange=reader.Range();if(!reader.Ok()||used<1||used>(payload.Len() as int64)*8||reader.RawBitsUsed()!=0){return Refuse("BitExtent");}
+  // All metadata and bit bounds staged before the sole history transaction.
+  const out=self.synth.Synthesize(epoch,sequence,kind.SignalType,excitation,gains,interp,maxOutputBytes);
+  if(!out.Ok){return Refuse("Synthesis");}
+  // Fixed preallocated metadata commit: no fallible parse or new owner transfer.
+  for i in 0..self.prevLsf.Len(){self.prevLsf[i]=current.Data[i];}
+  self.prevLog=gains.FinalLogGain;
+  return new SilkMonoPacketResult{Ok:true,Error:"",Epoch:epoch,Sequence:sequence,SampleRate:rate,DurationMs:duration,Samples:samples,FrameType:kind.FrameType,SignalType:kind.SignalType,OffsetType:kind.OffsetType,FinalLogGain:gains.FinalLogGain,FinalSeed:excitation.FinalSeed,TellBits:used,FinalRange:finalRange,ClippedSamples:out.ClippedSamples,Data:out.Data};
+ }
+}
+pub fn NewSilkMonoPacketReference(rate:int32)->SilkMonoPacketReference{
+ var order:int32=10;if(rate==16000){order=16;}else if(rate!=8000&&rate!=12000){order=0;}
+ return new SilkMonoPacketReference{rate:rate,order:order,synth:Synth.NewSilkUnvoicedSynthesizer(rate),prevLog:-1,prevLsf:Bytes.New(order*2)};
+}

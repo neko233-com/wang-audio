@@ -1,0 +1,13 @@
+import "../src/Audio.wang" as Audio;
+@Test fn PublicAdmittedSyntheticLibopusPackets(){
+ const d=Audio.NewSilkMonoPacketReference(8000);Assert(d.BeginEpoch(11));
+ const a=Crypto.HexDecodeBytes("080be63b23ab60");const b=Crypto.HexDecodeBytes("0808acb30ec6");
+ AssertEq(d.Decode(11,1,Crypto.HexDecodeBytes("0b0000000000000000000000000000"),16384,640).Error,"TocProfile");
+ AssertEq(d.Decode(11,1,a,16384,639).Error,"OutputLimit");AssertEq(d.NextSequence(),1);
+ const x=d.Decode(11,1,a,16384,640);Assert(x.Ok&&x.FrameType==1&&x.SampleRate==8000&&x.Samples==160&&x.FinalLogGain==2&&x.FinalSeed==2852453154&&x.TellBits==44&&x.FinalRange==382769648);
+ AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(x.Data)),"c8caac31a5e4ec5eab45cf202e330949f83369d5d3f82d8aee26e67623091156");
+ AssertEq(d.Decode(11,2,Crypto.HexDecodeBytes("0000"),16384,640).Error,"BitExtent");AssertEq(d.NextSequence(),2);
+ const y=d.Decode(11,2,b,16384,640);Assert(y.Ok&&y.FrameType==1&&y.Samples==160&&y.FinalLogGain==2&&y.FinalSeed==2852453154&&y.TellBits==40&&y.FinalRange==32892985);
+ AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(y.Data)),"6b1a9562b502e7b5725e75eba74524ffe54509eb8fcb944e4493a7307433b15c");
+ Assert(d.Cancel(11)&&!d.BeginEpoch(11));AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(x.Data)),"c8caac31a5e4ec5eab45cf202e330949f83369d5d3f82d8aee26e67623091156");
+}

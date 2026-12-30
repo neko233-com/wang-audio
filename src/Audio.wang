@@ -1,3 +1,4 @@
+import "SilkMonoPacket.wang" as SilkMonoPacketCodec;
 import "SilkFrameType.wang" as SilkFrameTypeCodec;
 import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 // wang-audio — WAV RIFF fmt/data parser and container magic detection (hex input), built on wang-ByteCodec.
@@ -329,3 +330,6 @@ pub fn NewSilkUnvoicedSynthesizer(rate:int32)->SilkUnvoicedCodec.SilkUnvoicedSyn
 // Explicit SILK header/type metadata, no packet or LBRR skip.
 pub fn DecodeSilkMonoHeader(reader:OpusEntropyCodec.OpusEntropyReader,rate:int32,durationMs:int32)->SilkFrameTypeCodec.SilkMonoHeader{return SilkFrameTypeCodec.DecodeSilkMonoHeader(reader,rate,durationMs);}
 pub fn DecodeSilkFrameType(reader:OpusEntropyCodec.OpusEntropyReader,active:bool)->SilkFrameTypeCodec.SilkFrameType{return SilkFrameTypeCodec.DecodeSilkFrameType(reader,active);}
+
+// Restricted mono inactive/unvoiced code0 SILK packet reference, not full Opus.
+pub fn NewSilkMonoPacketReference(rate:int32)->SilkMonoPacketCodec.SilkMonoPacketReference{return SilkMonoPacketCodec.NewSilkMonoPacketReference(rate);}
