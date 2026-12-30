@@ -92,3 +92,7 @@ CWANG=0 wang test --native tests/*.test.wang
 ## 增量Ogg封装写入器
 
 `NewOggIncrementalMux` 单所有者同步，完整已编码包预验页段与累计预算后复制，单包≤1MiB，累计64MiB/16384页/65536包。`Offer(generation,data,granule,endOfStream)` 有待取包即拒；`Take(generation,maxPageBytes)` 每次独立完整页、精确CRC/页序/BOS/续页/EOS与末包granule，输出预算不足不推进，65025字节精确零段末页。Cancel清空待输出、Reset换代/serial，已交付页不可撤回；Finish仅代表EOS已返回非磁盘成功或网络ACK。官方严格零诊断，4项增量和4项公共各Source/WBC/Native通过；原合成已编码Opus四包精确366字节独立参考，元数据可播放1440采样。不是PCM→Opus、文件/网络、硬件或实时。
+
+## v0.6.0 源码验收
+
+官方Wang1.0.11 Mac ARM64 CWANG=0 严格零诊断，20份测试各Source VM、WBC、Native全64/64（真实执行192项，无跳过或不支持）。新增PCM24 FLAC固定constant/verbatim编码与变块16/24位解码、Q31转换与线性流式预览、固定带限批量转换、所有者录制采样时钟和独立授权混音、IMA WAVE解码/G.711原始压扩及已编码Ogg增量封装。不覆盖Opus音频编解码、通用外部编解码替代、物理录音播放、网络或实时性能，保留上述独立合成对照及明确差异。v0.5.0不可变。

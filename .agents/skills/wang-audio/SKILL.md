@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.5.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.6.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -68,3 +68,5 @@ Development `DecodeFlac24` and `DecodeFlac24Window` admit signed PCM24 fixed/var
 `DecodeImaAdpcmWavQ31` bounded IMA WAVE mono/stereo with exact fact trim; `DecodeG711Q31`/`EncodeG711Q31` raw two laws 8k mono caller profile, explicit Q31 toward-zero PCM16 conversion and near-zero μ-law convention. All256 decodes each law exact external dev comparator, A-law14/14 and μ-law13/14 edge encode (−1 maps negative zero). Actual 4 codec+2 public tests each three modes. No external runtime, device, RTP or realtime.
 
 `NewOggIncrementalMux`: bounded owner-local Offer/Take one packet/one complete page, exact cumulative caps, CRC/sequence/granule/BOS/EOS/zero-lace, cancel/reset and stale generation. Caller owns sink durability; no codec DSP or socket. Actual4 incremental+4 public each three modes, independent known 366B synthetic wire.
+
+- v0.6.0 exact official Mac ARM64 stock0 source strict zero, all20 files/64 cases each Source/WBC/native. Keep capture sample-clock/generation consent separate from devices and encoded packet mux separate from codec DSP; no general FFmpeg replacement or realtime assertion.
