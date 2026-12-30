@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.12.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.13.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -138,3 +138,5 @@ Additive FIR development: existing batch/stream explicit 8/12/16k→48k ratios6/
 - v0.12.0 exact aggregate stock Wang1.0.11 Mac ARM64 CWANG=0 strict510/29 zero,70 files154 each Source/WBC/native (462 actual),97 src/test unchanged with manifest/toolchain/lock, no skip/fail/unsupported. Explicit three additive FIR profiles and independent caller-supplied numerical SILK reference playback48k only; no provenance authentication/decoder transaction/standard Opus/bitexact/full codec/device/quality/realtime. Prior stable0.11 unchanged. Aggregate `abb939b73cbdc8249aac5f1ee16778df9d154b5477a6dfc6c6126fa64f642ed0`; exact installed consumer separate.
 
 Known-final PCM16 sequential RIFF/RF64 writer development via NewWavPcm16Writer: shared classic fmt/header authority old batch PCM+float unchanged, RF64 ds64 first/sentinels and checked logical1TiB payload, explicit mode, ≤1MiB Q31 input/≤512KiB detached output, one header/payload lease + exact owner epoch/token/full byte Ack, no sink proof/replay/rollback, exact Finish. Independent tiny complete split wires and virtual header-only RIFF/4GiB/1TiB, actual3+public1+old8 each3 strict112/4 and535/31 zero. No RF64 reader/unknown final length/seek/device/physical/huge actual/realtime, v0.12 immutable.
+
+- v0.13.0 aggregate official Wang1.0.11 Mac ARM64 CWANG=0 strict535/31 zero,72 files158 each Source/WBC/native (474 actual), exact101 source/test/manifest/toolchain/lock unchanged. Known-final explicit sequential PCM16 RIFF/RF64 caller leases and shared old batch header, checked virtual1TiB header only, no direct sink/proof/rollback, unknown length/seek/reader/huge actual/device/realtime. Prior0.12 immutable. Aggregate `22fcc967fe18cf0645d528698a8ddfc100cafe776279532c692825f86ea1f3b0`; independent exact installed consumer separate.
