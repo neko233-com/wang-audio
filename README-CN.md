@@ -38,3 +38,11 @@ CWANG=0 wang test --native tests/*.test.wang
 官方 Wang 1.0.11 Mac ARM64 `CWANG=0` 最终 FLAC 所有权检查通过；4 项解码/编码/完整性测试 Source VM/WBC/Native 各 4/4，公共入口适配各 1/1；包含独立完整文件字节核验、两个帧及末短帧、窗口和错误摘要拒绝。非真实硬件、流式或其他平台认证。
 
 独立 `scripts/FlacRiceReference.py` 合成 fixed/Rice 两种方法、所有预测阶数、escape 分区、以及 CRC 合法但残差/填充非法样例。macOS afconvert 文件独立解码六份正例（两种 Rice 方法、0–4 阶预测），每份16帧双声道 PCM 完全一致。官方 Wang1.0.11 Mac ARM64 stock0 所有权严格检查通过，9项 codec 测试 Source VM/WBC/Native 各9/9；v0.3.0 集成全部17项各17/17（WAV6、FLAC9、公共入口2），含 CRC 合法但分区样本数等于预测阶数的规范拒绝。仅合成有界子集；非通用压缩、硬件或性能认证。
+
+## Ogg 容器 / Opus 包封装
+
+`DemuxOgg` 校验有界完整单逻辑流、CRC32、串号/页序、BOS/EOS、lacing 与跨页包。双遍校验后分配精确私有索引与交错包字节，`PacketAt` 返回独立副本与起止页；页末包附有效 granule。输入/载荷64 MiB、页16384、包65536、单包1 MiB 硬上限及调用方预算。拒绝串接、多路流、未完成/损坏页，无部分输出。
+
+`OpusPacketDuration48k` 验证 TOC/CBR/VBR/填充/包长/120ms 上限并返回48k采样帧时长，不是音频解码。`InspectOggOpus` 校验 canonical mapping0 单/双声道 OpusHead v1、UTF8 tags、累计 granule、pre-skip 与末包 trimming，只返回元数据；不支持 PCM DSP、PLC/FEC、多路、硬件或实时能力。
+
+独立已安装开发对照工具对合成1440帧单声道 PCM 生成真实339B Ogg Opus 并解码精确1440帧；另独立构造静音容器解码1488帧。官方 Wang1.0.11 Mac ARM64 stock0 strict 通过，6项容器测试及1项公共入口 Source VM/WBC/Native 各7/7。无外部运行时进程、无商业音乐素材。独立实现 RFC3533/6716/7845/8251 封装，非 Opus 音频算法实现。

@@ -3,6 +3,7 @@
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
+import "Ogg.wang" as OggCodec;
 
 pub class AudioInfo {
     Ok: bool;
@@ -207,3 +208,8 @@ pub fn EncodeWavQ31(samples:bytes,rate:int32,channels:int32,bits:int32,formatCod
 pub fn EncodeFlac16(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.EncodeFlac16(samples,rate,channels,maxOutputBytes);}
 pub fn DecodeFlac16(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlac16(data,maxInputBytes,maxDecodedBytes);}
 pub fn DecodeFlac16Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlac16Window(data,firstFrame,frameCount,maxInputBytes,maxDecodedBytes,maxWindowBytes);}
+
+// Container/packet framing only, no codec DSP or external executable.
+pub fn DemuxOgg(raw:bytes,maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32)->OggCodec.OggStream{return OggCodec.DemuxOgg(raw,maxInputBytes,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes);}
+pub fn OpusPacketDuration48k(data:bytes)->int32{return OggCodec.OpusPacketDuration48k(data);}
+pub fn InspectOggOpus(raw:bytes,maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32,maxDecodedSamples48k:int64)->OggCodec.OpusStreamInfo{return OggCodec.InspectOggOpus(raw,maxInputBytes,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes,maxDecodedSamples48k);}

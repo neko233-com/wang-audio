@@ -1,0 +1,185 @@
+// Independent Ogg framing (RFC 3533), one bounded logical stream only.
+// No codec DSP, network, external executable, or chained/multiplexed fallback.
+import Binary;
+import Utf8;
+
+fn xor32(table:bytes,a:int64,b:int64)->int64{
+    var x=a;var y=b;var place:int64=1;var result:int64=0;
+    while(x>0&&y>0){const i=(x%16*16+y%16) as int32;result+=(table[i] as int64)*place;x/=16;y/=16;place*=16;}
+    return result+(x+y)*place;
+}
+fn pageCrc(raw:bytes,start:int32,end:int32,xorTable:bytes,crcTable:bytes)->int64{
+    var state:int64=0;
+    for i in start..end{
+        var octet=raw[i] as int64;if(i-start>=22&&i-start<26){octet=0;}
+        const index=xor32(xorTable,state/16777216,octet) as int32;
+        state=xor32(xorTable,state%16777216*256,Binary.read_le(crcTable,index*4,4));
+    }
+    return state;
+}
+fn granule(raw:bytes,at:int32)->int64{
+    const lo=Binary.read_le(raw,at,4);const hi=Binary.read_le(raw,at+4,4);
+    if(lo==4294967295&&hi==4294967295){return -1;}
+    if(hi>2147483647){return -2;}
+    return hi*4294967296+lo;
+}
+pub class OggPacket{
+    Ok:bool;Data:bytes;StartPage:int32;EndPage:int32;Granule:int64;EndOfStream:bool;
+}
+fn emptyPacket()->OggPacket{return new OggPacket{Ok:false,Data:Bytes.New(0),StartPage:0,EndPage:0,Granule:-1,EndOfStream:false};}
+pub class OggStream{
+    readonly Ok:bool;readonly Serial:int64;readonly PacketCount:int32;readonly LastGranule:int64;
+    private payload:bytes;private index:bytes;
+    pub fn PacketAt(i:int32)->OggPacket{
+        if(!self.Ok||i<0||i>=self.PacketCount||i>=self.index.Len()/28){return emptyPacket();}
+        const at=i*28;const off=Binary.read_le(self.index,at,4);const size=Binary.read_le(self.index,at+4,4);
+        if(off>self.payload.Len() as int64||size>self.payload.Len() as int64-off){return emptyPacket();}
+        const bytesOut=self.payload.Slice(off as int32,(off+size) as int32);
+        return new OggPacket{Ok:true,Data:bytesOut,StartPage:Binary.read_le(self.index,at+8,4) as int32,EndPage:Binary.read_le(self.index,at+12,4) as int32,Granule:Binary.read_signed_le(self.index,at+16,8),EndOfStream:Binary.read_le(self.index,at+24,4)==1};
+    }
+}
+fn rejected()->OggStream{return new OggStream{Ok:false,Serial:0,PacketCount:0,LastGranule:-1,payload:Bytes.New(0),index:Bytes.New(0)};}
+class WalkResult{Ok:bool;Serial:int64;Packets:int32;Payload:int32;LastGranule:int64;}
+fn badWalk()->WalkResult{return new WalkResult{Ok:false,Serial:0,Packets:0,Payload:0,LastGranule:-1};}
+fn walk(raw:bytes,out:bytes,index:bytes,emit:bool,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32)->WalkResult{
+    const xorTable=Crypto.HexDecodeBytes("000102030405060708090a0b0c0d0e0f010003020504070609080b0a0d0c0f0e02030001060704050a0b08090e0f0c0d03020100070605040b0a09080f0e0d0c04050607000102030c0d0e0f08090a0b05040706010003020d0c0f0e09080b0a06070405020300010e0f0c0d0a0b080907060504030201000f0e0d0c0b0a090808090a0b0c0d0e0f000102030405060709080b0a0d0c0f0e01000302050407060a0b08090e0f0c0d02030001060704050b0a09080f0e0d0c03020100070605040c0d0e0f08090a0b04050607000102030d0c0f0e09080b0a05040706010003020e0f0c0d0a0b080906070405020300010f0e0d0c0b0a09080706050403020100");
+    const crcTable=Crypto.HexDecodeBytes("00000000b71dc1046e3b8209d926430ddc7604136b6bc517b24d861a0550471eb8ed08260ff0c922d6d68a2f61cb4b2b649b0c35d386cd310aa08e3cbdbd4f3870db114cc7c6d0481ee09345a9fd5241acad155f1bb0d45bc2969756758b5652c836196a7f2bd86ea60d9b6311105a6714401d79a35ddc7d7a7b9f70cd665e74e0b6239857abe29c8e8da191399060953cc0278b8bdde68f52fba582e5e66486585b2bbeef46eaba3660a9b7817d68b3842d2fad3330eea9ea16ada45d0b6ca0906d32d42770f3d0fe56b0dd494b71d94c1b36c7fb06f7c32220b4ce953d75ca28803af29f9dfbf646bbb8fbf1a679fff4f63ee143ebffe59acdbce82dd07dec77708634c06d4730194b043dae56c539ab0682271c1b4323c53d002e7220c12acf9d8e1278804f16a1a60c1b16bbcd1f13eb8a01a4f64b057dd00808cacdc90c07ab9778b0b6567c69901571de8dd475dbdd936b6cc0526fb5e6116202fbd066bf469f5e085b5e5ad17d1d576660dc5363309b4dd42d5a490d0b1944ba16d84097c6a5ac20db64a8f9fd27a54ee0e6a14bb0a1bffcad60bb258b23b69296e2b22f2bad8a98366c8e41102f83f60dee87f35da9994440689d9d662b902a7bea94e71db4e0500075e4892636e93e3bf7ed3b6bb0f38c7671f7555032fae24df3fe5ff0bcc6e8ed7dc231cb3ecf86d6ffcb8386b8d5349b79d1edbd3adc5aa0fbd8eee00c6959fdcd6d80db8e6037c64f643296087a858bc97e5cad8a73ebb04b77560d044fe110c54b383686468f2b47428a7b005c3d66c158e4408255535d43519e3b1d252926dc21f0009f2c471d5e28424d1936f550d8322c769b3f9b6b5a3b26d6150391cbd40748ed970afff0560efaa011104dbdd014949b93192386521d0e562ff1b94beef5606dadf8d7706cfcd2202be2653deae6bc1ba9eb0b0668efb6bb27d701a6e6d3d880a5de6f9d64da6acd23c4ddd0e2c004f6a1cdb3eb60c97e8d3ebdc990ffb910b6bcb4a7ab7db0a2fb3aae15e6fbaaccc0b8a77bdd79a3c660369b717df79fa85bb4921f4675961a163288ad0bf38c742db081c330718599908a5d2e8d4b59f7ab085440b6c95045e68e4ef2fb4f4a2bdd0c479cc0cd43217d827b9660437f4f460072f85bc176fd0b86684a16476c93300461242dc565e94b9b115e565a1587701918306dd81c353d9f0282205e065b061d0bec1bdc0f51a69337e6bb52333f9d113e8880d03a8dd097243acd5620e3eb152d54f6d4297926a9c5ce3b68c1171d2bcca000eac8a550add6124d6cd2cb6b2fdf7c76eedbc1cba1e376d660e7aff023ea18ede2ee1dbda5f0aaa064f4738627f9c49be6fd09fdb889bee0798d67c63a80d0dbfb84d58bbc9a62967d9ebbb03e930cadff97b110b0af060d71abdf2b32a66836f3a26d66b4bcda7b75b8035d36b5b440f7b1");
+    const total=raw.Len();var pos:int32=0;var pages:int32=0;var packets:int32=0;var serial:int64=0;var payload:int32=0;
+    var pending:int32=0;var packetPage:int32=0;var lastGranule:int64=-1;var ended:bool=false;
+    while(pos<total){
+        if(ended||pages>=maxPages||pos>total-27||Binary.read_le(raw,pos,4)!=0x5367674f||raw[pos+4] as int32!=0){return badWalk();}
+        const flags=raw[pos+5] as int32;if(flags>7){return badWalk();}
+        const continued=flags%2==1;const bos=flags/2%2==1;const eos=flags/4==1;
+        const pageGranule=granule(raw,pos+6);if(pageGranule< -1){return badWalk();}
+        const stream=Binary.read_le(raw,pos+14,4);const sequence=Binary.read_le(raw,pos+18,4);
+        if(pages==0){if(!bos||continued||sequence!=0){return badWalk();}serial=stream;}
+        else if(bos||stream!=serial||sequence!=pages as int64||continued!=(pending>0)){return badWalk();}
+        const laces=raw[pos+26] as int32;const tableStart=pos+27;
+        if(laces>total-tableStart){return badWalk();}
+        var pageBytes:int32=0;for j in 0..laces{pageBytes+=raw[tableStart+j] as int32;}
+        const body=tableStart+laces;if(pageBytes>total-body||pageBytes>maxPayloadBytes-payload){return badWalk();}
+        const end=body+pageBytes;
+        if(Binary.read_le(raw,pos+22,4)!=pageCrc(raw,pos,end,xorTable,crcTable)){return badWalk();}
+        if(emit){if(payload>out.Len()-pageBytes){return badWalk();}Binary.copy(out,payload,raw,body,pageBytes);}
+        const before=packets;
+        for j in 0..laces{
+            const size=raw[tableStart+j] as int32;if(pending==0){packetPage=pages;}
+            if(size>maxPacketBytes-pending){return badWalk();}pending+=size;payload+=size;
+            if(size<255){
+                if(packets>=maxPackets){return badWalk();}
+                if(emit){const at=packets*28;if(at>index.Len()-28){return badWalk();}
+                    Binary.write_le(index,at,4,(payload-pending) as int64);Binary.write_le(index,at+4,4,pending as int64);Binary.write_le(index,at+8,4,packetPage as int64);Binary.write_le(index,at+12,4,pages as int64);Binary.write_signed_le(index,at+16,8,-1);
+                }
+                packets+=1;pending=0;
+            }
+        }
+        if(packets==before){if(pageGranule!=-1||eos){return badWalk();}}
+        else{
+            if(pageGranule<0||pageGranule<lastGranule){return badWalk();}lastGranule=pageGranule;
+            if(emit){const at=(packets-1)*28;Binary.write_signed_le(index,at+16,8,pageGranule);if(eos){Binary.write_le(index,at+24,4,1);}}
+        }
+        if(pages==0&&(packets!=1||pending!=0)){return badWalk();}
+        if(eos&&pending!=0){return badWalk();}ended=eos;pos=end;pages+=1;
+    }
+    if(!ended||pending!=0||packets<1||payload>maxPayloadBytes){return badWalk();}
+    return new WalkResult{Ok:true,Serial:serial,Packets:packets,Payload:payload,LastGranule:lastGranule};
+}
+// Two-pass complete input validation and exactly sized owned packet/index
+// storage. Limits are independent; no per-packet object allocation at parse.
+pub fn DemuxOgg(raw:bytes,maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32)->OggStream{
+    if(raw.Len()<28||raw.Len()>maxInputBytes||raw.Len()>67108864||maxPages<1||maxPages>16384||maxPackets<1||maxPackets>65536||maxPacketBytes<1||maxPacketBytes>1048576||maxPayloadBytes<0||maxPayloadBytes>67108864){return rejected();}
+    const p=walk(raw,Bytes.New(0),Bytes.New(0),false,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes);if(!p.Ok){return rejected();}
+    const payload=Bytes.New(p.Payload);const index=Bytes.New(p.Packets*28);
+    const q=walk(raw,payload,index,true,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes);
+    if(!q.Ok||q.Serial!=p.Serial||q.Packets!=p.Packets||q.Payload!=p.Payload||q.LastGranule!=p.LastGranule){return rejected();}
+    return new OggStream{Ok:true,Serial:p.Serial,PacketCount:p.Packets,LastGranule:p.LastGranule,payload:payload,index:index};
+}
+
+class OpusLength{Ok:bool;Size:int32;At:int32;}
+fn badOpusLength()->OpusLength{return new OpusLength{Ok:false,Size:0,At:0};}
+fn opusLength(data:bytes,at:int32,end:int32)->OpusLength{
+    if(at>=end){return badOpusLength();}const a=data[at] as int32;
+    if(a<252){return new OpusLength{Ok:true,Size:a,At:at+1};}
+    if(at+1>=end){return badOpusLength();}return new OpusLength{Ok:true,Size:a+4*(data[at+1] as int32),At:at+2};
+}
+fn frameSamples(config:int32)->int32{
+    if(config<12){const n=config%4;if(n==0){return 480;}if(n==1){return 960;}if(n==2){return 1920;}return 2880;}
+    if(config<16){if(config%2==0){return 480;}return 960;}
+    const n=config%4;if(n==0){return 120;}if(n==1){return 240;}if(n==2){return 480;}return 960;
+}
+// RFC6716 framing, not content decode. Returns exact duration in 48 kHz
+// samples for a structurally valid single Opus packet, zero on refusal.
+pub fn OpusPacketDuration48k(data:bytes)->int32{
+    const n=data.Len();if(n<1||n>65535){return 0;}
+    const toc=data[0] as int32;const per=frameSamples(toc/8);const code=toc%4;
+    if(code==0){if(n-1>1275){return 0;}return per;}
+    if(code==1){if((n-1)%2!=0||(n-1)/2>1275){return 0;}return 2*per;}
+    if(code==2){const first=opusLength(data,1,n);if(!first.Ok||first.Size>n-first.At||n-first.At-first.Size>1275){return 0;}return 2*per;}
+    if(n<2){return 0;}
+    const flags=data[1] as int32;const count=flags%64;const padded=flags/64%2==1;const vbr=flags/128==1;
+    if(count<1||count>48||count*per>5760){return 0;}
+    var at:int32=2;var end=n;
+    if(padded){
+        var padding:int32=0;var last:int32=255;
+        while(last==255){
+            if(at>=end){return 0;}last=data[at] as int32;at+=1;var add=last;if(last==255){add=254;}
+            if(add>end-at-padding){return 0;}padding+=add;
+        }
+        end-=padding;if(at>end){return 0;}
+    }
+    if(vbr){
+        var totalSize:int32=0;
+        for i in 0..count-1{
+            const l=opusLength(data,at,end);if(!l.Ok||l.Size>1275){return 0;}at=l.At;
+            if(l.Size>end-at-totalSize){return 0;}totalSize+=l.Size;
+        }
+        if(end-at-totalSize<0||end-at-totalSize>1275){return 0;}
+    }else{if((end-at)%count!=0||(end-at)/count>1275){return 0;}}
+    return count*per;
+}
+fn opusTags(data:bytes)->bool{
+    if(data.Len()<16||data.Len()>65536||Binary.read_le(data,0,4)!=0x7375704f||Binary.read_le(data,4,4)!=0x73676154){return false;}
+    const vendor=Binary.read_le(data,8,4);if(vendor>4096||vendor>data.Len() as int64-16){return false;}
+    const endVendor=12+vendor as int32;if(Utf8.first_error(data.Slice(12,endVendor))>=0){return false;}
+    const comments=Binary.read_le(data,endVendor,4);if(comments>128){return false;}var pos=endVendor+4;const commentCount=comments as int32;
+    for i in 0..commentCount{
+        if(pos>data.Len()-4){return false;}const size=Binary.read_le(data,pos,4);pos+=4;
+        if(size>4096||size>data.Len() as int64-pos as int64){return false;}
+        if(Utf8.first_error(data.Slice(pos,pos+size as int32))>=0){return false;}pos+=size as int32;
+    }
+    // This bounded profile permits zero padding only after the comments.
+    for i in pos..data.Len(){if(data[i] as int32!=0){return false;}}
+    return true;
+}
+pub class OpusStreamInfo{
+    Ok:bool;Channels:int32;PreSkip:int32;InputRate:int64;GainQ8:int32;AudioPackets:int32;
+    DecodedSamples48k:int64;FinalGranule:int64;PlayableSamples48k:int64;
+}
+fn badOpus()->OpusStreamInfo{return new OpusStreamInfo{Ok:false,Channels:0,PreSkip:0,InputRate:0,GainQ8:0,AudioPackets:0,DecodedSamples48k:0,FinalGranule:0,PlayableSamples48k:0};}
+// Canonical no-initial-offset Ogg Opus mapping family 0 mono/stereo, one stream.
+// Header/tag packets finish separate pages. Granules must agree with exact
+// packet durations except allowed final trimming; no PCM decode is implied.
+pub fn InspectOggOpus(raw:bytes,maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32,maxDecodedSamples48k:int64)->OpusStreamInfo{
+    if(maxDecodedSamples48k<1){return badOpus();}
+    const ogg=DemuxOgg(raw,maxInputBytes,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes);
+    if(!ogg.Ok||ogg.PacketCount<3){return badOpus();}
+    const head=ogg.PacketAt(0);const tags=ogg.PacketAt(1);
+    if(!head.Ok||!tags.Ok||head.StartPage!=0||head.EndPage!=0||head.Granule!=0||head.Data.Len()!=19||tags.Granule!=0||tags.StartPage<1||!opusTags(tags.Data)){return badOpus();}
+    if(Binary.read_le(head.Data,0,4)!=0x7375704f||Binary.read_le(head.Data,4,4)!=0x64616548||head.Data[8] as int32!=1||head.Data[18] as int32!=0){return badOpus();}
+    const channels=head.Data[9] as int32;if(channels<1||channels>2){return badOpus();}
+    const preSkip=Binary.read_le(head.Data,10,2) as int32;const inputRate=Binary.read_le(head.Data,12,4);const gain=Binary.read_signed_le(head.Data,16,2) as int32;
+    var decoded:int64=0;var previousGranule:int64=0;var audioPackets:int32=0;
+    for i in 2..ogg.PacketCount{
+        const packet=ogg.PacketAt(i);if(!packet.Ok||packet.StartPage<=tags.EndPage){return badOpus();}
+        const duration=OpusPacketDuration48k(packet.Data);
+        if(duration==0||duration as int64>maxDecodedSamples48k-decoded){return badOpus();}
+        decoded+=duration as int64;audioPackets+=1;
+        if(packet.Granule>=0){
+            if(packet.EndOfStream){if(i!=ogg.PacketCount-1||packet.Granule<previousGranule||packet.Granule>decoded||decoded-packet.Granule>duration as int64){return badOpus();}}
+            else if(packet.Granule!=decoded){return badOpus();}
+            previousGranule=packet.Granule;
+        }
+    }
+    if(ogg.LastGranule!=previousGranule||ogg.LastGranule<preSkip as int64){return badOpus();}
+    return new OpusStreamInfo{Ok:true,Channels:channels,PreSkip:preSkip,InputRate:inputRate,GainQ8:gain,AudioPackets:audioPackets,DecodedSamples48k:decoded,FinalGranule:ogg.LastGranule,PlayableSamples48k:ogg.LastGranule-preSkip as int64};
+}

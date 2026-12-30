@@ -19,3 +19,5 @@
 
 - FLAC entry functions delegate `src/Flac.wang`; PCM16 fixed independent constant/verbatim encode; decode additionally fixed predictor0–4 Rice4/5 only. Never bypass CRC/MD5 or silently accept unsupported subframes. `Md5Present` differs from independently `Md5Verified`. `scripts/FlacReference.py` synthetic format oracle; no runtime subprocess.
 - Rice parser uses `FlacBits` bounded bit cursor, exact residual/predictor bounds, zero alignment padding and all existing CRC/MD5 controls. Never expand unsupported subframes through an untyped fallback.
+
+- Ogg/Opus `DemuxOgg`,`OpusPacketDuration48k`,`InspectOggOpus` only container/framing/timeline. Do not claim decoded audio, real-time, network or external runtime. Preserve exact CRC/continuation/granule/packet bounds; independent synthetic dev oracle `scripts/OggReference.py`.
