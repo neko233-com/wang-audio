@@ -66,3 +66,5 @@ Development `DecodeFlac24` and `DecodeFlac24Window` admit signed PCM24 fixed/var
 `EncodeFlac24` exact signed24 Q31 and fixed constant/verbatim frames, official 15 codec+5 public tests each Source/WBC/native, independently exact synthetic 72B and developer-only decode30B. No predictor encoder, runtime subprocess or hardware.
 
 `DecodeImaAdpcmWavQ31` bounded IMA WAVE mono/stereo with exact fact trim; `DecodeG711Q31`/`EncodeG711Q31` raw two laws 8k mono caller profile, explicit Q31 toward-zero PCM16 conversion and near-zero μ-law convention. All256 decodes each law exact external dev comparator, A-law14/14 and μ-law13/14 edge encode (−1 maps negative zero). Actual 4 codec+2 public tests each three modes. No external runtime, device, RTP or realtime.
+
+`NewOggIncrementalMux`: bounded owner-local Offer/Take one packet/one complete page, exact cumulative caps, CRC/sequence/granule/BOS/EOS/zero-lace, cancel/reset and stale generation. Caller owns sink durability; no codec DSP or socket. Actual4 incremental+4 public each three modes, independent known 366B synthetic wire.

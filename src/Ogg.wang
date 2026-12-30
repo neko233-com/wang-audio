@@ -314,3 +314,58 @@ pub fn NewOggIncrementalDemux(maxInputBytes:int32,maxPages:int32,maxPackets:int3
     var cap:int32=0;var gen:int64=0;if(ok){cap=maxPacketBytes;gen=1;}
     return new OggIncrementalDemux{pending:Bytes.New(cap),pendingCount:0,pendingPage:0,pages:0,packets:0,payloadBytes:0,inputBytes:0,serial:0,lastGranule:-1,ended:false,cancelled:!ok,generation:gen,maxPages:maxPages,maxPackets:maxPackets,maxPacketBytes:maxPacketBytes,maxPayloadBytes:maxPayloadBytes,maxInputBytes:maxInputBytes,xorLookup:xorNibbles(),crcLookup:crcWords()};
 }
+
+// Owner-local page-at-a-time Ogg mux. Offer copies one complete already
+// encoded packet, preflights every page and cumulative limit, then Take
+// returns independently owned complete pages. No file/socket/codec DSP.
+pub class OggMuxPage{Ok:bool;Data:bytes;Sequence:int32;PacketDone:bool;EndOfStream:bool;Generation:int64;}
+fn noMuxPage(generation:int64)->OggMuxPage{return new OggMuxPage{Ok:false,Data:Bytes.New(0),Sequence:0,PacketDone:false,EndOfStream:false,Generation:generation};}
+pub class OggIncrementalMux{
+    private serial:int64;private maxOutput:int32;private maxPages:int32;private maxPackets:int32;private maxPacketBytes:int32;
+    private generation:int64;private cancelled:bool;private ended:bool;private pending:bool;private terminal:bool;
+    private packet:bytes;private packetBytes:int32;private packetGranule:int64;private laceAt:int32;private dataAt:int32;
+    private pages:int32;private packets:int32;private bytesEmitted:int64;private previousGranule:int64;private xorLookup:bytes;private crcLookup:bytes;
+    pub fn Generation()->int64{return self.generation;}
+    pub fn Ready()->bool{return !self.cancelled&&self.pending;}
+    pub fn Finish()->bool{return !self.cancelled&&self.ended&&!self.pending;}
+    pub fn PagesEmitted()->int32{return self.pages;}
+    pub fn PacketsEmitted()->int32{return self.packets;}
+    pub fn BytesEmitted()->int64{return self.bytesEmitted;}
+    pub fn Offer(expectedGeneration:int64,data:bytes,granuleValue:int64,endOfStream:bool)->bool{
+        if(self.generation==0||expectedGeneration!=self.generation||self.cancelled||self.ended||self.pending||self.packets>=self.maxPackets||granuleValue<0||granuleValue<self.previousGranule){return false;}
+        const n=data.Len();if(n>self.maxPacketBytes){return false;}
+        const laces=n/255+1;const pageCount=(laces+254)/255;
+        if((self.pages==0&&pageCount!=1)||pageCount>self.maxPages-self.pages){return false;}
+        const total=n as int64+laces as int64+27*pageCount as int64;
+        if(total>self.maxOutput as int64-self.bytesEmitted){return false;}
+        if(!Binary.copy(self.packet,0,data,0,n)){return false;}
+        self.pending=true;self.terminal=endOfStream;self.packetBytes=n;self.packetGranule=granuleValue;self.laceAt=0;self.dataAt=0;return true;
+    }
+    pub fn Take(expectedGeneration:int64,maxPageBytes:int32)->OggMuxPage{
+        if(expectedGeneration!=self.generation||!self.Ready()||maxPageBytes<28){return noMuxPage(self.generation);}
+        const full=self.packetBytes/255;const tail=self.packetBytes%255;const count=full+1;
+        var laces=count-self.laceAt;if(laces>255){laces=255;}const last=self.laceAt+laces==count;
+        var size=laces*255;if(last){size-=255-tail;}const total=27+laces+size;
+        if(total>maxPageBytes||size>self.packetBytes-self.dataAt||self.pages>=self.maxPages||total as int64>self.maxOutput as int64-self.bytesEmitted){return noMuxPage(self.generation);}
+        const out=Bytes.New(total);var flags:int32=0;if(self.pages==0){flags+=2;}if(self.laceAt>0){flags+=1;}const eos=last&&self.terminal;if(eos){flags+=4;}
+        var g:int64=-1;if(last){g=self.packetGranule;}
+        Binary.write_le(out,0,4,0x5367674f);out[5]=flags;Binary.write_signed_le(out,6,8,g);Binary.write_le(out,14,4,self.serial);Binary.write_le(out,18,4,self.pages as int64);out[26]=laces;
+        for j in 0..laces{var value:int32=255;if(self.laceAt+j==full){value=tail;}out[27+j]=value;}
+        if(!Binary.copy(out,27+laces,self.packet,self.dataAt,size)){return noMuxPage(self.generation);}
+        Binary.write_le(out,22,4,pageCrc(out,0,total,self.xorLookup,self.crcLookup));const sequence=self.pages;
+        // This returned page is a committed byte boundary, not sink ack.
+        self.pages+=1;self.bytesEmitted+=total as int64;self.laceAt+=laces;self.dataAt+=size;
+        if(last){for j in 0..self.packetBytes{self.packet[j]=0;}self.previousGranule=self.packetGranule;self.packets+=1;self.pending=false;self.packetBytes=0;self.laceAt=0;self.dataAt=0;self.ended=eos;}
+        return new OggMuxPage{Ok:true,Data:out,Sequence:sequence,PacketDone:last,EndOfStream:eos,Generation:self.generation};
+    }
+    pub fn Cancel(){for i in 0..self.packetBytes{self.packet[i]=0;}self.pending=false;self.packetBytes=0;self.laceAt=0;self.dataAt=0;self.cancelled=true;}
+    pub fn Reset(serial:int64)->bool{
+        if(self.generation==0||self.generation==9223372036854775807||serial<0||serial>4294967295){return false;}
+        self.Cancel();self.generation+=1;self.serial=serial;self.cancelled=false;self.ended=false;self.terminal=false;self.pages=0;self.packets=0;self.bytesEmitted=0;self.previousGranule=-1;self.packetGranule=0;return true;
+    }
+}
+pub fn NewOggIncrementalMux(serial:int64,maxOutputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32)->OggIncrementalMux{
+    const ok=serial>=0&&serial<=4294967295&&maxOutputBytes>=28&&maxOutputBytes<=67108864&&maxPages>=1&&maxPages<=16384&&maxPackets>=1&&maxPackets<=65536&&maxPacketBytes>=1&&maxPacketBytes<=1048576;
+    var cap:int32=0;var gen:int64=0;if(ok){cap=maxPacketBytes;gen=1;}
+    return new OggIncrementalMux{serial:serial,maxOutput:maxOutputBytes,maxPages:maxPages,maxPackets:maxPackets,maxPacketBytes:maxPacketBytes,generation:gen,cancelled:!ok,ended:false,pending:false,terminal:false,packet:Bytes.New(cap),packetBytes:0,packetGranule:0,laceAt:0,dataAt:0,pages:0,packets:0,bytesEmitted:0,previousGranule:-1,xorLookup:xorNibbles(),crcLookup:crcWords()};
+}

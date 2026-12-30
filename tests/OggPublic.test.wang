@@ -22,3 +22,8 @@ fn PublicIncrementalContainerGeneration(){
     const next=a.Feed(1,e.Data,first.Consumed,e.Data.Len()-first.Consumed);Assert(next.Ok);Assert(next.Ready);const tail=d.FeedPage(1,a.Take(1));Assert(tail.Ok);AssertEq(tail.PacketAt(0).Granule,5);Assert(tail.PacketAt(0).EndOfStream);Assert(d.Finish());
     Assert(a.Reset());Assert(d.Reset());Assert(!a.Feed(1,e.Data,0,e.Data.Len()).Ok);Assert(!d.FeedPage(1,e.Data).Ok);
 }
+
+@Test
+fn PublicIncrementalMuxExactLifecycle(){
+ const packets:[bytes]=[Crypto.HexDecodeBytes("0102"),Bytes.New(0)];const granules:[int64]=[0,10];const batch=Audio.MuxOgg(packets,granules,7,128,2);Assert(batch.Ok);const m=Audio.NewOggIncrementalMux(7,128,2,2,8);const g=m.Generation();Assert(m.Offer(g,packets.Get(0),0,false));Assert(!m.Take(g,29).Ok);const a=m.Take(g,30);Assert(a.Ok&&a.PacketDone);Assert(m.Offer(g,packets.Get(1),10,true));const b=m.Take(g,28);Assert(b.Ok&&b.EndOfStream);Assert(m.Finish());AssertEq(Crypto.HexEncode(a.Data)+Crypto.HexEncode(b.Data),Crypto.HexEncode(batch.Data));Assert(m.Reset(8));Assert(!m.Offer(g,Bytes.New(0),0,true));AssertEq(m.Generation(),2);
+}

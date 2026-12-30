@@ -34,3 +34,5 @@
 - `EncodeFlac24` exact Q31 alignment×256, fixed constant/verbatim, checked CRC and signed3-byte PCM MD5. No predictor encoder claim; independently synthetic byte oracle.
 
 - Voice: `WavAdpcm` exact complete IMA WAVE with fact trim, no encoder; `G711` raw deterministic A/μ-law 8k mono convention, no implicit resampling or RTP. Keep explicit signed16 near-zero quantization and independent decode tests, no universal encoder byte parity.
+
+- `OggIncrementalMux` owner-local copies one admitted complete encoded packet and returns detached complete physical pages. Preflight total/lacing limits before admission; no partial page, generation guard, zero-tail exact. Returned page is not sink acknowledgment; no Opus DSP/file/network/parallel claim.

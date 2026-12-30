@@ -1,0 +1,28 @@
+import "../src/Ogg.wang" as Ogg;
+@Test
+fn ExactBatchParityDetachedPageAndBackpressure(){
+ const a=Crypto.HexDecodeBytes("4f7075734865616401020304");const b=Crypto.HexDecodeBytes("112233445566778899");const z=Bytes.New(0);const bp:[bytes]=[Crypto.HexDecodeBytes("4f7075734865616401020304"),Crypto.HexDecodeBytes("112233445566778899"),Bytes.New(0)];const bt:[int64]=[0,960,960];const batch=Ogg.MuxOgg(bp,bt,123,1024,10);Assert(batch.Ok);
+ const m=Ogg.NewOggIncrementalMux(123,1024,10,3,64);const g=m.Generation();Assert(m.Offer(g,a,0,false));Assert(!m.Offer(g,b,960,false));Assert(!m.Take(g,28).Ok);AssertEq(m.PagesEmitted(),0);
+ a[0]=0;const p=m.Take(g,65307);Assert(p.Ok&&p.PacketDone&&!p.EndOfStream);AssertEq(p.Sequence,0);Assert(!m.Ready());Assert(m.Offer(g,b,960,false));const q=m.Take(g,65307);Assert(q.Ok&&q.PacketDone);AssertEq(q.Sequence,1);
+ Assert(m.Offer(g,z,960,true));const r=m.Take(g,28);Assert(r.Ok&&r.EndOfStream&&r.PacketDone);AssertEq(r.Sequence,2);Assert(m.Finish());AssertEq(m.PacketsEmitted(),3);AssertEq(m.BytesEmitted(),batch.Data.Len());AssertEq(Crypto.HexEncode(p.Data)+Crypto.HexEncode(q.Data)+Crypto.HexEncode(r.Data),Crypto.HexEncode(batch.Data));Assert(!m.Offer(g,z,960,true));
+}
+@Test
+fn Exact65025ContinuationAndPreflight(){
+ const a=Crypto.HexDecodeBytes("78");const b=Bytes.New(65025);b[65024]=91;const bp:[bytes]=[a,b];const bt:[int64]=[0,1000];const batch=Ogg.MuxOgg(bp,bt,55,70000,3);Assert(batch.Ok);
+ const m=Ogg.NewOggIncrementalMux(55,70000,3,2,65025);const g=m.Generation();Assert(!m.Offer(g,b,0,false));AssertEq(m.PagesEmitted(),0);Assert(m.Offer(g,a,0,false));const p=m.Take(g,65307);Assert(p.Ok);
+ Assert(m.Offer(g,b,1000,true));Assert(!m.Take(g,65306).Ok);AssertEq(m.PagesEmitted(),1);const q=m.Take(g,65307);Assert(q.Ok&&!q.PacketDone&&!q.EndOfStream);AssertEq(q.Data.Len(),65307);AssertEq(q.Data[5],0);AssertEq(q.Data[65306],91);Assert(!m.Finish());Assert(!m.Offer(g,a,1001,true));
+ const r=m.Take(g,28);Assert(r.Ok&&r.PacketDone&&r.EndOfStream);AssertEq(r.Data.Len(),28);AssertEq(r.Data[5],5);AssertEq(r.Data[27],0);Assert(m.Finish());const expected=Crypto.HexEncode(batch.Data);AssertEq(Crypto.HexEncode(p.Data)+Crypto.HexEncode(q.Data)+Crypto.HexEncode(r.Data),expected);
+}
+@Test
+fn CancelResetStaleAndLimitRefusal(){
+ const b=Crypto.HexDecodeBytes("0102");const m=Ogg.NewOggIncrementalMux(1,60,2,2,2);const g=m.Generation();Assert(m.Offer(g,b,1,false));const p=m.Take(g,30);Assert(p.Ok);AssertEq(m.BytesEmitted(),30);Assert(!m.Offer(g,b,0,true));Assert(m.Offer(g,b,2,true));m.Cancel();Assert(!m.Take(g,30).Ok);Assert(!m.Finish());Assert(m.Reset(2));AssertEq(m.Generation(),2);Assert(!m.Offer(g,b,1,true));Assert(m.Offer(2,b,1,true));Assert(!m.Take(g,30).Ok);Assert(m.Ready());const q=m.Take(2,30);Assert(q.Ok&&q.EndOfStream);AssertEq(q.Sequence,0);Assert(m.Finish());AssertEq(p.Data[14],1);AssertEq(q.Data[14],2);AssertEq(m.BytesEmitted(),30);
+ const fail=Ogg.NewOggIncrementalMux(1,29,1,1,2);Assert(!fail.Offer(1,b,0,true));AssertEq(fail.PagesEmitted(),0);Assert(!Ogg.NewOggIncrementalMux(-1,60,2,2,2).Offer(0,b,0,true));
+}
+
+@Test
+fn IndependentKnownEncodedOpusWire(){
+    const packets:[bytes] = [Crypto.HexDecodeBytes("4f707573486561640101380180bb0000000000"),Crypto.HexDecodeBytes("4f707573546167730c0000004c61766636332e312e313030010000001c000000656e636f6465723d4c61766336332e312e313030206c69626f707573"),Crypto.HexDecodeBytes("788116461844c190b4180375a46ff9435fe695600fbf4503b43872fcf8541d60924eb02d568ba3e2931f64c33cc89bda061e05111ad5f639a2443d03a0d536c2e1fe64f4be03ee67b9f4783e015e72b4b455e0f5d27700cb3c"),Crypto.HexDecodeBytes("789c46615581cb4f7fc21285fa6a29e2cf70fea510341d354ed37a08f3bc582197ea9327f667c0f8a28e959048a4111694bf5775ebfef913d3f8973812457506623b29705ca75fcde85a1960c33d80ae4ad0e5e75fe0")];const times:[int64] = [0,0,960,1752];
+    const m=Ogg.NewOggIncrementalMux(42,4096,4,4,1024);var actual="";
+    for i in 0..4{Assert(m.Offer(1,packets.Get(i),times.Get(i),i==3));const page=m.Take(1,65307);Assert(page.Ok&&page.PacketDone);actual+=Crypto.HexEncode(page.Data);}
+    Assert(m.Finish());AssertEq(actual,"4f676753000200000000000000002a00000000000000c9dbf75e01134f707573486561640101380180bb00000000004f676753000000000000000000002a00000001000000454eb2f4013c4f707573546167730c0000004c61766636332e312e313030010000001c000000656e636f6465723d4c61766336332e312e313030206c69626f7075734f6767530000c0030000000000002a000000020000004444fe6e0159788116461844c190b4180375a46ff9435fe695600fbf4503b43872fcf8541d60924eb02d568ba3e2931f64c33cc89bda061e05111ad5f639a2443d03a0d536c2e1fe64f4be03ee67b9f4783e015e72b4b455e0f5d27700cb3c4f6767530004d8060000000000002a00000003000000190850670156789c46615581cb4f7fc21285fa6a29e2cf70fea510341d354ed37a08f3bc582197ea9327f667c0f8a28e959048a4111694bf5775ebfef913d3f8973812457506623b29705ca75fcde85a1960c33d80ae4ad0e5e75fe0");const raw=Crypto.HexDecodeBytes(actual);const info=Ogg.InspectOggOpus(raw,4096,4,4,1024,4096,1920);Assert(info.Ok);AssertEq(info.PlayableSamples48k,1440);
+}
