@@ -110,3 +110,7 @@ CWANG=0 wang test --native tests/*.test.wang
 `EncodeImaAdpcmWavQ31` 接收有界完整单/双声道 Q31LE，向零截断为 PCM16，采用确定性贪心 IMA 半字节与独立块预测器。末块重复最后采样用于填充，fact 保留准确逻辑帧数。76字节单声道和92字节双声道 WAVE 与独立整数参考逐字节一致，维护者用 FFmpeg 对比完整填充PCM一致。不声称听感优化、其他ADPCM族、物理采集、外部运行时或实时性能。
 
 实际 Wang 1.0.11 严格所有权零诊断；4编解码器和3公开测试各通过 Source/WBC/native（每模式7项，含旧控制）。
+
+## v0.7.0 源码验收
+
+官方 Wang1.0.11 Mac ARM64 stock CWANG=0：严格所有权零诊断（315函数/13模块），24测试文件各模式 Source VM/WBC/native 74/74，共222实际执行。相较不可变 v0.6.0，新增直接 PCM16LE↔Q31LE、IMA ADPCM WAVE 编码、RFC6716 熵读取基础；不声称 Opus PCM 解码、物理采集、实时性能或外部运行时。独立安装标签消费者为单独发布验收。

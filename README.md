@@ -112,3 +112,7 @@ Official Wang 1.0.11 Mac ARM64 stock0 strict zero and 20 test files each Source 
 `EncodeImaAdpcmWavQ31` accepts complete bounded signed Q31LE mono/stereo samples; truncates toward zero to PCM16; uses deterministic greedy IMA nibbles, independently initialized block predictors and explicit block geometry. Final block repeats the last sample as padding; `fact` preserves the exact logical frame count. Synthetic 76-byte mono and 92-byte stereo WAVE images matched the independent integer reference; developer-only FFmpeg decoded the entire padded PCM exactly. No psychoacoustic tuning, other ADPCM families, capture device, external runtime process or realtime claim.
 
 Actual official Wang 1.0.11 strict ownership zero; 4 codec and 3 public tests each Source/WBC/native (7 per mode, including prior controls).
+
+## v0.7.0 source qualification
+
+Official Wang1.0.11 Mac ARM64 stock CWANG=0: strict ownership zero (315 functions/13 modules); all24 test files, 74/74 each Source VM/WBC/native (222 actual cases). Additions since immutable v0.6.0 are explicit raw PCM16LE↔Q31LE, bounded IMA ADPCM WAVE encoding and RFC6716 entropy reader only. No Opus PCM, physical capture, realtime performance or external runtime claim. Raw aggregate receipt SHA256 `efc3e8790a1922355acf7f3bafa62276bafb4da963ee7d76ede9aa3f5a0f13b6`. Independent installed tag consumer is a separate release gate.

@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.6.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.7.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -78,3 +78,5 @@ Development `NewOpusEntropyReader` RFC6716 §4.1 bounded frame and operation cou
 `EncodeImaAdpcmWavQ31` bounded deterministic greedy IMA WAVE mono/stereo accepts Q31LE, repeats last sample for final block padding and writes exact logical fact count; independent integer and developer-only padded PCM oracle. No other ADPCM family or runtime process.
 
 Actual strict ownership zero and 4 codec+3 public tests each Source/WBC/native.
+
+- v0.7.0 exact official Mac ARM64 stock0 source strict zero, all24 files/74 each Source/WBC/native. Raw PCM width conversion, deterministic IMA encoding and Opus entropy only; no Opus DSP/device/realtime claim.
