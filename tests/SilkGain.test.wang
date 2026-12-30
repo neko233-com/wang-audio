@@ -1,0 +1,21 @@
+import "../src/SilkGain.wang" as G;
+import "../src/OpusEntropy.wang" as E;
+import Binary;
+@Test
+fn ExactAll64LinearGains(){
+ const out=Bytes.New(256);for i in 0..64{Binary.write_signed_le(out,i*4,4,G.SilkGainFromLogQ16(i));}AssertEq(Crypto.HexEncode(out),"004001000078010000b80100000002000058020000c002000038030000c40300006004000020050000100600001807000040080000b0090000600b0000500d0000900f0000201200004015000020190000601d00004022000000280000002f00000037000000400000004b0000005800008067000000790000008d000000a5000000c2000000e300000008010000360100006c010000ac010000f401000048020000ac02000024030000ac0300004804000000050000e0050000e80600001008000070090000100b0000f00c0000200f0000a0110000a014000040180000a01c00004021000000270000c02d000080350000803e000000490000805500008064");AssertEq(G.SilkGainFromLogQ16(-1),-1);AssertEq(G.SilkGainFromLogQ16(64),-1);
+}
+@Test
+fn ExactIndependentDeltaAndClamp(){
+ const r0=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000"),8);const p0=G.DecodeSilkGains(r0,0,10,0,false,-1);Assert(p0.Ok);AssertEq(p0.IndependentFirst,true);AssertEq(p0.FinalLogGain,0);AssertEq(Crypto.HexEncode(p0.LogIndices),"0000");AssertEq(Crypto.HexEncode(p0.GainsQ16),"0040010000400100");AssertEq(r0.Range(),201326592);AssertEq(r0.Value(),201326591);AssertEq(r0.TellEighthBits(),100);
+ const r1=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000"),8);const p1=G.DecodeSilkGains(r1,0,20,0,false,63);Assert(p1.Ok);AssertEq(p1.IndependentFirst,true);AssertEq(p1.FinalLogGain,35);AssertEq(Crypto.HexEncode(p1.LogIndices),"2f2b2723");AssertEq(Crypto.HexEncode(p1.GainsQ16),"00001008000048040000480200003601");AssertEq(r1.Range(),28311552);AssertEq(r1.Value(),28311551);AssertEq(r1.TellEighthBits(),186);
+ const r2=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p2=G.DecodeSilkGains(r2,2,20,0,false,-1);Assert(p2.Ok);AssertEq(p2.IndependentFirst,true);AssertEq(p2.FinalLogGain,63);AssertEq(Crypto.HexEncode(p2.LogIndices),"3f3f3f3f");AssertEq(Crypto.HexEncode(p2.GainsQ16),"00008064000080640000806400008064");AssertEq(r2.Range(),536870912);AssertEq(r2.Value(),0);AssertEq(r2.TellEighthBits(),280);
+ const r3=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("12ab34cd56ef7890"),8);const p3=G.DecodeSilkGains(r3,1,20,1,true,8);Assert(p3.Ok);AssertEq(p3.IndependentFirst,false);AssertEq(p3.FinalLogGain,40);AssertEq(Crypto.HexEncode(p3.LogIndices),"06062828");AssertEq(Crypto.HexEncode(p3.GainsQ16),"00380300003803000000ac020000ac02");AssertEq(r3.Range(),24532992);AssertEq(r3.Value(),18104148);AssertEq(r3.TellEighthBits(),124);
+ const r4=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffff"),8);const p4=G.DecodeSilkGains(r4,1,20,2,true,0);Assert(p4.Ok);AssertEq(p4.IndependentFirst,false);AssertEq(p4.FinalLogGain,63);AssertEq(Crypto.HexEncode(p4.LogIndices),"3f3f3f3f");AssertEq(Crypto.HexEncode(p4.GainsQ16),"00008064000080640000806400008064");AssertEq(r4.Range(),2147483648);AssertEq(r4.Value(),0);AssertEq(r4.TellEighthBits(),264);
+ const r5=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000"),8);const p5=G.DecodeSilkGains(r5,2,20,1,true,0);Assert(p5.Ok);AssertEq(p5.IndependentFirst,false);AssertEq(p5.FinalLogGain,0);AssertEq(Crypto.HexEncode(p5.LogIndices),"00000000");AssertEq(Crypto.HexEncode(p5.GainsQ16),"00400100004001000040010000400100");AssertEq(r5.Range(),42467328);AssertEq(r5.Value(),42467327);AssertEq(r5.TellEighthBits(),182);
+}
+@Test
+fn InvalidContextAndBudget(){
+ const r=E.NewOpusEntropyReader(Bytes.New(8),8);const n=r.TellEighthBits();Assert(!G.DecodeSilkGains(r,3,20,0,false,-1).Ok);Assert(!G.DecodeSilkGains(r,0,10,1,false,-1).Ok);Assert(!G.DecodeSilkGains(r,2,20,1,true,-1).Ok);Assert(!G.DecodeSilkGains(r,2,20,0,true,0).Ok);Assert(!G.DecodeSilkGains(r,0,20,0,false,64).Ok);AssertEq(r.TellEighthBits(),n);
+ const a=E.NewOpusEntropyReader(Bytes.New(8),1);Assert(!G.DecodeSilkGains(a,0,10,0,false,-1).Ok);Assert(!a.Ok());
+}

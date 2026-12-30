@@ -1,0 +1,33 @@
+// Original RFC6716 Section4.2.7.4 Tables11–13 gain metadata and exact Q16 math.
+import "OpusEntropy.wang" as Entropy;
+import Binary;
+pub class SilkGains{Ok:bool;Subframes:int32;IndependentFirst:bool;FinalLogGain:int32;LogIndices:bytes;GainsQ16:bytes;}
+fn Bad()->SilkGains{return new SilkGains{Ok:false,Subframes:0,IndependentFirst:false,FinalLogGain:-1,LogIndices:Bytes.New(0),GainsQ16:Bytes.New(0)};}
+fn GainMsb(signal:int32)->[int32]{if(signal==0){return [32,112,68,29,12,1,1,1];}if(signal==1){return [2,17,45,60,62,47,19,4];}return [1,3,26,71,94,50,9,2];}
+fn GainDelta()->[int32]{return [6,5,11,31,132,21,8,4,3,2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1];}
+
+// Exact RFC positive power and negative arithmetic shift, using bounded
+// integer divide (never floating approximation). -1 for invalid log index.
+pub fn SilkGainFromLogQ16(logGain:int32)->int64{
+ if(logGain<0||logGain>63){return -1;}
+ const inLog=(1907825*(logGain as int64))/65536+2090; // 0x1D1C71
+ const i=inLog/128;const f=inLog%128;var scale:int64=1;
+ for j in 0..(i as int32){scale*=2;}
+ const magnitude=174*f*(128-f);const floorNegative= -((magnitude+65535)/65536);
+ return scale+(floorNegative+f)*(scale/128);
+}
+// Context: first interval or prior SILK frame not coded -> independently coded
+// first subframe. PreviousLogGain=-1 means unavailable (reset/uncoded side/
+// selected lost-packet policy). When available the independent clamp applies.
+// Later subframes always use previous decoded log gain. Detached indices and
+// signed32LE positive Q16 values; no gain application or synthesis.
+pub fn DecodeSilkGains(reader:Entropy.OpusEntropyReader,signalType:int32,durationMs:int32,frameIndex:int32,priorFrameCoded:bool,previousLogGain:int32)->SilkGains{
+ if(!reader.Ok()||signalType<0||signalType>2||(durationMs!=10&&durationMs!=20)||frameIndex<0||frameIndex>2||(durationMs==10&&frameIndex!=0)||(frameIndex==0&&priorFrameCoded)||previousLogGain< -1||previousLogGain>63||(priorFrameCoded&&previousLogGain<0)){return Bad();}
+ const independent=frameIndex==0||!priorFrameCoded;const n=durationMs/5;const indices=Bytes.New(n);const gains=Bytes.New(n*4);var logGain=previousLogGain;
+ for k in 0..n{
+  if(k==0&&independent){const hi=reader.DecodePdf(GainMsb(signalType));if(hi<0||hi>7){return Bad();}const lo=reader.DecodePdf([32,32,32,32,32,32,32,32]);if(lo<0||lo>7){return Bad();}const raw=hi*8+lo;var next=raw;if(logGain>=0&&next<logGain-16){next=logGain-16;}logGain=next;}
+  else{const d=reader.DecodePdf(GainDelta());if(d<0||d>40){return Bad();}var next=logGain+d-4;const minimum=2*d-16;if(next<minimum){next=minimum;}if(next<0){next=0;}if(next>63){next=63;}logGain=next;}
+  const gain=SilkGainFromLogQ16(logGain);if(gain<81920||gain>1686110208){return Bad();}indices[k]=logGain;Binary.write_signed_le(gains,k*4,4,gain);
+ }
+ return new SilkGains{Ok:true,Subframes:n,IndependentFirst:independent,FinalLogGain:logGain,LogIndices:indices,GainsQ16:gains};
+}

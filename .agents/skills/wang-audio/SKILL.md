@@ -102,3 +102,5 @@ Development `InverseOpusMdctFftQ30` same explicit unwindowed2/N Q30 math, 15×2^
 SILK pitch Tables29–36 metadata only; explicit caller context, raw unclamped primary/delta and per-subframe clamps, actual standalone2/public1 each3 strict0.
 
 SILK LTP Tables37–43 filter/scale/seed metadata only; signed Q7 taps and conditional Q14 scale + always-coded seed; actual standalone3/public1 each3 strict0.
+
+SILK gain Tables11–13 exact log indices and Q16 gains, explicit caller context; independent all64 values, actual standalone3/public1 each3 strict0, no synthesis/PCM.

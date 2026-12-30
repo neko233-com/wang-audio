@@ -1,0 +1,7 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkGainParameters(){
+ AssertEq(Audio.SilkGainFromLogQ16(0),81920);AssertEq(Audio.SilkGainFromLogQ16(63),1686110208);AssertEq(Audio.SilkGainFromLogQ16(64),-1);
+ const r=Audio.NewOpusEntropyReader(Bytes.New(8),8);const n=r.TellEighthBits();Assert(!Audio.DecodeSilkGains(r,0,20,1,true,-1).Ok);AssertEq(r.TellEighthBits(),n);
+ const p=Audio.DecodeSilkGains(r,0,20,0,false,63);Assert(p.Ok&&p.IndependentFirst);AssertEq(p.FinalLogGain,35);AssertEq(Crypto.HexEncode(p.LogIndices),"2f2b2723");AssertEq(Crypto.HexEncode(p.GainsQ16),"00001008000048040000480200003601");AssertEq(r.TellEighthBits(),186);
+}
