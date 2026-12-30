@@ -74,3 +74,7 @@ Development `DecodeFlac24` and `DecodeFlac24Window` admit signed PCM24 fixed/var
 Development raw `ConvertQ31ToPcm16LE` and `ConvertPcm16LEToQ31` preserve frame/channel/rate metadata and exact little-endian raw width conversion, no WAVE-header extraction or hidden resampling/dither. Actual two direct+two public tests each Source/WBC/native strict0.
 
 Development `NewOpusEntropyReader` RFC6716 §4.1 bounded frame and operation count, exact range/PDF/iCDF/logp/uniform/raw/tell state. Actual3+1 each mode and independent synthetic integer oracle. No CELT/SILK/PCM decoding, external runtime or device.
+
+`EncodeImaAdpcmWavQ31` bounded deterministic greedy IMA WAVE mono/stereo accepts Q31LE, repeats last sample for final block padding and writes exact logical fact count; independent integer and developer-only padded PCM oracle. No other ADPCM family or runtime process.
+
+Actual strict ownership zero and 4 codec+3 public tests each Source/WBC/native.

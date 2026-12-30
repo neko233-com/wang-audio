@@ -58,3 +58,52 @@ pub fn DecodeImaAdpcmWavQ31(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)-
     }
     return new ImaResult{Ok:true,Data:out,Frames:g.Frames,Channels:g.Channels,SampleRate:g.Rate};
 }
+
+pub class ImaEncoded{Ok:bool;Data:bytes;Frames:int32;Channels:int32;SampleRate:int32;BlockAlign:int32;SamplesPerBlock:int32;}
+fn badEncode()->ImaEncoded{return new ImaEncoded{Ok:false,Data:Bytes.New(0),Frames:0,Channels:0,SampleRate:0,BlockAlign:0,SamplesPerBlock:0};}
+fn sample16(samples:bytes,frame:int32,channel:int32,channels:int32)->int32{return (Binary.read_signed_le(samples,(frame*channels+channel)*4,4)/65536) as int32;}
+fn initialIndex(table:bytes,first:int32,next:int32)->int32{
+    var d=next-first;if(d<0){d= -d;}const desired=(d*8+7)/15;var at:int32=0;
+    while(at<88&&(Binary.read_le(table,at*2,2) as int32)<desired){at+=1;}return at;
+}
+// Standard greedy signed magnitude threshold quantizer. Predictor and
+// next index are reconstructed using the exact existing decoder rules.
+fn chooseNibble(old:int32,target:int32,step:int32)->int32{
+    var diff=target-old;var code:int32=0;if(diff<0){code=8;diff= -diff;}
+    if(diff>=step){code+=4;diff-=step;}const half=step/2;if(diff>=half){code+=2;diff-=half;}const quarter=step/4;if(diff>=quarter){code+=1;}return code;
+}
+// Deterministic mono/stereo RIFF WAVE IMA ADPCM encoder. Input exact Q31
+// frames, quantized toward zero to PCM16 before lossy adaptive coding.
+// Each block independently records predictor/index; the final block
+// extends its last logical input sample and fact trims its decoded tail.
+// No psychoacoustics, hardware, external encoder, or streaming promise.
+pub fn EncodeImaAdpcmWavQ31(samples:bytes,rate:int32,channels:int32,blockAlign:int32,maxOutputBytes:int32)->ImaEncoded{
+    if(channels<1||channels>2||rate<8000||rate>192000||blockAlign<8*channels||blockAlign>65535||(blockAlign-4*channels)%(4*channels)!=0||samples.Len()<4*channels||samples.Len()>67108864||samples.Len()%(4*channels)!=0||maxOutputBytes<60||maxOutputBytes>67108864){return badEncode();}
+    const frames=samples.Len()/(4*channels);const groups=(blockAlign-4*channels)/(4*channels);const perBlock=1+groups*8;
+    if(perBlock>65535){return badEncode();}const blocks=1+(frames-1)/perBlock;const dataBytes=(blocks as int64)*(blockAlign as int64);const total=60+dataBytes;
+    if(total>maxOutputBytes as int64||total>67108864){return badEncode();}
+    const avg=(rate as int64)*(blockAlign as int64)/(perBlock as int64);if(avg<1||avg>4294967295){return badEncode();}
+    const table=steps();if(table.Len()!=178){return badEncode();}const out=Bytes.New(total as int32);
+    Binary.write_le(out,0,4,0x46464952);Binary.write_le(out,4,4,total-8);Binary.write_le(out,8,4,0x45564157);
+    Binary.write_le(out,12,4,0x20746d66);Binary.write_le(out,16,4,20);Binary.write_le(out,20,2,17);Binary.write_le(out,22,2,channels as int64);Binary.write_le(out,24,4,rate as int64);Binary.write_le(out,28,4,avg);Binary.write_le(out,32,2,blockAlign as int64);Binary.write_le(out,34,2,4);Binary.write_le(out,36,2,2);Binary.write_le(out,38,2,perBlock as int64);
+    Binary.write_le(out,40,4,0x74636166);Binary.write_le(out,44,4,4);Binary.write_le(out,48,4,frames as int64);Binary.write_le(out,52,4,0x61746164);Binary.write_le(out,56,4,dataBytes);
+    for block in 0..blocks{
+        const dest=60+block*blockAlign;const first=block*perBlock;var logicalEnd=first+perBlock;if(logicalEnd>frames){logicalEnd=frames;}
+        for ch in 0..channels{
+            var value=sample16(samples,first,ch,channels);var next=value;if(first+1<logicalEnd){next=sample16(samples,first+1,ch,channels);}var index=initialIndex(table,value,next);
+            const h=dest+ch*4;Binary.write_signed_le(out,h,2,value as int64);out[h+2]=index;var i:int32=1;
+            for group in 0..groups{
+                const at=dest+4*channels+group*4*channels+ch*4;
+                for j in 0..4{var octet:int32=0;
+                    for half in 0..2{
+                        var from=first+i;if(from>=logicalEnd){from=logicalEnd-1;}const target=sample16(samples,from,ch,channels);const step=Binary.read_le(table,index*2,2) as int32;
+                        const code=chooseNibble(value,target,step);value=predict(value,step,code);index+=adjust(code);if(index<0){index=0;}if(index>88){index=88;}if(half==0){octet=code;}else{octet+=code*16;}i+=1;
+                    }
+                    out[at+j]=octet;
+                }
+            }
+            if(i!=perBlock){return badEncode();}
+        }
+    }
+    return new ImaEncoded{Ok:true,Data:out,Frames:frames,Channels:channels,SampleRate:rate,BlockAlign:blockAlign,SamplesPerBlock:perBlock};
+}

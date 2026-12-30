@@ -85,7 +85,7 @@ CWANG=0 wang test --native tests/*.test.wang
 
 ## G.711与IMA ADPCM WAVE
 
-`DecodeImaAdpcmWavQ31` 有界完整WAVE IMA/DVI 0x11单/双声道分组块，严格RIFF/fmt/fact/块/索引/边界，有符号预测及饱和，fact末块精确裁剪。独立两份完整合成样本与FFmpeg维护者对照逐字节一致，末块裁剪28字节前缀一致（FFmpeg输出36字节完整填充块）。无ADPCM编码或其他族。
+`DecodeImaAdpcmWavQ31` 有界完整WAVE IMA/DVI 0x11单/双声道分组块，严格RIFF/fmt/fact/块/索引/边界，有符号预测及饱和，fact末块精确裁剪。独立两份完整合成样本与FFmpeg维护者对照逐字节一致，末块裁剪28字节前缀一致（FFmpeg输出36字节完整填充块）。无其他ADPCM族。
 
 `DecodeG711Q31`/`EncodeG711Q31` 原始law1 μ-law/law2 A-law，应用层协商8kHz单声道，Q31向零转PCM16后压扩，不自动重采样。每律256码独立解码全部一致；A-law14边界编码全一致，μ-law13/14，PCM16 −1本实现0x7f负零、FFmpeg 0x7e解码−8；ITU G.711表2b归一化决策0/−1/−3，本16位缩放−1为−0.25，明确近零量化约定，正零/+1为0xff，两个零码均解码0；非通用16位编码字节等同。官方严格零诊断，4项编解码+2项公共各Source/WBC/Native通过，无硬件、RTP/实时或运行时外部程序承诺。
 
@@ -104,3 +104,9 @@ CWANG=0 wang test --native tests/*.test.wang
 ## Opus熵解码基础（开发阶段，非PCM解码器）
 
 `NewOpusEntropyReader` 依据RFC6716 §4.1有界独立帧range解码：精确整数归一化及tell/八分之一位精度、PDF零概率、字节iCDF精度1–8（首符号正概率）、logp≤15、uint32总概率上限均匀整数及末端raw位≤25/次。帧1275字节，调用预算，前端规范虚拟零和读前/末端raw重叠，raw不越实际帧；非法上下文终止拒绝。非CELT/SILK/PVQ/MDCT或PCM音频编/解码，不宣称完整Opus。独立合成整数轨迹与官方Mac Wang1.0.11严格零诊断，3项直接+1项公共各Source/WBC/Native通过。无设备和外部运行时。
+
+## IMA ADPCM WAVE 编码（开发版本）
+
+`EncodeImaAdpcmWavQ31` 接收有界完整单/双声道 Q31LE，向零截断为 PCM16，采用确定性贪心 IMA 半字节与独立块预测器。末块重复最后采样用于填充，fact 保留准确逻辑帧数。76字节单声道和92字节双声道 WAVE 与独立整数参考逐字节一致，维护者用 FFmpeg 对比完整填充PCM一致。不声称听感优化、其他ADPCM族、物理采集、外部运行时或实时性能。
+
+实际 Wang 1.0.11 严格所有权零诊断；4编解码器和3公开测试各通过 Source/WBC/native（每模式7项，含旧控制）。

@@ -1,0 +1,13 @@
+import "../src/WavAdpcm.wang" as Ima;
+@Test
+fn IndependentEncodeMonoStereoAndFactTrim(){
+ const mono=Crypto.HexDecodeBytes("0000000000006400000038ff0000ff7f00000080000002000000fcff00001027000020d1000019000000e2ff");const emono=Ima.EncodeImaAdpcmWavQ31(mono,8000,1,8,76);Assert(emono.Ok);AssertEq(emono.Frames,11);AssertEq(emono.SamplesPerBlock,9);AssertEq(Crypto.HexEncode(emono.Data),"524946464400000057415645666d74201400000011000100401f0000c71b0000080004000200090066616374040000000b000000646174611000000000001500f7f782f719000f000f080808");
+ const dmono=Ima.DecodeImaAdpcmWavQ31(emono.Data,76,44);Assert(dmono.Ok);AssertEq(dmono.Frames,11);AssertEq(Crypto.HexEncode(dmono.Data),"0000000000006500000089ff00006201000066fd00003e000000baff0000c6060000a5f7000019000000e1ff");Assert(!Ima.EncodeImaAdpcmWavQ31(mono,8000,1,8,75).Ok);
+ const stereo=Crypto.HexDecodeBytes("000000000000ff7f0000640000000080000038ff000000040000ff7f000000f80000008000000700000002000000f8ff0000fcff000000000000102700006400000020d100009cff00001900000030750000e2ff00003175");const estereo=Ima.EncodeImaAdpcmWavQ31(stereo,8000,2,16,92);Assert(estereo.Ok);AssertEq(estereo.Frames,11);AssertEq(estereo.SamplesPerBlock,9);AssertEq(Crypto.HexEncode(estereo.Data),"524946465400000057415645666d74201400000011000200401f00008e370000100004000200090066616374040000000b000000646174612000000000001500ff7f5800f7f782f73f08808019000f00307500000f08080801000000");
+ const dstereo=Ima.DecodeImaAdpcmWavQ31(estereo.Data,92,88);Assert(dstereo.Ok);AssertEq(dstereo.Frames,11);AssertEq(Crypto.HexEncode(dstereo.Data),"000000000000ff7f0000650000000390000089ff0000000000006201000074f1000066fd0000adfe00003e000000b20a0000baff0000c4ff0000c6060000b3090000a5f70000ab0000001900000030750000e1ff00003175");Assert(!Ima.EncodeImaAdpcmWavQ31(stereo,8000,2,16,91).Ok);
+}
+@Test
+fn EncodeFormatAndPartialFrameRefusals(){
+ const q=Crypto.HexDecodeBytes("0000008000000100");Assert(!Ima.EncodeImaAdpcmWavQ31(q,8000,2,8,100).Ok);Assert(!Ima.EncodeImaAdpcmWavQ31(q,8000,2,20,100).Ok);Assert(!Ima.EncodeImaAdpcmWavQ31(q,8000,1,65532,100000).Ok);Assert(!Ima.EncodeImaAdpcmWavQ31(q,7999,1,8,100).Ok);Assert(!Ima.EncodeImaAdpcmWavQ31(q.Slice(0,7),8000,1,8,100).Ok);Assert(!Ima.EncodeImaAdpcmWavQ31(Bytes.New(0),8000,1,8,100).Ok);
+ const single=Ima.EncodeImaAdpcmWavQ31(q.Slice(0,4),8000,1,8,68);Assert(single.Ok);const decoded=Ima.DecodeImaAdpcmWavQ31(single.Data,68,4);Assert(decoded.Ok);AssertEq(Crypto.HexEncode(decoded.Data),"00000080");AssertEq(decoded.Frames,1);
+}
