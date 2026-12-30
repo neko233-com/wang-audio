@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.11.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.12.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -134,3 +134,5 @@ Explicit new `NewSilkMonoVoicedPacketReference(rate)` opt-in adds type2 only to 
 Additive FIR development: existing batch/stream explicit 8/12/16k→48k ratios6/4/3 via same sole Q30 table selector/48-tap recurrence and bounded48 carry/24 lookahead. Independent15 synthetic vectors; actual standalone2+prior10 each3 strict88/2 and public1+prior3 each3 strict497/28 zero. Old invalid pair now 8→44.1k, exact unchanged assertions; no standard Opus resampler/packet integration/device/realtime claim; stable0.11.0 immutable.
 
 `NewSilkPlayback48k` separate explicit caller-supplied restricted mono numeric packet result bridge, exact metadata/epoch/sequence/geometry preflight, same sole FIR stream and fixed24 native-frame lookahead, exact48kHz output start/count and Finish tail source sequence0, cap retry/cancel/reset/caller detachment. Independent13 original nonmusical packet numerical oracle→batch FIR exact chunks/tail, actual5+public1+prior3 each3 strict231/16 and510/29 zero. No provenance authentication, decoder transaction, standard Opus/bitexact/full codec, stereo/device/realtime/quality. Stable0.11 immutable.
+
+- v0.12.0 exact aggregate stock Wang1.0.11 Mac ARM64 CWANG=0 strict510/29 zero,70 files154 each Source/WBC/native (462 actual),97 src/test unchanged with manifest/toolchain/lock, no skip/fail/unsupported. Explicit three additive FIR profiles and independent caller-supplied numerical SILK reference playback48k only; no provenance authentication/decoder transaction/standard Opus/bitexact/full codec/device/quality/realtime. Prior stable0.11 unchanged. Aggregate `abb939b73cbdc8249aac5f1ee16778df9d154b5477a6dfc6c6126fa64f642ed0`; exact installed consumer separate.
