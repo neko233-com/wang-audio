@@ -1,0 +1,6 @@
+import "../src/Audio.wang" as Audio;
+@Test
+fn PublicSilkLsfIndices(){
+ const r=Audio.NewOpusEntropyReader(Bytes.New(32),40);const n=r.TellEighthBits();Assert(!Audio.DecodeSilkLsfIndices(r,3,8000).Ok);AssertEq(r.TellEighthBits(),n);
+ const p=Audio.DecodeSilkLsfIndices(r,0,8000);Assert(p.Ok);AssertEq(p.Order,10);AssertEq(p.Stage1,0);AssertEq(Crypto.HexEncode(p.Data),"fcfcfcfcfcfcfcfcfcfc");AssertEq(r.TellEighthBits(),726);
+}

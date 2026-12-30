@@ -104,3 +104,5 @@ SILK pitch Tables29–36 metadata only; explicit caller context, raw unclamped p
 SILK LTP Tables37–43 filter/scale/seed metadata only; signed Q7 taps and conditional Q14 scale + always-coded seed; actual standalone3/public1 each3 strict0.
 
 SILK gain Tables11–13 exact log indices and Q16 gains, explicit caller context; independent all64 values, actual standalone3/public1 each3 strict0, no synthesis/PCM.
+
+SILK LSF Tables14–19 both entropy index stages, signed int8 residual indices −10..10 and order10/16; exact independent vectors, actual standalone2/public1 each3 strict0, no dequantization/LPC/PCM.

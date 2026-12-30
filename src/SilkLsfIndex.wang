@@ -1,0 +1,26 @@
+// Original RFC6716 Tables14–19 normalized LSF entropy indices only.
+import "OpusEntropy.wang" as Entropy;
+pub class SilkLsfIndices{Ok:bool;Order:int32;Stage1:int32;Data:bytes;}
+fn Bad()->SilkLsfIndices{return new SilkLsfIndices{Ok:false,Order:0,Stage1:-1,Data:Bytes.New(0)};}
+fn FirstPdf(i:int32)->[int32]{if(i==0){return [44,34,30,19,21,12,11,3,3,2,16,2,2,1,5,2,1,3,3,1,1,2,2,2,3,1,9,9,2,7,2,1];}if(i==1){return [1,10,1,8,3,8,8,14,13,14,1,14,12,13,11,11,12,11,10,10,11,8,9,8,7,8,1,1,6,1,6,5];}if(i==2){return [31,21,3,17,1,8,17,4,1,18,16,4,2,3,1,10,1,3,16,11,16,2,2,3,2,11,1,4,9,8,7,3];}return [1,4,16,5,18,11,5,14,15,1,3,12,13,14,14,6,14,12,2,6,1,12,12,11,10,3,10,5,1,1,1,3];}
+fn SecondTables()->bytes{return Crypto.HexDecodeBytes("0101010fe00b01010101010222b7200101010101042a9537020101010108347b3d08010101031035654a060101010311375a490f0101010718354a431a03010101123f4e3a1e060101010109e8090101010101021cba230101010101032a983502010101010a317e4102010101041330644d05010101010e3664480c010101010f3d573d190401010715324d51110101");}
+fn Selectors(wide:bool)->bytes{if(wide){return Crypto.HexDecodeBytes("080808080808080808080808080808080a0b0b0b0b0b0a0a0a0a0a090909080b0a0d0d0b0f0c0c0d0a0d0c0d0d0c0b0b080a090a0a0909090909080808080809080e0d0c0e0c0f0d0c0c0c0d0d0c0c0b080b0d0d0c0b0b0d0b0b0b0b0b0b0a0c08080808080808080808080808080808080a0e0b0f0a0d0b0c0d0d0c0b0b0a0b080e0a0e0e0c0d0c0e0d0c0c0d0b0b0b0a090808080808080808080808080808080908080808080808080808080808090a0a0b0c0d0b0b0b0b0b0b0b0a0a090b0a0a0b0b0c0b0b0b0b0b0b0b0b0a090b0b0c0c0c0e0c0c0d0b0d0c0c0d0c0b0c080e0c0d0c0f0d0a0e0d0f0c0c0b0d0b08090809090909090909080808080908090e0d0f0d0c0d0b0c0d0c0c0c0b0b0c090b0b0c0c0b0b0d0a0b0b0d0d0d0b0c0a0b0b0a0a0a0b0a090a090a0909090c080a0b0d0b0b0a0a0a090908080808080b0c0b0d0b0b0a0a09090909090a0a0c0a0e0b0f0f0c0d0c0d0b0d0b0b0a0b0b0a0b0d0e0e0b0d0b0c0c0b0b0b0b0a0c090b0b0c0c0c0c0b0d0d0d0b090909090a0d0b0e0e0c0f0c0c0d0b0c0c0b0b0b080e0909080808080808080808080808080e0e0b0d0a0d0d0b0c0c0f0f0c0c0c0b0b0f0b0d0c0b0b0b0a0a0b0b0b0a0b0808090808080a090a09090a0a0a0909080b0a0d0b0b0a0b0a090808090808090b0d0d0c0f0d0b0b0a0b0a0a090809080a0b0d0b0c0b0b0b0a090a0e0c080808");}return Crypto.HexDecodeBytes("0000000000000000000001030102020102010101020101010101010101010102020202010201010102030303030202020202000503030202020201010002020202020202020102030604040405040505020405050405040604040204040704050405050404030303020302020202010505060405040505050207040605050505050502070505050505060504030305040405040504040203030505040404040402040406040504050505020504060505050405040207040504050405050502050406070605060504030607040605050604050207060404040504050504050504060605060504020505060506040604040405050503070405050402030405050604050504020302030304020303030101020202020203020204050506060605060405030505040404040303020205030705050404050404040504050605060504");}
+
+// Caller provides parsed signal and internal rate. Stage1 index0..31, Stage2
+// signed int8 residual indices -10..10 in coefficient order. Both range stages
+// are consumed together; no externally supplied unproved stage1 selector.
+// Invalid metadata no consume; terminal entropy failure no partial vector.
+pub fn DecodeSilkLsfIndices(reader:Entropy.OpusEntropyReader,signalType:int32,rate:int32)->SilkLsfIndices{
+ if(!reader.Ok()||signalType<0||signalType>2||(rate!=8000&&rate!=12000&&rate!=16000)){return Bad();}
+ const wide=rate==16000;var lane:int32=0;var order:int32=10;if(wide){lane=2;order=16;}if(signalType==2){lane+=1;}
+ const tables=SecondTables();const select=Selectors(wide);if(tables.Len()!=144||select.Len()!=order*32){return Bad();}
+ const first=reader.DecodePdf(FirstPdf(lane));if(first<0||first>31){return Bad();}
+ const out=Bytes.New(order);
+ for k in 0..order{const t=select[first*order+k] as int32;if(t<0||t>15||(!wide&&t>=8)||(wide&&t<8)){return Bad();}
+  const at=t*9;const pdf:[int32]=[tables[at] as int32,tables[at+1] as int32,tables[at+2] as int32,tables[at+3] as int32,tables[at+4] as int32,tables[at+5] as int32,tables[at+6] as int32,tables[at+7] as int32,tables[at+8] as int32];
+  const base=reader.DecodePdf(pdf);if(base<0||base>8){return Bad();}
+  var v=base-4;if(v== -4||v==4){const extension=reader.DecodePdf([156,60,24,9,4,2,1]);if(extension<0||extension>6){return Bad();}if(v<0){v-=extension;}else{v+=extension;}}
+  if(v<0){out[k]=v+256;}else{out[k]=v;}
+ }
+ return new SilkLsfIndices{Ok:true,Order:order,Stage1:first,Data:out};
+}

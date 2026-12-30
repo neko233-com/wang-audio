@@ -11,6 +11,7 @@ import "SilkPulse.wang" as SilkPulseCodec;
 import "SilkPitch.wang" as SilkPitchCodec;
 import "SilkLtp.wang" as SilkLtpCodec;
 import "SilkGain.wang" as SilkGainCodec;
+import "SilkLsfIndex.wang" as SilkLsfIndexCodec;
 import ByteCodec;
 import Binary;
 import "Flac.wang" as FlacCodec;
@@ -303,3 +304,6 @@ pub fn DecodeSilkScaleSeed(reader:OpusEntropyCodec.OpusEntropyReader,signalType:
 // SILK log and linear gain parameters only.
 pub fn SilkGainFromLogQ16(logGain:int32)->int64{return SilkGainCodec.SilkGainFromLogQ16(logGain);}
 pub fn DecodeSilkGains(reader:OpusEntropyCodec.OpusEntropyReader,signalType:int32,durationMs:int32,frameIndex:int32,priorFrameCoded:bool,previousLogGain:int32)->SilkGainCodec.SilkGains{return SilkGainCodec.DecodeSilkGains(reader,signalType,durationMs,frameIndex,priorFrameCoded,previousLogGain);}
+
+// SILK normalized LSF Stage1/Stage2 entropy indices only.
+pub fn DecodeSilkLsfIndices(reader:OpusEntropyCodec.OpusEntropyReader,signalType:int32,rate:int32)->SilkLsfIndexCodec.SilkLsfIndices{return SilkLsfIndexCodec.DecodeSilkLsfIndices(reader,signalType,rate);}

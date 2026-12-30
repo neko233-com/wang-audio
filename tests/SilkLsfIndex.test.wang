@@ -1,0 +1,18 @@
+import "../src/SilkLsfIndex.wang" as L;
+import "../src/OpusEntropy.wang" as E;
+@Test
+fn ExactNarrowMediumWideIndices(){
+ const r0=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000000000000000000000000000000000000000000000000000"),40);const p0=L.DecodeSilkLsfIndices(r0,0,8000);Assert(p0.Ok);AssertEq(p0.Order,10);AssertEq(p0.Stage1,0);AssertEq(Crypto.HexEncode(p0.Data),"fcfcfcfcfcfcfcfcfcfc");AssertEq(r0.Range(),670425912);AssertEq(r0.Value(),670425911);AssertEq(r0.TellEighthBits(),726);
+ const r1=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"),40);const p1=L.DecodeSilkLsfIndices(r1,2,16000);Assert(p1.Ok);AssertEq(p1.Order,16);AssertEq(p1.Stage1,31);AssertEq(Crypto.HexEncode(p1.Data),"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a05");AssertEq(r1.Range(),1509949440);AssertEq(r1.Value(),1140850687);AssertEq(r1.TellEighthBits(),2061);
+ const r2=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("12ab34cd56ef789012ab34cd56ef789012ab34cd56ef789012ab34cd56ef7890"),40);const p2=L.DecodeSilkLsfIndices(r2,2,12000);Assert(p2.Ok);AssertEq(p2.Order,10);AssertEq(p2.Stage1,3);AssertEq(Crypto.HexEncode(p2.Data),"00010100000000000101");AssertEq(r2.Range(),228451328);AssertEq(r2.Value(),156134184);AssertEq(r2.TellEighthBits(),162);
+ const r3=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"),40);const p3=L.DecodeSilkLsfIndices(r3,1,8000);Assert(p3.Ok);AssertEq(p3.Order,10);AssertEq(p3.Stage1,31);AssertEq(Crypto.HexEncode(p3.Data),"0a0a0a0a0a0a0a0a0a0a");AssertEq(r3.Range(),2147483648);AssertEq(r3.Value(),0);AssertEq(r3.TellEighthBits(),1352);
+ const r4=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("0000000000000000000000000000000000000000000000000000000000000000"),40);const p4=L.DecodeSilkLsfIndices(r4,2,16000);Assert(p4.Ok);AssertEq(p4.Order,16);AssertEq(p4.Stage1,0);AssertEq(Crypto.HexEncode(p4.Data),"fcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfc");AssertEq(r4.Range(),201207708);AssertEq(r4.Value(),201207707);AssertEq(r4.TellEighthBits(),1188);
+ const r5=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("ae45ff83c92a7710ae45ff83c92a7710ae45ff83c92a7710ae45ff83c92a7710"),40);const p5=L.DecodeSilkLsfIndices(r5,1,16000);Assert(p5.Ok);AssertEq(p5.Order,16);AssertEq(p5.Stage1,18);AssertEq(Crypto.HexEncode(p5.Data),"0100fe000000010000000000ff000000");AssertEq(r5.Range(),1187148800);AssertEq(r5.Value(),332926916);AssertEq(r5.TellEighthBits(),207);
+ const r6=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("8080808080808080808080808080808080808080808080808080808080808080"),40);const p6=L.DecodeSilkLsfIndices(r6,2,8000);Assert(p6.Ok);AssertEq(p6.Order,10);AssertEq(p6.Stage1,14);AssertEq(Crypto.HexEncode(p6.Data),"01ff0101fe00000000ff");AssertEq(r6.Range(),1537485056);AssertEq(r6.Value(),1427303103);AssertEq(r6.TellEighthBits(),204);
+ const r7=E.NewOpusEntropyReader(Crypto.HexDecodeBytes("f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0"),40);const p7=L.DecodeSilkLsfIndices(r7,0,16000);Assert(p7.Ok);AssertEq(p7.Order,16);AssertEq(p7.Stage1,29);AssertEq(Crypto.HexEncode(p7.Data),"000000ffff0000ffff01000001000000");AssertEq(r7.Range(),1012050924);AssertEq(r7.Value(),138079735);AssertEq(r7.TellEighthBits(),209);
+}
+@Test
+fn InvalidContextAndBudget(){
+ const r=E.NewOpusEntropyReader(Bytes.New(8),40);const n=r.TellEighthBits();Assert(!L.DecodeSilkLsfIndices(r,3,8000).Ok);Assert(!L.DecodeSilkLsfIndices(r,0,48000).Ok);AssertEq(r.TellEighthBits(),n);
+ const a=E.NewOpusEntropyReader(Bytes.New(8),1);Assert(!L.DecodeSilkLsfIndices(a,0,8000).Ok);Assert(!a.Ok());
+}
