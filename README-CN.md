@@ -205,3 +205,7 @@ RFC6716 §4.2.7.5.5/表26，20ms帧读取一次Q2 0..4权重（重置/未编码�
 ## 显式浊音 opt-in 单声道 SILK 数据包数值参考（开发源码）
 
 新增 `NewSilkMonoVoicedPacketReference(rate)`，仅在原单声道 code0 SILK-only 六种配置、固定 8/12/16kHz 内部采样率、10/20ms、无 LBRR 容许 type2 浊音；原构造器仍拒绝浊音，原有 inactive/unvoiced 数据包数值及元数据不变。复用唯一解析器及帧 owner：LSF 插值后解绝对 pitch、LTP filter、scale，再 seed 与已有 pulse Q23；最终位界检查后才提交完整数值采样状态及上一帧增益/LSF。定量 Q24 数值参考输出内部采样率 Q31LE，非标准 Opus 输出率、非完整或位精确解码，不支持立体声、混合/CELT、多帧、LBRR、空 DTX/丢包、重采样。独立原始15组混合压缩数值向量、开发者 libopus 原始非音乐周期诊断1600样本/11个数据包，前四个连续满足限制含两个真正浊音 NB20，仅作为独立编码接受与数学输出验证，不作位精确对比。两个所有权 strict 初始拒绝原始记录保留，未改断言；官方 standalone4×3 和 public2×3 实际通过，包括旧构造器回归。详见英文精确记录。稳定 v0.10.0 不变，无外部运行时、设备或实时性能保证。
+
+## v0.11.0 源码验证
+
+新增明确限制的浊音重白化/五抽头残差 Q24 数值参考，事务式帧 owner（分离限幅输出及未限幅 LPC 历史，共享精确有符号 floor），和单独明确 opt-in 的单声道 code0 SILK-only 浊音 type2 数据包数值参考。旧构造器仍拒绝浊音、保留既有断言与数值。仅 8/12/16kHz 内部采样率、10/20ms、无 LBRR；不支持完整或位精确 Opus、标准输出重采样、立体声、多帧、混合/CELT、空 DTX、PLC、设备或实时性能保证。开发者原始非音乐周期诊断及独立数学数值 oracle 见前述证据。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict494/28，66 个测试文件各 Source/WBC/native 145 个用例（435 次实际执行）全通过，92 个源码/测试文件、manifest/toolchain/lock 前后不变。实际汇总 SHA `e4816fcc9dececee5f1df37bccb71de8e5cf93b814146dbbfdf40b096b3aa96a`；稳定发布须另实际通过独立 immutable tag 安装 consumer；v0.10.0 标签不变。

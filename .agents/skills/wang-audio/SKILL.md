@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.10.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.11.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -128,3 +128,5 @@ Explicit single 5ms voiced SILK residual numerical Q24 reference via `Reconstruc
 Explicit named `NewSilkFrameReference(rate)` numerical owner with caller-supplied unvoiced/inactive or voiced typed parameters, sole shared exact split signed-floor LPC Q24 sample step and existing voiced residual per subframe. Fixed clamped history ring≤306 and separate unclamped prior≤16, candidate≤320 samples, epoch/sequence transactional and detached native-rate Q31LE output-only clamp. Actual original 12 exact independent mixed frame transitions and 3 recovery, late sample bound refusal/retry, old unvoiced and restricted packet unchanged regressions: standalone6×3 strict157/11, public3×3 strict490/28 zero. No voiced packet/full/bitexact Opus, standard resampling, hardware/realtime or external runtime; stable0.10.0 immutable.
 
 Explicit new `NewSilkMonoVoicedPacketReference(rate)` opt-in adds type2 only to prior mono code0 SILK-only 10/20ms fixed internal-rate six configurations/no LBRR; original entry still inactive/unvoiced only. Sole existing parser uses exact interval-zero absolute pitch/LTP filters/scale/seed before existing pulses, final bit extent and shared transactional clamped/unclamped frame Q24 owner. Detached native-rate Q31LE; actual15 synthetic mixed and genuine developer nonmusical diagnostic prefix4 NB20 incl two voiced, standalone4×3 strict180/14 and public2×3 strict494/28 zero with old unchanged tests. Prior strict take failures retained; no bitexact/full/standard resampling/stereo/hybrid/multiframe/PLC/physical/realtime/external runtime claim. Stable0.10.0 immutable.
+
+- v0.11.0 exact aggregate stock Wang1.0.11 Mac ARM64 CWANG=0 strict494/28 zero,66 files145 each Source/WBC/native (435 actual),92 source closure and manifest/toolchain/lock unchanged, no skips/fail/unsupported. Explicit voiced residual/frame and separate opt-in voiced numerical single mono code0 SILK packet reference only, original constructor refuses voiced and prior bytes unchanged. No full/bitexact Opus, standard resampling, other profiles, physical/realtime/runtime external. Actual aggregate `e4816fcc9dececee5f1df37bccb71de8e5cf93b814146dbbfdf40b096b3aa96a`; independent exact installed consumer separate.
