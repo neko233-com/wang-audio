@@ -33,7 +33,7 @@ CWANG=0 wang test --native tests/*.test.wang
 - `DecodeFlac16` 校验完整有界文件、元数据、帧顺序、块几何、两个 CRC 与实际非零 MD5。全零 MD5 表明未知。`Md5Present` 表示非零摘要，`Md5Verified` 仅在解码器真实校验完整采样摘要后为 true；编码器计算摘要但不声称独立反解校验。MD5 是格式损坏检验，不是安全认证。
 - `DecodeFlac16Window` 完整校验、解码后返回独立窗口，并受全流及窗口预算约束。输入/解码硬上限各 64 MiB，元数据 1 MiB/64 块。不是无界流式读写或常量内存随机定位。
 
-解码器另支持 fixed predictor 0–4 阶、Rice4/Rice5 分区及 escape 原始残差，精确处理非字节对齐声道。编码器仍为 constant/verbatim。拒绝可变块、wasted-bit、声道去相关、LPC 或非 PCM16。独立 Python 合成参考与 macOS `afconvert` 文件解码采样 17 帧双声道完全一致；外部程序仅开发对照，不进入 Wang 运行时。依 RFC 9639 独立实现，不复制参考实现代码；不宣称完整 FFmpeg 替代或生产性能。
+解码器另支持 fixed predictor 0–4 阶、Rice4/Rice5 分区及 escape 原始残差，精确处理非字节对齐声道。编码器仍为 constant/verbatim。当前开发解码新增 LPC、wasted-bit 和声道去相关；仍拒绝可变块或非 PCM16。独立 Python 合成参考与 macOS `afconvert` 文件解码采样 17 帧双声道完全一致；外部程序仅开发对照，不进入 Wang 运行时。依 RFC 9639 独立实现，不复制参考实现代码；不宣称完整 FFmpeg 替代或生产性能。
 
 官方 Wang 1.0.11 Mac ARM64 `CWANG=0` 最终 FLAC 所有权检查通过；4 项解码/编码/完整性测试 Source VM/WBC/Native 各 4/4，公共入口适配各 1/1；包含独立完整文件字节核验、两个帧及末短帧、窗口和错误摘要拒绝。非真实硬件、流式或其他平台认证。
 
@@ -50,3 +50,7 @@ CWANG=0 wang test --native tests/*.test.wang
 `MuxOgg` 接收已编码的包和顺序 granule，构造完整 Ogg 页链（每包独立页链），精确255字节 lacing、末零长度段、续页、BOS/EOS、CRC/页序。单包1 MiB/页16384/包65536/输出64 MiB和调用预算，失败无部分输出或落盘。独立合成 Opus 包 remux 与参考366B完全一致，开发对照解码 PCM 2880B 与原编码流解码逐字节相同。不是 PCM→Opus 编码或流式文件/设备能力。
 
 官方 Wang 1.0.11 Mac ARM64 stock0 严格所有权零诊断；v0.4.0 集成8份测试，各 Source VM、WBC、Native 全28/28通过。含65,025字节终止零段、非法边界拒绝与公共合成 Opus 重封装字节/时间轴验证。无硬件、实时吞吐、流式I/O或通用编解码认证。
+
+开发版 FLAC 解码新增 LPC 1–32阶、wasted-bit、left/side、right/side、mid/side；LPC残差限有符号32位最大绝对值，严格CRC与已知MD5。四份独立合成压缩双声道文件及负数预测/奇数mid-side与合法CRC非法控制，官方 Mac ARM64 Wang1.0.11 stock0 严格零诊断，12项各Source VM/WBC/Native通过（原9+新增3）。FFmpeg仅独立开发对照，不是运行依赖。此开发扩展尚未进入不可变v0.4.0；编码仍为PCM16 fixed block constant/verbatim，变长块及高位宽未加入。
+
+公共入口另实测精确mid-side采样及最后一帧窗口，官方严格所有权及公共3项各Source VM/WBC/Native通过。

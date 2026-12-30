@@ -12,3 +12,9 @@ fn FlacPublicEntryOwnsBytes(){
 fn FlacPublicRiceDecode(){
     const f=Audio.DecodeFlac16(Crypto.HexDecodeBytes("664c6143800000221000100000001c00001c0bb802f000000010953c7b7d52fca79897607fa9babefcf2fff86a18000fa814fed3fed804a2b456f283a307460e807e700068f7"),1024,128);Assert(f.Ok);Assert(f.Md5Present);Assert(f.Md5Verified);AssertEq(f.Frames,16);AssertEq(f.Channels,2);AssertEq(Binary.read_signed_le(f.Data,0,4),-301*65536);AssertEq(Binary.read_signed_le(f.Data,4,4),-800*65536);
 }
+
+@Test
+fn FlacPublicLpcSideAndWindow(){
+    const raw=Crypto.HexDecodeBytes("664c614380000022100010000000100000100bb802f00000001039adbc94183c687b17e2084ce17809d8fff86aa8000f4200ffff00fffd801a49");const f=Audio.DecodeFlac16(raw,1024,128);Assert(f.Ok);Assert(f.Md5Present);Assert(f.Md5Verified);AssertEq(f.Frames,16);AssertEq(f.Channels,2);AssertEq(Binary.read_signed_le(f.Data,0,4),-3*65536);AssertEq(Binary.read_signed_le(f.Data,4,4),2*65536);
+    const w=Audio.DecodeFlac16Window(raw,15,1,1024,128,8);Assert(w.Ok);AssertEq(w.Frames,1);AssertEq(Binary.read_signed_le(w.Data,0,4),-3*65536);AssertEq(Binary.read_signed_le(w.Data,4,4),2*65536);
+}

@@ -45,7 +45,7 @@ Current receipt: stock0 strict root ownership0, VM2/2 on 1975465d, exact install
 
 Actual official Mac ARM64 stock0 strict, source/WBC/native 4/4 codec + 1/1 public entry; independent synthetic afconvert exact sample proof.
 
-Decoder also supports fixed predictors orders0–4 and Rice4/Rice5 partitions/escapes, bounded unary and residuals, zero footer padding. Encoder remains constant/verbatim. Independent source `scripts/FlacRiceReference.py`, `tests/FlacRice.test.wang` actual official Mac ARM64 all five additional tests in each mode; final integrated 17/17 each mode, strict ownership zero. No LPC, wasted bits, decorrelated stereo or full FLAC claim.
+Decoder also supports fixed predictors orders0–4 and Rice4/Rice5 partitions/escapes, bounded unary and residuals, zero footer padding. Encoder remains constant/verbatim. Independent source `scripts/FlacRiceReference.py`, `tests/FlacRice.test.wang` actual official Mac ARM64 all five additional tests in each mode; final integrated 17/17 each mode, strict ownership zero. Historical v0.3.0 excludes LPC, wasted bits and decorrelated stereo. Current development branch adds bounded fixed PCM16 LPC1–32, wasted-bit and all stereo assignments, 12/12 codec tests in all three official Mac modes. No variable block, higher-depth or general FLAC promise; encoder unchanged.
 
 ## Ogg / Opus packet framing
 

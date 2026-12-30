@@ -1,4 +1,4 @@
-// Bounded bit cursor for FLAC signed16 subframes; never retains the input.
+// Bounded bit cursor for FLAC bounded signed subframes; never retains the input.
 import Binary;
 
 fn power2(bits:int32)->int64{
@@ -21,7 +21,7 @@ pub class BitCursor{
     }
     // FLAC unary quotient: this input profile has a proven folded-residual cap.
     pub fn Unary(data:bytes,max:int32)->int32{
-        if(!self.Ok||max<0||max>1048576||data.Len()>67108864||self.Position<0||self.Position>data.Len()*8){self.Ok=false;return 0;}
+        if(!self.Ok||max<0||max>536870912||data.Len()>67108864||self.Position<0||self.Position>data.Len()*8){self.Ok=false;return 0;}
         var count:int32=0;
         while(self.Position<data.Len()*8){
             if(self.Position%8==0&&data[self.Position/8] as int32==0&&max-count>=8){self.Position+=8;count+=8;}
@@ -32,10 +32,10 @@ pub class BitCursor{
         }
         self.Ok=false;return 0;
     }
-    pub fn Rice(data:bytes,k:int32)->int64{
-        if(k<0||k>30){self.Ok=false;return 0;}
-        const p=power2(k);const max:int64=1048576;
-        const quotient=self.Unary(data,(max/p) as int32);if(!self.Ok){return 0;}
+    pub fn RiceBound(data:bytes,k:int32,max:int64)->int64{
+        if(k<0||k>30||max<0||max>4294967294||data.Len()>67108864||self.Position<0||self.Position>data.Len()*8){self.Ok=false;return 0;}
+        const p=power2(k);var bound=max/p;const available=(data.Len()*8-self.Position) as int64;if(bound>available){bound=available;}
+        const quotient=self.Unary(data,bound as int32);if(!self.Ok){return 0;}
         const rem=self.Read(data,k);if(!self.Ok){return 0;}
         const folded=(quotient as int64)*p+rem;if(folded>max){self.Ok=false;return 0;}
         if(folded%2==0){return folded/2;}return -1-folded/2;
