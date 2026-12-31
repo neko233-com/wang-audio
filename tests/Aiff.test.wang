@@ -1,0 +1,32 @@
+import "../src/Audio.wang" as Aiff;
+fn Check(ch:int32,rate:int32,bits:int32,frames:int32,offset:int32,wire:string,q31:string,first:int32,count:int32,window:string){
+ const raw=Crypto.HexDecodeBytes(wire);const align=ch*(bits/8);const full=frames*ch*4;
+ const m=Aiff.InspectAiff(raw,raw.Len());Assert(m.Ok&&m.Channels==ch&&m.SampleRate==rate&&m.Bits==bits&&m.BlockAlign==align&&m.Frames==frames&&m.DataOffset==offset&&m.DataBytes==frames*align);
+ Assert(!Aiff.InspectAiff(raw,raw.Len()-1).Ok&&!Aiff.InspectAiff(raw,67108865).Ok);
+ const a=Aiff.DecodeAiffQ31(raw,0,frames,raw.Len(),full);Assert(a.Ok&&a.Channels==ch&&a.SampleRate==rate&&a.Frames==frames);AssertEq(Crypto.HexEncode(a.Data),q31);
+ const b=Aiff.DecodeAiffQ31(raw,first,count,raw.Len(),count*ch*4);Assert(b.Ok&&b.Frames==count);AssertEq(Crypto.HexEncode(b.Data),window);
+ const empty=Aiff.DecodeAiffQ31(raw,frames,0,raw.Len(),0);Assert(empty.Ok&&empty.Data.Len()==0);
+ Assert(!Aiff.DecodeAiffQ31(raw,-1,0,raw.Len(),full).Ok&&!Aiff.DecodeAiffQ31(raw,frames,1,raw.Len(),full).Ok&&!Aiff.DecodeAiffQ31(raw,0,2147483647,raw.Len(),full).Ok&&!Aiff.DecodeAiffQ31(raw,0,frames,raw.Len(),-1).Ok);
+ if(full>0){const rejected=Aiff.DecodeAiffQ31(raw,0,frames,raw.Len(),full-1);Assert(!rejected.Ok&&rejected.Data.Len()==0);raw[offset]=(raw[offset]+1)%256;AssertEq(Crypto.HexEncode(a.Data),q31);}
+}
+@Test fn Signed8OddAncillaryPad(){Check(1,8000,8,5,66,"464f524d0000004041494646434f4d4d000000120001000000050008400bfa00000000000000414e4e4f000000036f64640053534e440000000d000000000000000080ff00017f00","00000080000000ff00000000000000010000007f",1,1,"000000ff");}
+@Test fn Signed16StereoWindow(){Check(2,44100,16,2,54,"464f524d0000003641494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff","000000800000ffff000000000000ff7f",1,1,"000000000000ff7f");}
+@Test fn Signed24ReverseChunkOrder(){Check(1,48000,24,4,28,"464f524d0000003a4149464653534e44000000140000000000000000800000ffffff0000007fffff434f4d4d000000120001000000040018400ebb80000000000000","0000008000ffffff0000000000ffff7f",1,1,"00ffffff");}
+@Test fn Signed32StereoHighRate(){Check(2,192000,32,2,54,"464f524d0000003e41494646434f4d4d0000001200020000000200204010bb8000000000000053534e4400000018000000000000000080000000ffffffff000000007fffffff","00000080ffffffff00000000ffffff7f",1,1,"00000000ffffff7f");}
+@Test fn EmptyCompletePcm(){Check(1,96000,16,0,54,"464f524d0000002e41494646434f4d4d000000120001000000000010400fbb8000000000000053534e44000000080000000000000000","",0,0,"");}
+fn Refuse(wire:string){const raw=Crypto.HexDecodeBytes(wire);Assert(!Aiff.InspectAiff(raw,1024).Ok);const d=Aiff.DecodeAiffQ31(raw,0,1,1024,64);Assert(!d.Ok&&d.Data.Len()==0);}
+@Test fn MalformedRateChunksAndExtents(){
+ const raw=Crypto.HexDecodeBytes("464f524d0000003641494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff");
+ const positions:[int32]=[0,7,8,15,19,21,25,27,28,33,37,41,45,49,53];
+ for i in 0..positions.Len(){const b=Crypto.HexDecodeBytes("464f524d0000003641494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff");const at=positions.Get(i);b[at]=(b[at]+1)%256;Assert(!Aiff.InspectAiff(b,1024).Ok);}
+ const sign=Crypto.HexDecodeBytes("464f524d0000003641494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff");sign[28]=192;Assert(!Aiff.InspectAiff(sign,1024).Ok);
+ const integerBit=Crypto.HexDecodeBytes("464f524d0000003641494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff");integerBit[30]=44;Assert(!Aiff.InspectAiff(integerBit,1024).Ok);
+ const huge=Crypto.HexDecodeBytes("464f524d0000003641494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff");huge[16]=255;Assert(!Aiff.InspectAiff(huge,1024).Ok);
+ const aifc=Crypto.HexDecodeBytes("464f524d0000003641494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff");aifc[11]=67;Assert(!Aiff.InspectAiff(aifc,1024).Ok);
+ Assert(!Aiff.InspectAiff(raw.Slice(0,raw.Len()-1),1024).Ok);
+ const odd=Crypto.HexDecodeBytes("464f524d0000004041494646434f4d4d000000120001000000050008400bfa00000000000000414e4e4f000000036f64640053534e440000000d000000000000000080ff00017f00");odd[49]=1;Assert(!Aiff.InspectAiff(odd,1024).Ok);odd[49]=0;odd[71]=1;Assert(!Aiff.InspectAiff(odd,1024).Ok);
+ Refuse("464f524d0000005041494646434f4d4d000000120002000000020010400eac44000000000000434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff");
+ Refuse("464f524d0000004e41494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff53534e440000001000000000000000008000ffff00007fff");
+ Refuse("464f524d0000003441494646434f4d4d000000120002000000020010400eac44000000000000414e4e4f0000000e6c6f6e6720616e63696c6c617279");
+ Refuse("464f524d000000324149464653534e440000001000000000000000008000ffff00007fff414e4e4f0000000e6c6f6e6720616e63696c6c617279");
+}

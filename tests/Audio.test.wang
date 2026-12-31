@@ -26,3 +26,12 @@ fn checked_riff_ranges_odd_padding_and_virtual_duration(){
     AssertEq(Audio.WavDurationMs(9223372036854775807,1),0);
     AssertEq(Audio.WavDurationMs(-1,1),0);
 }
+
+@Test fn aiff_magic_recognition_not_validation(){
+    const wire="464f524d0000003641494646434f4d4d000000120002000000020010400eac4400000000000053534e440000001000000000000000008000ffff00007fff";
+    AssertEq(Audio.Detect(wire),"aiff");Assert(Audio.InspectAiff(Crypto.HexDecodeBytes(wire),1024).Ok);
+    const malformed="464f524d0000000041494646";
+    AssertEq(Audio.Detect(malformed),"aiff");Assert(!Audio.InspectAiff(Crypto.HexDecodeBytes(malformed),1024).Ok);
+    AssertEq(Audio.Detect("464f524d0000000041494643"),"unknown");
+    AssertEq(Audio.Detect("464f524d"),"unknown");
+}

@@ -287,3 +287,6 @@ v0.19 后开发：显式 `InspectKnownImaAdpcmWavHeader` 与 `NewImaAdpcmWavRead
 ## v0.20.0 精确聚合验收（源代码发布候选）
 
 匹配既有 writer 的 canonical60 IMA ADPCM RIFF 已知总帧数 reader 完整块、精确 epoch/offset/cap、独立逻辑 Q31，含末块填充全部 nibble；完整有效转换后提交，无 reader ACK。唯一共享头/块解码，旧较宽 whole RIFF 解析保持并新增每块有界工作区与复制；旧有损 Q31 与 writer 字节精确。虚拟边界只验头，不做大数据或进度。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict647/32 零诊断、79 文件191×3=573、109源/测试及 manifest/toolchain/lock 不变。聚合 `88b915a2256671f7d50b4f302e5dbd48f5f1182d7cbe8fb2ce619b6935d22243`，独立 tag 安装另验；v0.19 不变。无 RF64、未知长度、通用 reader、文件/设备/seek/质量声明。
+
+
+v0.20 后开发：原生 `InspectAiff` 与 `DecodeAiffQ31` 支持明确的 AIFF1.3 无压缩 PCM：FORM 长度精确，唯一 COMM18/SSND 任意顺序，offset/blockSize=0，奇数 chunk 零填充；附属 chunk 仅检查长度跳过，不解释 loop/metadata。signed BE8/16/24/32 mono/stereo 精确转换独立 Q31LE，binary80 正规格化整数 sample rate8–192k 高位整除、低32为零，无浮点近似。输入/输出≤64MiB，≤4096 chunks，完整帧与 window 精确检查（含空）。Detect 只识别 FORM+AIFF magic，不等于有效文件，AIFC 仍 unknown，旧探测不变。独立 Python struct 非音乐微型整数向量，官方 Wang1.0.11 Mac ARM64 CWANG=0 standalone6×3/affected9×3 实测通过。无 AIFC、压缩、float、编码、非整数 rate、文件/设备/通用媒体声明。收据 `scripts/AiffReceipt.json`，v0.20 不变。

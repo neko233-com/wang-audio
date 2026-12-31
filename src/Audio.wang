@@ -8,6 +8,7 @@ import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 
 import "PcmConvert.wang" as PcmCodec;
 import "WavWire.wang" as WavWireCodec;
+import "Aiff.wang" as AiffCodec;
 import "WavPcm16Writer.wang" as WavWriterCodec;
 import "WavPcm16Reader.wang" as WavReaderCodec;
 import "CaptureMixer.wang" as CaptureCodec;
@@ -47,6 +48,8 @@ fn U32LE(hex: string, pos: int64) -> int64 { return ByteCodec.ReadU32LE(hex, pos
 pub fn Detect(hex: string) -> string {
     const h: string = hex.ToLower();
     if (h.StartsWith("52494646") && h.Len() >= 24 && h.Substr(16, 8) == "57415645") { return "wav"; }
+    // Recognition only: the explicit AIFF inspector validates the container.
+    if (h.StartsWith("464f524d") && h.Len() >= 24 && h.Substr(16, 8) == "41494646") { return "aiff"; }
     if (h.StartsWith("fff0") || h.StartsWith("fff1") || h.StartsWith("fff8") || h.StartsWith("fff9")) { return "aac-adts"; }
     if (h.StartsWith("494433") || h.StartsWith("fffb")) { return "mp3"; }
     if (h.StartsWith("4f676753")) { return "ogg"; }
@@ -364,3 +367,7 @@ pub fn NewImaAdpcmWavWriter(rate:int32,channels:int32,blockAlign:int32,declaredF
 // Exact canonical known-total IMA header and supplied block reader.
 pub fn InspectKnownImaAdpcmWavHeader(raw:bytes)->ImaCodec.ImaKnownHeader{return ImaCodec.InspectKnownImaAdpcmWavHeader(raw);}
 pub fn NewImaAdpcmWavReader(header:bytes,epoch:int64)->ImaCodec.ImaAdpcmWavReader{return ImaCodec.NewImaAdpcmWavReader(header,epoch);}
+
+// Explicit native uncompressed signed big-endian AIFF import.
+pub fn InspectAiff(data:bytes,maxInputBytes:int32)->AiffCodec.AiffInfo{return AiffCodec.InspectAiff(data,maxInputBytes);}
+pub fn DecodeAiffQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->AiffCodec.AiffBuffer{return AiffCodec.DecodeAiffQ31(data,firstFrame,frameCount,maxInputBytes,maxOutputBytes);}
