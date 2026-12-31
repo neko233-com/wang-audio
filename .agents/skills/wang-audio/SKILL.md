@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.25.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.26.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -223,3 +223,8 @@ Explicit bounded standard seven-coefficient Microsoft ADPCM WAVE tag2 decoding, 
 
 
 Development after v0.25: explicit `DecodeFlacMultichannelQ31(data,bits,maxInputBytes,maxDecodedBytes)` admits only 3–8 coded channels, PCM16/24, same existing bounded complete native FLAC profile (8–192k, fixed/variable blocks with prior strict STREAMINFO policy, known positive frame count). Frame assignment must equal channels−1; no stereo decorrelation for 3–8 channels. Existing single frame header/CRC8/CRC16/subframe decoder (constant/verbatim/fixed0–4, LPC1–32 nonnegative shift, Rice4/5 partition/escape and wasted bits) and known MD5 verification retained. Unknown all-zero MD5 explicit. Original interleaved coded channel order, no interpretation of Vorbis-comment channel mask or speaker labels, no remix/downmix, metadata semantics, physical playback or current mixer integration. Output≤64MiB/caller cap before allocation; private bounded frame scratch≤2,097,120 bytes plus existing coefficients, one checked copy; no partial result. Old mono/stereo whole/window/sequential APIs and rejection unchanged, no new encoder/sequential/window/stream/physical/general FLAC claim. RFC9639 §8.6.2,9.1.3 https://www.rfc-editor.org/rfc/rfc9639.html . Original independent nonmusical bit-list/CRC/struct vectors in `scripts/FlacMultichannelReference.py` with actual developer-only pinned FFmpeg exact PCM bytes126/864/336/504 for 3ch16,6ch24,8ch16,8ch24, mixed compressed subframes and variable/final short blocks. Late assignment/reserved subframe valid CRC, CRC/MD5/extent/cap/old refusal and detachment, virtual maximum declaration header only. No external runtime. Actual official Wang1.0.11 Mac ARM64 CWANG=0 strict683/35 zero, new8 + prior42 each Source/WBC/native (150 actual), `scripts/FlacMultichannelReceipt.json`, `scripts/FlacMultichannelVectors.json`. Prior v0.25 immutable; stable pending.
+
+
+## v0.26.0 exact aggregate qualification (source-release candidate)
+
+Explicit bounded native FLAC 3–8 coded channels PCM16/24 to detached interleaved Q31; shared old frame/subframe/predictor/Rice/CRC/MD5 authority, independent external tiny synthetic PCM exact four, bounded known-total frame output and zero-MD5 unknown. Existing mono/stereo/window/sequential APIs unchanged; no speaker mapping/remix/new encode/device/general FLAC claim. Official Wang1.0.11 Mac ARM64 CWANG=0 strict683/35 zero,85 files240 each Source/WBC/native (720 actual),118 source/test exact and unchanged candidate manifest/toolchain/lock. Aggregate `facc2e4b604c519580175c617eb0546e0b3bb813b4c529d868d87d2ce83f9659`; independent exact tag-installed separate, prior v0.25 immutable.
