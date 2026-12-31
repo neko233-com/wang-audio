@@ -244,3 +244,7 @@ Use NewPcmWidthConverter with explicit same-rate mono/stereo metadata and bounde
 ## Q31 playout staging (development)
 
 Use NewQ31PlayoutQueue for pure bounded decoded Q31LE frame staging with exact metadata, generation and contiguous NextInputFrame. Check every Offer result (full refusal is retryable with identical firstFrame), ReadInto positive is actual frames only; 0 means currently empty, -1 invalid, -2 drained local EOS. Do not synthesize silence or infer device/clock authorization from this queue. Exact cancel/reset wipes private storage; old copied output remains caller-owned. Test tiny wrap, sentinel and stale generation cases, never use actual device or giant payload.
+
+## Q31 rolling peak/RMS (development)
+
+Use NewQ31RollingMeter for bounded same-rate raw frame analysis, one serialized owner, exact generation and checked read-only window. Peak and RMS are integer Q31 magnitudes (not dB or true peak); FullScaleSamples counts endpoints only. The fixed max tree and normalized two-limb sum avoid overflow or an unbounded history scan. Cancel/reset wipe; no physical device, audio clock or loudness/real-time claim. Use tiny independently computed endpoint/overflow/rolling/channel tests.

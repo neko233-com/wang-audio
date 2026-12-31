@@ -1,0 +1,73 @@
+import "../src/Q31RollingMeter.wang" as Meter;
+
+@Test
+fn Q31MeterSignedEndpointsAndChannelEnergy(){
+    const meter=Meter.NewQ31RollingMeter(2,192000,2,256);Assert(meter.Ready());
+    AssertEq(meter.SampleRate(),192000);AssertEq(meter.Channels(),2);AssertEq(meter.WindowCapacity(),2);
+    const raw=Crypto.HexDecodeBytes("00000080ffffff7f00000000000000800100008001000000");
+    Assert(meter.Feed(1,raw,0,2));AssertEq(meter.WindowFrames(),2);
+    AssertEq(meter.PeakQ31(0),2147483648);AssertEq(meter.PeakQ31(1),2147483648);
+    AssertEq(meter.RmsQ31(0),1518500249);AssertEq(meter.RmsQ31(1),2147483647);
+    AssertEq(meter.FullScaleSamples(0),1);AssertEq(meter.FullScaleSamples(1),2);
+    Assert(meter.Feed(1,raw,16,1));AssertEq(meter.TotalFrames(),3);
+    AssertEq(meter.PeakQ31(0),2147483647);AssertEq(meter.RmsQ31(0),1518500249);
+    AssertEq(meter.PeakQ31(1),2147483648);AssertEq(meter.RmsQ31(1),1518500249);
+    AssertEq(meter.FullScaleSamples(0),0);AssertEq(meter.FullScaleSamples(1),1);
+    AssertEq(Crypto.HexEncode(raw),"00000080ffffff7f00000000000000800100008001000000");
+}
+
+@Test
+fn Q31MeterExactLimbOverflowAndRollingRetirement(){
+    const meter=Meter.NewQ31RollingMeter(1,96000,4,128);Assert(meter.Ready());
+    // Four minimum Q31 squares sum to 2^64. The mean remains exactly 2^62.
+    const full=Crypto.HexDecodeBytes("00000080000000800000008000000080");
+    Assert(meter.Feed(1,full,0,4));AssertEq(meter.RmsQ31(0),2147483648);
+    AssertEq(meter.PeakQ31(0),2147483648);AssertEq(meter.FullScaleSamples(0),4);
+    const zero=Bytes.New(16);
+    Assert(meter.Feed(1,zero,0,2));AssertEq(meter.RmsQ31(0),1518500249);
+    AssertEq(meter.PeakQ31(0),2147483648);AssertEq(meter.FullScaleSamples(0),2);
+    Assert(meter.Feed(1,zero,8,1));AssertEq(meter.RmsQ31(0),1073741824);
+    Assert(meter.Feed(1,zero,12,1));AssertEq(meter.RmsQ31(0),0);
+    AssertEq(meter.PeakQ31(0),0);AssertEq(meter.FullScaleSamples(0),0);
+    AssertEq(meter.WindowFrames(),4);AssertEq(meter.TotalFrames(),8);
+}
+
+@Test
+fn Q31MeterPeakTreeWrapAndChunkEquivalence(){
+    const a=Meter.NewQ31RollingMeter(2,44100,3,224);const b=Meter.NewQ31RollingMeter(2,44100,3,224);
+    Assert(a.Ready()&&b.Ready());AssertEq(a.StorageBytes(),224);
+    const raw=Crypto.HexDecodeBytes("03000000fcffffff06000000f8ffffff000000000000000001000000feffffff02000000ffffffff");
+    Assert(a.Feed(1,raw,0,3));
+    AssertEq(a.PeakQ31(0),6);AssertEq(a.PeakQ31(1),8);
+    AssertEq(a.RmsQ31(0),3);AssertEq(a.RmsQ31(1),5);
+    Assert(a.Feed(1,raw,24,1));AssertEq(a.PeakQ31(0),6);AssertEq(a.PeakQ31(1),8);
+    AssertEq(a.RmsQ31(0),3);AssertEq(a.RmsQ31(1),4);
+    Assert(a.Feed(1,raw,32,1));Assert(b.Feed(1,raw,0,5));
+    AssertEq(a.PeakQ31(0),2);AssertEq(a.PeakQ31(1),2);
+    AssertEq(a.RmsQ31(0),1);AssertEq(a.RmsQ31(1),1);
+    AssertEq(a.PeakQ31(0),b.PeakQ31(0));AssertEq(a.PeakQ31(1),b.PeakQ31(1));
+    AssertEq(a.RmsQ31(0),b.RmsQ31(0));AssertEq(a.RmsQ31(1),b.RmsQ31(1));
+    AssertEq(a.FullScaleSamples(0),0);AssertEq(a.FullScaleSamples(1),0);
+    AssertEq(a.TotalFrames(),5);AssertEq(a.WindowFrames(),3);
+}
+
+@Test
+fn Q31MeterRefusalBudgetCancelAndReset(){
+    const bad=Meter.NewQ31RollingMeter(2,48000,3,223);
+    Assert(!bad.Ready());AssertEq(bad.StorageBytes(),0);AssertEq(bad.PeakQ31(0),-1);
+    Assert(!Meter.NewQ31RollingMeter(3,48000,2,1024).Ready());
+    Assert(!Meter.NewQ31RollingMeter(1,192001,2,1024).Ready());
+    Assert(!Meter.NewQ31RollingMeter(1,48000,8193,1048576).Ready());
+    const a=Meter.NewQ31RollingMeter(2,48000,3,224);
+    Assert(a.Ready());AssertEq(a.RmsQ31(0),0);AssertEq(a.PeakQ31(1),0);
+    const raw=Crypto.HexDecodeBytes("00000080ffffff7f000001000000ffff");
+    Assert(!a.Feed(1,raw,4,1));Assert(!a.Feed(1,raw,8,2));Assert(!a.Feed(1,raw,0,0));
+    Assert(!a.Feed(1,raw,2147483640,1));Assert(!a.Feed(2,raw,0,1));AssertEq(a.TotalFrames(),0);
+    Assert(a.Feed(1,raw,0,1));AssertEq(a.TotalFrames(),1);AssertEq(a.RmsQ31(0),2147483648);
+    AssertEq(a.RmsQ31(2),-1);Assert(!a.Cancel(2));Assert(a.Cancel(1));Assert(a.Cancelled());
+    AssertEq(a.TotalFrames(),1);AssertEq(a.WindowFrames(),0);AssertEq(a.PeakQ31(0),-1);
+    Assert(!a.Feed(1,raw,8,1));Assert(a.Reset(1));AssertEq(a.Generation(),2);Assert(!a.Cancelled());
+    AssertEq(a.TotalFrames(),0);AssertEq(a.WindowFrames(),0);AssertEq(a.RmsQ31(0),0);
+    Assert(!a.Feed(1,raw,8,1));Assert(a.Feed(2,raw,8,1));AssertEq(a.PeakQ31(0),65536);
+    AssertEq(a.PeakQ31(1),65536);AssertEq(a.FullScaleSamples(0),0);AssertEq(a.FullScaleSamples(1),0);
+}

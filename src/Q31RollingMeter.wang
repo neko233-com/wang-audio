@@ -1,0 +1,155 @@
+// Exact raw interleaved Q31 sample metering; no device or filtering.
+import Binary;
+
+const Limb:int64=4294967296;
+const Q31Minimum:int64= -2147483648;
+const Q31Maximum:int64=2147483647;
+const MaxLogicalFrames:int64=1000000000000;
+
+fn Magnitude(value:int64)->int64{if(value<0){return -value;}return value;}
+fn Endpoint(value:int64)->bool{return value==Q31Minimum||value==Q31Maximum;}
+// The admitted mean square is <= 2^62; integer RMS magnitude may equal 2^31.
+fn FloorRoot(value:int64)->int64{
+    var low:int64=0;var high:int64=2147483649;
+    while(high-low>1){
+        const middle=low+(high-low)/2;
+        if(middle*middle<=value){low=middle;}else{high=middle;}
+    }
+    return low;
+}
+
+pub class Q31RollingMeter{
+    private signedRing:List<int64>;
+    private peakTree:List<int64>;
+    private sumHigh:List<int64>;
+    private sumLow:List<int64>;
+    private endpointCounts:List<int64>;
+    private channels:int32;
+    private rate:int32;
+    private window:int32;
+    private leaves:int32;
+    private row:int32;
+    private storageBytes:int32;
+    private generation:int64;
+    private total:int64;
+    private filled:int32;
+    private cancelled:bool;
+
+    pub fn Ready()->bool{return self.generation>0;}
+    pub fn Generation()->int64{return self.generation;}
+    pub fn Cancelled()->bool{return self.cancelled;}
+    pub fn Channels()->int32{return self.channels;}
+    pub fn SampleRate()->int32{return self.rate;}
+    pub fn WindowCapacity()->int32{return self.window;}
+    pub fn WindowFrames()->int32{return self.filled;}
+    pub fn TotalFrames()->int64{return self.total;}
+    pub fn StorageBytes()->int32{return self.storageBytes;}
+    fn ValidChannel(channel:int32)->bool{return self.Ready()&&!self.cancelled&&channel>=0&&channel<self.channels;}
+
+    // Exact nonnegative sum as high*2^32 + low. Each square <=2^62,
+    // low normalized [0,2^32), high bounded by window*2^30.
+    fn SubSquare(channel:int32,magnitude:int64){
+        const square=magnitude*magnitude;
+        var low=self.sumLow.Get(channel)-square%Limb;
+        var high=self.sumHigh.Get(channel)-square/Limb;
+        if(low<0){low+=Limb;high-=1;}
+        self.sumLow.Set(channel,low);self.sumHigh.Set(channel,high);
+    }
+    fn AddSquare(channel:int32,magnitude:int64){
+        const square=magnitude*magnitude;
+        var low=self.sumLow.Get(channel)+square%Limb;
+        var high=self.sumHigh.Get(channel)+square/Limb;
+        if(low>=Limb){low-=Limb;high+=1;}
+        self.sumLow.Set(channel,low);self.sumHigh.Set(channel,high);
+    }
+    // Bounded max-tree update, at most log2(leaves) <= 13 ancestors.
+    fn UpdatePeak(channel:int32,slot:int32,magnitude:int64){
+        var node=self.leaves+slot;
+        self.peakTree.Set(node*self.channels+channel,magnitude);
+        while(node>1){
+            node=node/2;
+            const left=self.peakTree.Get((node*2)*self.channels+channel);
+            const right=self.peakTree.Get((node*2+1)*self.channels+channel);
+            var next=left;if(right>next){next=right;}
+            const at=node*self.channels+channel;
+            if(self.peakTree.Get(at)==next){break;}
+            self.peakTree.Set(at,next);
+        }
+    }
+
+    // Q31 integer magnitudes, not normalized float or dB. -1 invalid channel/owner.
+    pub fn PeakQ31(channel:int32)->int64{
+        if(!self.ValidChannel(channel)){return -1;}
+        return self.peakTree.Get(self.channels+channel);
+    }
+    pub fn RmsQ31(channel:int32)->int64{
+        if(!self.ValidChannel(channel)){return -1;}
+        if(self.filled==0){return 0;}
+        const n=self.filled as int64;const high=self.sumHigh.Get(channel);
+        // Divide limbs without ever constructing the full sum in signed64.
+        const mean=(high/n)*Limb+((high%n)*Limb+self.sumLow.Get(channel))/n;
+        // floor(sqrt(floor(mean-square))) equals floor of exact rational RMS.
+        return FloorRoot(mean);
+    }
+    pub fn FullScaleSamples(channel:int32)->int64{
+        if(!self.ValidChannel(channel)){return -1;}
+        return self.endpointCounts.Get(channel);
+    }
+
+    fn Wipe(){
+        for i in 0..self.signedRing.Len(){self.signedRing.Set(i as int32,0);}
+        for i in 0..self.peakTree.Len(){self.peakTree.Set(i as int32,0);}
+        for ch in 0..self.channels{self.sumHigh.Set(ch as int32,0);self.sumLow.Set(ch as int32,0);self.endpointCounts.Set(ch as int32,0);}
+        self.filled=0;
+    }
+    pub fn Cancel(expectedGeneration:int64)->bool{
+        if(!self.Ready()||self.cancelled||expectedGeneration!=self.generation){return false;}
+        self.Wipe();self.cancelled=true;return true;
+    }
+    pub fn Reset(expectedGeneration:int64)->bool{
+        if(!self.Ready()||expectedGeneration!=self.generation||self.generation==9223372036854775807){return false;}
+        self.Wipe();self.generation+=1;self.total=0;self.cancelled=false;return true;
+    }
+
+    pub fn Feed(expectedGeneration:int64,source:bytes,sourceOffset:int32,frames:int32)->bool{
+        if(!self.Ready()||self.cancelled||expectedGeneration!=self.generation||
+            frames<1||frames>8192||sourceOffset<0||sourceOffset%self.row!=0||
+            frames as int64>MaxLogicalFrames-self.total){return false;}
+        const count=frames*self.row;
+        if(sourceOffset>source.Len()||count>source.Len()-sourceOffset){return false;}
+        for f in 0..frames{
+            const slot=(self.total%(self.window as int64)) as int32;
+            for ch in 0..self.channels{
+                const index=slot*self.channels+ch;
+                const old=self.signedRing.Get(index);
+                const value=Binary.read_signed_le(source,sourceOffset+f*self.row+ch*4,4);
+                self.SubSquare(ch,Magnitude(old));self.AddSquare(ch,Magnitude(value));
+                var endpoints=self.endpointCounts.Get(ch);
+                if(Endpoint(old)){endpoints-=1;}if(Endpoint(value)){endpoints+=1;}
+                self.endpointCounts.Set(ch,endpoints);
+                self.signedRing.Set(index,value);self.UpdatePeak(ch,slot,Magnitude(value));
+            }
+            self.total+=1;if(self.filled<self.window){self.filled+=1;}
+        }
+        return true;
+    }
+}
+
+pub fn NewQ31RollingMeter(channels:int32,rate:int32,windowFrames:int32,maxStorageBytes:int32)->Q31RollingMeter{
+    const valid=channels>=1&&channels<=2&&rate>=8000&&rate<=192000&&windowFrames>=1&&windowFrames<=8192&&maxStorageBytes>=1;
+    var actualChannels:int32=0;var actualRate:int32=0;var window:int32=0;var leaves:int32=0;var row:int32=0;var logicalStorageBytes:int32=0;var generation:int64=0;
+    if(valid){
+        var leafCount:int32=1;while(leafCount<windowFrames){leafCount*=2;}
+        const size=(windowFrames*channels+2*leafCount*channels+3*channels)*8;
+        if(size<=maxStorageBytes){
+            actualChannels=channels;actualRate=rate;window=windowFrames;leaves=leafCount;row=channels*4;logicalStorageBytes=size;generation=1;
+        }
+    }
+    const signedRing:List<int64> = List.New();const peakTree:List<int64> = List.New();
+    const sumHigh:List<int64> = List.New();const sumLow:List<int64> = List.New();const endpointCounts:List<int64> = List.New();
+    for i in 0..window*actualChannels{signedRing.Push(0);}
+    for i in 0..2*leaves*actualChannels{peakTree.Push(0);}
+    for ch in 0..actualChannels{sumHigh.Push(0);sumLow.Push(0);endpointCounts.Push(0);}
+    return new Q31RollingMeter{signedRing:signedRing,peakTree:peakTree,sumHigh:sumHigh,sumLow:sumLow,endpointCounts:endpointCounts,
+        channels:actualChannels,rate:actualRate,window:window,leaves:leaves,row:row,storageBytes:logicalStorageBytes,generation:generation,total:0,filled:0,cancelled:false};
+}

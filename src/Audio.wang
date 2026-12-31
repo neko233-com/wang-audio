@@ -8,6 +8,7 @@ import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 
 import "PcmConvert.wang" as PcmCodec;
 import "Q31PlayoutQueue.wang" as Q31PlayoutCodec;
+import "Q31RollingMeter.wang" as Q31MeterCodec;
 import "WavWire.wang" as WavWireCodec;
 import "Aiff.wang" as AiffCodec;
 import "Caf.wang" as CafCodec;
@@ -339,6 +340,7 @@ pub fn ConvertPcm16LEToQ31(samples:bytes,channels:int32,rate:int32,maxOutputByte
 pub fn NewPcmWidthConverter(channels:int32,rate:int32,maxFrames:int32)->PcmCodec.PcmWidthConverter{return PcmCodec.NewPcmWidthConverter(channels,rate,maxFrames);}
 pub fn NewQ31PlayoutQueue(channels:int32,rate:int32,capacityFrames:int32,maxRingBytes:int32)->Q31PlayoutCodec.Q31PlayoutQueue{return Q31PlayoutCodec.NewQ31PlayoutQueue(channels,rate,capacityFrames,maxRingBytes);}
 pub fn Q31PlayoutMaximumFrameOffset()->int64{return Q31PlayoutCodec.Q31PlayoutMaximumFrameOffset();}
+pub fn NewQ31RollingMeter(channels:int32,rate:int32,windowFrames:int32,maxStorageBytes:int32)->Q31MeterCodec.Q31RollingMeter{return Q31MeterCodec.NewQ31RollingMeter(channels,rate,windowFrames,maxStorageBytes);}
 
 // One bounded frame entropy primitive only, not Opus PCM decoding.
 pub fn NewOpusEntropyReader(frame:bytes,maxOperations:int32)->OpusEntropyCodec.OpusEntropyReader{return OpusEntropyCodec.NewOpusEntropyReader(frame,maxOperations);}
