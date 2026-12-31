@@ -382,9 +382,9 @@ pub class Flac16SequentialWriter{
  fn PrepareRice(epoch:int64,samples:bytes,block:int32,maxOutputBytes:int32)->Flac16Lease{
   const charge=300000+192*(block as int64)*(self.channels as int64);
   if(charge>self.workPerFrame||charge>self.workCap-self.acceptedWork){return BadFlacLease("WorkLimit");}
-  const plan=planRiceFrame(samples,0,block,self.frameIndex,self.channels);
+  const plan=planRiceFrame(samples,0,block,self.frameIndex,self.channels,16);
   if(plan.Size<1||plan.Size>16400||plan.Size>maxOutputBytes||plan.Size>frameBytes(samples,0,block,self.frameIndex,self.channels,2)){return BadFlacLease("OutputLimit");}
-  const out=makeRiceFrame(samples,0,block,self.frameIndex,self.channels,self.rateCode,plan);if(out.Len()!=plan.Size){return BadFlacLease("FrameInvariant");}
+  const out=makeRiceFrame(samples,0,block,self.frameIndex,self.channels,16,self.rateCode,plan);if(out.Len()!=plan.Size){return BadFlacLease("FrameInvariant");}
   const result=new Flac16Lease{Ok:true,Error:"",Epoch:self.epoch,Token:self.token,Offset:self.offset,FirstFrame:self.frames,Frames:block,Header:false,Data:out};
   self.pendingBytes=plan.Size;self.pendingFrames=block;self.pendingWork=charge;return result;
  }
@@ -466,71 +466,84 @@ pub fn NewFlac16SequentialReader(header:bytes,epoch:int64)->Flac16SequentialRead
  return new Flac16SequentialReader{rate:m.SampleRate,channels:m.Channels,total:t,epoch:e,offset:off,frames:0,frameIndex:0,active:valid,done:false};
 }
 
-// Explicit fixed predictor/Rice4 partition0 batch profile. Cost selection
+// Explicit fixed predictor/Rice partition0 batch profile. Cost selection
 // is deterministic and never exceeds the original per-channel baseline.
 class RiceChannelPlan{Mode:int32;Order:int32;K:int32;Bits:int32;}
-fn planRiceChannel(samples:bytes,start:int32,block:int32,ch:int32,channels:int32)->RiceChannelPlan{
-    if(constantChannel(samples,start,block,ch,channels)){return new RiceChannelPlan{Mode:0,Order:0,K:0,Bits:24};}
-    var mode:int32=1;var bestOrder:int32=0;var bestK:int32=0;var best:int64=8+16*block;
-    const step=channels*4;
+fn planRiceChannel(samples:bytes,start:int32,block:int32,ch:int32,channels:int32,bits:int32)->RiceChannelPlan{
+    if(constantChannel(samples,start,block,ch,channels)){return new RiceChannelPlan{Mode:0,Order:0,K:0,Bits:8+bits};}
+    var mode:int32=1;var bestOrder:int32=0;var bestK:int32=0;var best:int64=8+bits*block;
+    const step=channels*4;const scale=power2(32-bits);const residualMax=power2(bits+3);
+    var parameters:int32=15;if(bits==24){parameters=31;}
     for order in 0..5{
         if(order<block){
-            const costs=Bytes.New(120);const base:int64=18+16*order;
-            for k in 0..15{Binary.write_le(costs,k*8,8,base);}
+            // Exact lower bound includes the terminator and k remainder
+            // bits for every residual. Only the unary quotients remain.
+            const costs:List<int64> = List.New();var active:int32=0;
+            for k in 0..parameters{
+                var base:int64=18+bits*order;if(k>=15){base+=1;}
+                const lower=base+((block-order) as int64)*(1+k as int64);
+                if(lower<best){costs.Push(lower);active+=1;}else{costs.Push(best);}
+            }
             for i in order..block{
-                const at=((start+i)*channels+ch)*4;const actual=Binary.read_signed_le(samples,at,4)/65536;
-                const residual=actual-fixedPredictor(samples,at,step,order,65536);
-                if(residual< -524288||residual>524288){return new RiceChannelPlan{Mode:1,Order:0,K:0,Bits:8+16*block};}
+                if(active==0){break;}
+                const at=((start+i)*channels+ch)*4;const actual=Binary.read_signed_le(samples,at,4)/scale;
+                const residual=actual-fixedPredictor(samples,at,step,order,scale);
+                if(residual< -residualMax||residual>residualMax){return new RiceChannelPlan{Mode:1,Order:0,K:0,Bits:8+bits*block};}
                 var folded=residual*2;if(residual<0){folded= -residual*2-1;}
                 var divisor:int64=1;
-                for k in 0..15{
-                    const current=Binary.read_le(costs,k*8,8);
-                    if(current<best){var next=current+folded/divisor+1+k as int64;if(next>best){next=best;}Binary.write_le(costs,k*8,8,next);}
+                for k in 0..parameters{
+                    const current=costs.Get(k);
+                    if(current<best){
+                        const next=current+folded/divisor;
+                        if(next>=best){costs.Set(k,best);active-=1;}else{costs.Set(k,next);}
+                    }
                     divisor*=2;
                 }
             }
-            for k in 0..15{const cost=Binary.read_le(costs,k*8,8);if(cost<best){best=cost;mode=2;bestOrder=order;bestK=k;}}
+            for k in 0..parameters{const cost=costs.Get(k);if(cost<best){best=cost;mode=2;bestOrder=order;bestK=k;}}
         }
     }
     return new RiceChannelPlan{Mode:mode,Order:bestOrder,K:bestK,Bits:best as int32};
 }
 class RiceFramePlan{Size:int32;PayloadBits:int32;Mode0:int32;Order0:int32;K0:int32;Mode1:int32;Order1:int32;K1:int32;}
-fn planRiceFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int32)->RiceFramePlan{
-    const a=planRiceChannel(samples,start,block,0,channels);var bits=a.Bits;var mode1:int32=0;var order1:int32=0;var k1:int32=0;
-    if(channels==2){const b=planRiceChannel(samples,start,block,1,channels);bits+=b.Bits;mode1=b.Mode;order1=b.Order;k1=b.K;}
+fn planRiceFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,sampleBits:int32)->RiceFramePlan{
+    const a=planRiceChannel(samples,start,block,0,channels,sampleBits);var bits=a.Bits;var mode1:int32=0;var order1:int32=0;var k1:int32=0;
+    if(channels==2){const b=planRiceChannel(samples,start,block,1,channels,sampleBits);bits+=b.Bits;mode1=b.Mode;order1=b.Order;k1=b.K;}
     const size=9+numberWidth(frame)+(bits+7)/8;
     return new RiceFramePlan{Size:size,PayloadBits:bits,Mode0:a.Mode,Order0:a.Order,K0:a.K,Mode1:mode1,Order1:order1,K1:k1};
 }
 // Direct bounded owner-local bit writes. Zero-initialized frame allows
 // unary quotient zero bits to be skipped; only the terminating one is set.
 fn putRiceBits(var out:bytes,at:int32,value:int64,width:int32)->int32{
-    if(at<0||width<0||width>16||at>out.Len()*8-width||value<0||value>=power2(width)){return -1;}
+    if(at<0||width<0||width>30||at>out.Len()*8-width||value<0||value>=power2(width)){return -1;}
     for i in 0..width{
         const p=at+i;const v=value/power2(width-1-i)%2;
         if(v!=0){out[p/8]=(out[p/8] as int32)+(power2(7-p%8) as int32);}
     }
     return at+width;
 }
-fn signed16Bits(value:int64)->int64{if(value<0){return value+65536;}return value;}
-fn makeRiceFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,rateCode:int32,plan:RiceFramePlan)->bytes{
-    if(plan.Size<1||plan.Size>16400||plan.Size>frameBytes(samples,start,block,frame,channels,2)){return Bytes.New(0);}
-    const prefix=makeFixedPrefix(block,frame,channels,16,rateCode);if(prefix.Len()<1){return Bytes.New(0);}
+fn signedPcmBits(value:int64,bits:int32)->int64{if(value<0){if(bits==16){return value+65536;}return value+16777216;}return value;}
+fn makeRiceFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,bits:int32,rateCode:int32,plan:RiceFramePlan)->bytes{
+    var maxFrame:int32=16400;var maxK:int32=14;if(bits==24){maxFrame=24592;maxK=30;}
+    if((bits!=16&&bits!=24)||plan.Size<1||plan.Size>maxFrame||plan.Size>frameBytes(samples,start,block,frame,channels,bits/8)){return Bytes.New(0);}
+    const prefix=makeFixedPrefix(block,frame,channels,bits,rateCode);if(prefix.Len()<1){return Bytes.New(0);}
     var out=Bytes.New(plan.Size);
-    var pos=prefix.Len()*8;const payloadEnd=pos+plan.PayloadBits;const step=channels*4;
+    var pos=prefix.Len()*8;const payloadEnd=pos+plan.PayloadBits;const step=channels*4;const scale=power2(32-bits);const residualMax=power2(bits+3);
     if((payloadEnd+7)/8+2!=out.Len()){return Bytes.New(0);}
     for ch in 0..channels{
         var mode=plan.Mode0;var order=plan.Order0;var k=plan.K0;if(ch==1){mode=plan.Mode1;order=plan.Order1;k=plan.K1;}
-        if(mode==0){pos=putRiceBits(out,pos,0,8);pos=putRiceBits(out,pos,signed16Bits(Binary.read_signed_le(samples,(start*channels+ch)*4,4)/65536),16);}
-        else if(mode==1){pos=putRiceBits(out,pos,2,8);for i in 0..block{pos=putRiceBits(out,pos,signed16Bits(Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/65536),16);}}
-        else if(mode==2&&order>=0&&order<5&&order<block&&k>=0&&k<=14){
+        if(mode==0){pos=putRiceBits(out,pos,0,8);pos=putRiceBits(out,pos,signedPcmBits(Binary.read_signed_le(samples,(start*channels+ch)*4,4)/scale,bits),bits);}
+        else if(mode==1){pos=putRiceBits(out,pos,2,8);for i in 0..block{pos=putRiceBits(out,pos,signedPcmBits(Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/scale,bits),bits);}}
+        else if(mode==2&&order>=0&&order<5&&order<block&&k>=0&&k<=maxK){
             pos=putRiceBits(out,pos,(8+order)*2,8);
-            for i in 0..order{pos=putRiceBits(out,pos,signed16Bits(Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/65536),16);}
-            pos=putRiceBits(out,pos,0,2);pos=putRiceBits(out,pos,0,4);pos=putRiceBits(out,pos,k,4);
+            for i in 0..order{pos=putRiceBits(out,pos,signedPcmBits(Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/scale,bits),bits);}
+            var method:int32=0;var parameterBits:int32=4;if(k>=15){method=1;parameterBits=5;}
+            pos=putRiceBits(out,pos,method,2);pos=putRiceBits(out,pos,0,4);pos=putRiceBits(out,pos,k,parameterBits);
             const divisor=power2(k);
             for i in order..block{
                 if(pos<0){return Bytes.New(0);}const at=((start+i)*channels+ch)*4;
-                const residual=Binary.read_signed_le(samples,at,4)/65536-fixedPredictor(samples,at,step,order,65536);
-                if(residual< -524288||residual>524288){return Bytes.New(0);}var folded=residual*2;if(residual<0){folded= -residual*2-1;}
+                const residual=Binary.read_signed_le(samples,at,4)/scale-fixedPredictor(samples,at,step,order,scale);
+                if(residual< -residualMax||residual>residualMax){return Bytes.New(0);}var folded=residual*2;if(residual<0){folded= -residual*2-1;}
                 const q=folded/divisor;const remaining=payloadEnd-pos;
                 if(q>remaining as int64-1-k as int64){return Bytes.New(0);}
                 pos=putRiceBits(out,pos+q as int32,1,1);pos=putRiceBits(out,pos,folded%divisor,k);
@@ -542,24 +555,29 @@ fn makeRiceFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int3
     Binary.write_be(out,footer,2,crc(out,0,footer,16) as int64);return out;
 }
 // Opt-in only: existing PCM16/24 batch and sequential writer are unchanged.
-pub fn EncodeFlac16Rice(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,maxWork:int64)->FlacBuffer{
+fn encodeFlacRice(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,maxWork:int64,bits:int32)->FlacBuffer{
     const rateCode=commonRateCode(rate);if(rateCode==0||channels<1||channels>2||samples.Len()<1||samples.Len()%(channels*4)!=0||maxOutputBytes<1||maxOutputBytes>4194304){return rejected();}
-    const frames=samples.Len()/(channels*4);if(frames<1||frames>262144||maxWork<300000+192*(frames as int64)*(channels as int64)||maxWork>101000000){return rejected();}
-    for i in 0..samples.Len()/4{if(Binary.read_signed_le(samples,i*4,4)%65536!=0){return rejected();}}
+    var charge:int64=192;var maxCharge:int64=101000000;var maxFrameBytes:int32=16400;if(bits==24){charge=384;maxCharge=201626592;maxFrameBytes=24592;}
+    if(bits!=16&&bits!=24){return rejected();}const sampleWidth=bits/8;const scale=power2(32-bits);
+    const frames=samples.Len()/(channels*4);if(frames<1||frames>262144||maxWork<300000+charge*(frames as int64)*(channels as int64)||maxWork>maxCharge){return rejected();}
+    for i in 0..samples.Len()/4{if(Binary.read_signed_le(samples,i*4,4)%scale!=0){return rejected();}}
     var total:int64=42;var start:int32=0;var frame:int32=0;var minFrame:int32=16777215;var maxFrame:int32=0;
     while(start<frames){
-        var block=frames-start;if(block>4096){block=4096;}const plan=planRiceFrame(samples,start,block,frame,channels);
-        if(plan.Size<1||plan.Size>16400||plan.Size>frameBytes(samples,start,block,frame,channels,2)){return rejected();}
+        var block=frames-start;if(block>4096){block=4096;}const plan=planRiceFrame(samples,start,block,frame,channels,bits);
+        if(plan.Size<1||plan.Size>maxFrameBytes||plan.Size>frameBytes(samples,start,block,frame,channels,sampleWidth)){return rejected();}
         total+=plan.Size as int64;if(total>maxOutputBytes as int64){return rejected();}
         if(plan.Size<minFrame){minFrame=plan.Size;}if(plan.Size>maxFrame){maxFrame=plan.Size;}start+=block;frame+=1;
     }
-    const out=Bytes.New(total as int32);const digest=FlacMd5.DigestQ31Pcm(samples,2);const header=makeFixedStreamInfo(rate,channels,16,frames as int64,minFrame,maxFrame,digest);
+    const out=Bytes.New(total as int32);const digest=FlacMd5.DigestQ31Pcm(samples,sampleWidth);const header=makeFixedStreamInfo(rate,channels,bits,frames as int64,minFrame,maxFrame,digest);
     if(header.Len()!=42||!Binary.copy(out,0,header,0,42)){return rejected();}
     var pos:int32=42;start=0;frame=0;
     while(start<frames){
-        var block=frames-start;if(block>4096){block=4096;}const plan=planRiceFrame(samples,start,block,frame,channels);const encoded=makeRiceFrame(samples,start,block,frame,channels,rateCode,plan);
+        var block=frames-start;if(block>4096){block=4096;}const plan=planRiceFrame(samples,start,block,frame,channels,bits);const encoded=makeRiceFrame(samples,start,block,frame,channels,bits,rateCode,plan);
         if(encoded.Len()!=plan.Size||!Binary.copy(out,pos,encoded,0,plan.Size)){return rejected();}pos+=plan.Size;start+=block;frame+=1;
     }
     if(pos!=out.Len()){return rejected();}
     return new FlacBuffer{Md5Present:true,Md5Verified:false,Ok:true,Data:out,Channels:channels,SampleRate:rate,Frames:frames};
 }
+
+pub fn EncodeFlac16Rice(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,maxWork:int64)->FlacBuffer{return encodeFlacRice(samples,rate,channels,maxOutputBytes,maxWork,16);}
+pub fn EncodeFlac24Rice(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,maxWork:int64)->FlacBuffer{return encodeFlacRice(samples,rate,channels,maxOutputBytes,maxWork,24);}

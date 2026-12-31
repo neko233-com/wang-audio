@@ -1,0 +1,1913 @@
+{
+  "correctedReference": {
+    "body": {
+      "ffmpeg_sha256": "51ed6e2755d9e0a99607670e0783784be02bde417c933e7fc41ec5693b450983",
+      "fixture": {
+        "channels": 1,
+        "choices": [
+          [
+            [
+              0,
+              0,
+              0,
+              0,
+              32
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              0,
+              27
+            ]
+          ]
+        ],
+        "frame_sizes": [
+          14,
+          14
+        ],
+        "name": "multi",
+        "pcm_bytes": 12297,
+        "pcm_sha256": "61c98f4042f3f59270e4395f8c301bd39b19facc8c77f39c8c61a4756e7d902f",
+        "q31_sha256": "c753dba2ffd49b936a1e3b5799624eb65d24cef833584736d3bce660896aaa64",
+        "rate": 48000,
+        "rows": 4099,
+        "wire": "664c6143800000221000100000000e00000e0bb80170000010038525c67c46571e4b9c4cc9bdb72a265ffff87a0c000fffaf000000073697fff87a0c010002fa10002420f15e",
+        "wire_sha256": "c4a6f36d809885ac347c9f0e6c23ec4ac49a929c696e27d1fe5e6e613fb360df"
+      },
+      "initial_custody": "28ef4449bcc7e96b6999318641775b97f9063e443855208a736608f885b31b47",
+      "prior_reference": "ffa3bded74a1b4bf995569443f49943061272cf6772cce3d6a6de55edcbfe593",
+      "raw": {
+        "multi.err": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "multi.flac": {
+          "bytes": 70,
+          "sha256": "c4a6f36d809885ac347c9f0e6c23ec4ac49a929c696e27d1fe5e6e613fb360df"
+        },
+        "multi.pcm": {
+          "bytes": 12297,
+          "sha256": "61c98f4042f3f59270e4395f8c301bd39b19facc8c77f39c8c61a4756e7d902f"
+        }
+      },
+      "reference_sha256": "f8743f470f33937f0986cf477ab4ab7dff9f8f1fb2359cb36d94c8dc5c4b8ecf",
+      "scope": "One affected tiny original synthetic fixture constant4096 + final3 fixed/Rice, prior nonconstant source timeout preserved, no general performance claim"
+    },
+    "sha256": "7e62cc2a6d5896dad537d26b1be59315865f174d68cc30544611a2613aa01fef"
+  },
+  "initialReference": {
+    "body": {
+      "ffmpeg_sha256": "51ed6e2755d9e0a99607670e0783784be02bde417c933e7fc41ec5693b450983",
+      "fixtures": [
+        {
+          "channels": 1,
+          "choices": [
+            [
+              [
+                2,
+                2,
+                0,
+                0,
+                96
+              ]
+            ]
+          ],
+          "frame_sizes": [
+            22
+          ],
+          "name": "ramp",
+          "pcm_bytes": 96,
+          "pcm_sha256": "4baf50ff4db758086a204915c5e89891da2339f22dca7ac0c820b79b95fbf5be",
+          "q31_sha256": "97684975e46a6495151de67264a14a54c3ba4ec909cde1d5acbcab566c4695c4",
+          "rate": 96000,
+          "rows": 32,
+          "wire": "664c61438000002210001000000016000016177001700000002037593669ff3dbf694a133e988203b48dfff87b0c00001fa014ffff9bffffac003fffffffbf41",
+          "wire_sha256": "21d420153e8535d40f8e6036334a6f2a3af9c14ae03e3b7d09142d1effdcf973"
+        },
+        {
+          "channels": 1,
+          "choices": [
+            [
+              [
+                2,
+                1,
+                18,
+                1,
+                1335
+              ]
+            ]
+          ],
+          "frame_sizes": [
+            177
+          ],
+          "name": "rice5",
+          "pcm_bytes": 192,
+          "pcm_sha256": "f3d34d0a512d6dccfc2bfeb3898a49b7cf6f66dacb2bb7e7a8ebd5fe9ffe2f04",
+          "q31_sha256": "4c0cee2589dfe3bf8a5b4c7dcc889abbe3fe86f38af92113ee5e8ad6d87f2d07",
+          "rate": 192000,
+          "rows": 64,
+          "wire": "664c614380000022100010000000b10000b12ee001700000004098ac213cb7eae647d9e230410bf51273fff8730c00003f59124c4b40424400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ade3",
+          "wire_sha256": "1a218e9b09f39d7652353c530c5870046c28fe0447b9eef57fb4f0f97b7045d7"
+        },
+        {
+          "channels": 2,
+          "choices": [
+            [
+              [
+                2,
+                1,
+                18,
+                1,
+                617
+              ],
+              [
+                1,
+                0,
+                0,
+                0,
+                704
+              ]
+            ]
+          ],
+          "frame_sizes": [
+            176
+          ],
+          "name": "stereo",
+          "pcm_bytes": 174,
+          "pcm_sha256": "d6a26697f1d7ab238d24d13455b7d2c71af2327f13eb5270195319bc8aafc19c",
+          "q31_sha256": "da67683f00f0020a4068dead687fbd03d98ea49aff8c1ea78ffbd0bcd83af419",
+          "rate": 44100,
+          "rows": 29,
+          "wire": "664c614380000022100010000000b00000b00ac443700000001d341e7e120fb9b94896fefbf9a55c3c43fff8791c00001c0a124c4b40424400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff814000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc00000007a72",
+          "wire_sha256": "c84ade26a1f20395311a5453769fe6eced5fbaf8c60b55904a8286cdd65f3df5"
+        },
+        {
+          "channels": 1,
+          "choices": [
+            [
+              [
+                1,
+                0,
+                0,
+                0,
+                752
+              ]
+            ]
+          ],
+          "frame_sizes": [
+            104
+          ],
+          "name": "fallback",
+          "pcm_bytes": 93,
+          "pcm_sha256": "32514c998802fdf1fcad048efa556e1e2d582f521e3e157f87a426a7e9ae17b4",
+          "q31_sha256": "e6bc6199c8e67cfaa7e8e6567c0d0cdb31e8ab5eaf085cd4e69da8261afbcb38",
+          "rate": 48000,
+          "rows": 31,
+          "wire": "664c614380000022100010000000680000680bb801700000001fb8daaf3e0013d890eb1a224c7b38e286fff87a0c00001ec5028000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff80000071be",
+          "wire_sha256": "81cc62752e4dbe1228d31b0709de8be6486e3baec3e9d7498fd82016bfd7f3ba"
+        },
+        {
+          "channels": 1,
+          "choices": [
+            [
+              [
+                2,
+                2,
+                0,
+                0,
+                4160
+              ]
+            ],
+            [
+              [
+                2,
+                1,
+                0,
+                0,
+                48
+              ]
+            ]
+          ],
+          "frame_sizes": [
+            530,
+            16
+          ],
+          "name": "multi",
+          "pcm_bytes": 12297,
+          "pcm_sha256": "1e96950675d7068c55559f926f24da3498f3a8b82deb6677de1ad15eb9038b76",
+          "q31_sha256": "5e22a5b4f997dcb603ad12bbb86f41ba9d41648eb920a576a0da2e8bb93650c8",
+          "rate": 48000,
+          "rows": 4099,
+          "wire": "664c614380000022100010000000100002120bb80170000010037b2bbe94304bf7818616593fcb616323fff87a0c000fffaf14fff800fff801003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa1ebfff87a0c010002fa1200080000092571",
+          "wire_sha256": "844dcc0bfcb6e109cb26a936f6265bdae9a276eade3225b0526593e992ab3ad5"
+        },
+        {
+          "channels": 1,
+          "choices": [
+            [
+              [
+                0,
+                0,
+                0,
+                0,
+                32
+              ]
+            ]
+          ],
+          "frame_sizes": [
+            14
+          ],
+          "name": "constant",
+          "pcm_bytes": 9,
+          "pcm_sha256": "9c6e7e1cd1d79a28cc388c54f7fb64b928792d72e3d89efaf2736af36167f955",
+          "q31_sha256": "99b90b0bc89e6c5b2b1de8ccccc4aa7ea4df509eba0dc1a9cfdcf60060bf9930",
+          "rate": 48000,
+          "rows": 3,
+          "wire": "664c6143800000221000100000000e00000e0bb801700000000392646ff9719b687030a2b309d6413fd9fff87a0c0000029100800000e1d5",
+          "wire_sha256": "9f03fd1b086a32c633f62f305ecb7e5028e8b84b238841f75f433559b10065fd"
+        }
+      ],
+      "raw": {
+        "constant.err": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "constant.flac": {
+          "bytes": 56,
+          "sha256": "9f03fd1b086a32c633f62f305ecb7e5028e8b84b238841f75f433559b10065fd"
+        },
+        "constant.pcm": {
+          "bytes": 9,
+          "sha256": "9c6e7e1cd1d79a28cc388c54f7fb64b928792d72e3d89efaf2736af36167f955"
+        },
+        "fallback.err": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "fallback.flac": {
+          "bytes": 146,
+          "sha256": "81cc62752e4dbe1228d31b0709de8be6486e3baec3e9d7498fd82016bfd7f3ba"
+        },
+        "fallback.pcm": {
+          "bytes": 93,
+          "sha256": "32514c998802fdf1fcad048efa556e1e2d582f521e3e157f87a426a7e9ae17b4"
+        },
+        "ffmpeg-version.err": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "ffmpeg-version.out": {
+          "bytes": 1872,
+          "sha256": "4d1ef871a0241a5e6ca4da6a39e18b3ec0c05b4b58e127d95b7a388ba2039e3a"
+        },
+        "multi.err": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "multi.flac": {
+          "bytes": 588,
+          "sha256": "844dcc0bfcb6e109cb26a936f6265bdae9a276eade3225b0526593e992ab3ad5"
+        },
+        "multi.pcm": {
+          "bytes": 12297,
+          "sha256": "1e96950675d7068c55559f926f24da3498f3a8b82deb6677de1ad15eb9038b76"
+        },
+        "ramp.err": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "ramp.flac": {
+          "bytes": 64,
+          "sha256": "21d420153e8535d40f8e6036334a6f2a3af9c14ae03e3b7d09142d1effdcf973"
+        },
+        "ramp.pcm": {
+          "bytes": 96,
+          "sha256": "4baf50ff4db758086a204915c5e89891da2339f22dca7ac0c820b79b95fbf5be"
+        },
+        "rice5.err": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "rice5.flac": {
+          "bytes": 219,
+          "sha256": "1a218e9b09f39d7652353c530c5870046c28fe0447b9eef57fb4f0f97b7045d7"
+        },
+        "rice5.pcm": {
+          "bytes": 192,
+          "sha256": "f3d34d0a512d6dccfc2bfeb3898a49b7cf6f66dacb2bb7e7a8ebd5fe9ffe2f04"
+        },
+        "stereo.err": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "stereo.flac": {
+          "bytes": 218,
+          "sha256": "c84ade26a1f20395311a5453769fe6eced5fbaf8c60b55904a8286cdd65f3df5"
+        },
+        "stereo.pcm": {
+          "bytes": 174,
+          "sha256": "d6a26697f1d7ab238d24d13455b7d2c71af2327f13eb5270195319bc8aafc19c"
+        }
+      },
+      "reference_sha256": "75cefc4606b60949704ac16b5f936b54798389897538b85697c6504767707dbe",
+      "scope": "independent original nonmusical PCM24 bitlist and exact developer-only FFmpeg decoded bytes, no runtime dependency or general quality claim"
+    },
+    "sha256": "ffa3bded74a1b4bf995569443f49943061272cf6772cce3d6a6de55edcbfe593"
+  },
+  "numericEquivalence": {
+    "body": {
+      "rows": [
+        {
+          "bits": 16,
+          "choice": [
+            0,
+            0,
+            0,
+            24
+          ],
+          "count": 3,
+          "name": "constant"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            520
+          ],
+          "count": 32,
+          "name": "endpoints"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            2,
+            0,
+            80
+          ],
+          "count": 32,
+          "name": "ramp"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            3,
+            0,
+            92
+          ],
+          "count": 29,
+          "name": "square"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            2,
+            0,
+            4144
+          ],
+          "count": 4096,
+          "name": "original4096"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            1,
+            0,
+            40
+          ],
+          "count": 3,
+          "name": "final3"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            0,
+            27
+          ],
+          "count": 3,
+          "name": "correctedFinal"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            1,
+            10,
+            822
+          ],
+          "count": 64,
+          "name": "highResidual"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            40
+          ],
+          "count": 2,
+          "name": "random0"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            24
+          ],
+          "count": 2,
+          "name": "small0"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            56
+          ],
+          "count": 3,
+          "name": "random1"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            27
+          ],
+          "count": 3,
+          "name": "small1"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            72
+          ],
+          "count": 4,
+          "name": "random2"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            32
+          ],
+          "count": 4,
+          "name": "small2"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            88
+          ],
+          "count": 5,
+          "name": "random3"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            34
+          ],
+          "count": 5,
+          "name": "small3"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            104
+          ],
+          "count": 6,
+          "name": "random4"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            40
+          ],
+          "count": 6,
+          "name": "small4"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            120
+          ],
+          "count": 7,
+          "name": "random5"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            38
+          ],
+          "count": 7,
+          "name": "small5"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            136
+          ],
+          "count": 8,
+          "name": "random6"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            44
+          ],
+          "count": 8,
+          "name": "small6"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            152
+          ],
+          "count": 9,
+          "name": "random7"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            50
+          ],
+          "count": 9,
+          "name": "small7"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            168
+          ],
+          "count": 10,
+          "name": "random8"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            2,
+            53
+          ],
+          "count": 10,
+          "name": "small8"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            184
+          ],
+          "count": 11,
+          "name": "random9"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            2,
+            59
+          ],
+          "count": 11,
+          "name": "small9"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            200
+          ],
+          "count": 12,
+          "name": "random10"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            58
+          ],
+          "count": 12,
+          "name": "small10"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            216
+          ],
+          "count": 13,
+          "name": "random11"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            62
+          ],
+          "count": 13,
+          "name": "small11"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            232
+          ],
+          "count": 14,
+          "name": "random12"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            2,
+            68
+          ],
+          "count": 14,
+          "name": "small12"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            248
+          ],
+          "count": 15,
+          "name": "random13"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            2,
+            70
+          ],
+          "count": 15,
+          "name": "small13"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            264
+          ],
+          "count": 16,
+          "name": "random14"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            67
+          ],
+          "count": 16,
+          "name": "small14"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            280
+          ],
+          "count": 17,
+          "name": "random15"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            77
+          ],
+          "count": 17,
+          "name": "small15"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            296
+          ],
+          "count": 18,
+          "name": "random16"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            73
+          ],
+          "count": 18,
+          "name": "small16"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            40
+          ],
+          "count": 2,
+          "name": "random17"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            2,
+            26
+          ],
+          "count": 2,
+          "name": "small17"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            56
+          ],
+          "count": 3,
+          "name": "random18"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            27
+          ],
+          "count": 3,
+          "name": "small18"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            72
+          ],
+          "count": 4,
+          "name": "random19"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            31
+          ],
+          "count": 4,
+          "name": "small19"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            88
+          ],
+          "count": 5,
+          "name": "random20"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            2,
+            36
+          ],
+          "count": 5,
+          "name": "small20"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            104
+          ],
+          "count": 6,
+          "name": "random21"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            36
+          ],
+          "count": 6,
+          "name": "small21"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            120
+          ],
+          "count": 7,
+          "name": "random22"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            39
+          ],
+          "count": 7,
+          "name": "small22"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            136
+          ],
+          "count": 8,
+          "name": "random23"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            44
+          ],
+          "count": 8,
+          "name": "small23"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            152
+          ],
+          "count": 9,
+          "name": "random24"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            49
+          ],
+          "count": 9,
+          "name": "small24"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            168
+          ],
+          "count": 10,
+          "name": "random25"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            49
+          ],
+          "count": 10,
+          "name": "small25"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            184
+          ],
+          "count": 11,
+          "name": "random26"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            48
+          ],
+          "count": 11,
+          "name": "small26"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            200
+          ],
+          "count": 12,
+          "name": "random27"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            58
+          ],
+          "count": 12,
+          "name": "small27"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            216
+          ],
+          "count": 13,
+          "name": "random28"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            56
+          ],
+          "count": 13,
+          "name": "small28"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            232
+          ],
+          "count": 14,
+          "name": "random29"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            59
+          ],
+          "count": 14,
+          "name": "small29"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            248
+          ],
+          "count": 15,
+          "name": "random30"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            69
+          ],
+          "count": 15,
+          "name": "small30"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            1,
+            0,
+            0,
+            264
+          ],
+          "count": 16,
+          "name": "random31"
+        },
+        {
+          "bits": 16,
+          "choice": [
+            2,
+            0,
+            1,
+            69
+          ],
+          "count": 16,
+          "name": "small31"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            0,
+            0,
+            0,
+            32
+          ],
+          "count": 3,
+          "name": "constant"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            776
+          ],
+          "count": 32,
+          "name": "endpoints"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            2,
+            0,
+            96
+          ],
+          "count": 32,
+          "name": "ramp"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            3,
+            0,
+            116
+          ],
+          "count": 29,
+          "name": "square"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            2,
+            0,
+            4160
+          ],
+          "count": 4096,
+          "name": "original4096"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            1,
+            0,
+            48
+          ],
+          "count": 3,
+          "name": "final3"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            0,
+            27
+          ],
+          "count": 3,
+          "name": "correctedFinal"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            1,
+            18,
+            1335
+          ],
+          "count": 64,
+          "name": "highResidual"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            56
+          ],
+          "count": 2,
+          "name": "random0"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            0,
+            23
+          ],
+          "count": 2,
+          "name": "small0"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            80
+          ],
+          "count": 3,
+          "name": "random1"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            26
+          ],
+          "count": 3,
+          "name": "small1"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            104
+          ],
+          "count": 4,
+          "name": "random2"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            29
+          ],
+          "count": 4,
+          "name": "small2"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            128
+          ],
+          "count": 5,
+          "name": "random3"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            0,
+            32
+          ],
+          "count": 5,
+          "name": "small3"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            152
+          ],
+          "count": 6,
+          "name": "random4"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            36
+          ],
+          "count": 6,
+          "name": "small4"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            176
+          ],
+          "count": 7,
+          "name": "random5"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            2,
+            45
+          ],
+          "count": 7,
+          "name": "small5"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            200
+          ],
+          "count": 8,
+          "name": "random6"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            2,
+            45
+          ],
+          "count": 8,
+          "name": "small6"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            224
+          ],
+          "count": 9,
+          "name": "random7"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            49
+          ],
+          "count": 9,
+          "name": "small7"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            248
+          ],
+          "count": 10,
+          "name": "random8"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            50
+          ],
+          "count": 10,
+          "name": "small8"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            272
+          ],
+          "count": 11,
+          "name": "random9"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            53
+          ],
+          "count": 11,
+          "name": "small9"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            296
+          ],
+          "count": 12,
+          "name": "random10"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            55
+          ],
+          "count": 12,
+          "name": "small10"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            320
+          ],
+          "count": 13,
+          "name": "random11"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            56
+          ],
+          "count": 13,
+          "name": "small11"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            344
+          ],
+          "count": 14,
+          "name": "random12"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            65
+          ],
+          "count": 14,
+          "name": "small12"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            368
+          ],
+          "count": 15,
+          "name": "random13"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            2,
+            70
+          ],
+          "count": 15,
+          "name": "small13"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            392
+          ],
+          "count": 16,
+          "name": "random14"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            68
+          ],
+          "count": 16,
+          "name": "small14"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            416
+          ],
+          "count": 17,
+          "name": "random15"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            76
+          ],
+          "count": 17,
+          "name": "small15"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            440
+          ],
+          "count": 18,
+          "name": "random16"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            78
+          ],
+          "count": 18,
+          "name": "small16"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            56
+          ],
+          "count": 2,
+          "name": "random17"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            25
+          ],
+          "count": 2,
+          "name": "small17"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            80
+          ],
+          "count": 3,
+          "name": "random18"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            0,
+            27
+          ],
+          "count": 3,
+          "name": "small18"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            104
+          ],
+          "count": 4,
+          "name": "random19"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            31
+          ],
+          "count": 4,
+          "name": "small19"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            128
+          ],
+          "count": 5,
+          "name": "random20"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            33
+          ],
+          "count": 5,
+          "name": "small20"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            152
+          ],
+          "count": 6,
+          "name": "random21"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            39
+          ],
+          "count": 6,
+          "name": "small21"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            176
+          ],
+          "count": 7,
+          "name": "random22"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            41
+          ],
+          "count": 7,
+          "name": "small22"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            200
+          ],
+          "count": 8,
+          "name": "random23"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            45
+          ],
+          "count": 8,
+          "name": "small23"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            224
+          ],
+          "count": 9,
+          "name": "random24"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            46
+          ],
+          "count": 9,
+          "name": "small24"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            248
+          ],
+          "count": 10,
+          "name": "random25"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            52
+          ],
+          "count": 10,
+          "name": "small25"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            272
+          ],
+          "count": 11,
+          "name": "random26"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            58
+          ],
+          "count": 11,
+          "name": "small26"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            296
+          ],
+          "count": 12,
+          "name": "random27"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            2,
+            61
+          ],
+          "count": 12,
+          "name": "small27"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            320
+          ],
+          "count": 13,
+          "name": "random28"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            64
+          ],
+          "count": 13,
+          "name": "small28"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            344
+          ],
+          "count": 14,
+          "name": "random29"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            65
+          ],
+          "count": 14,
+          "name": "small29"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            368
+          ],
+          "count": 15,
+          "name": "random30"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            1,
+            67
+          ],
+          "count": 15,
+          "name": "small30"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            1,
+            0,
+            0,
+            392
+          ],
+          "count": 16,
+          "name": "random31"
+        },
+        {
+          "bits": 24,
+          "choice": [
+            2,
+            0,
+            2,
+            76
+          ],
+          "count": 16,
+          "name": "small31"
+        }
+      ],
+      "scope": "independent exhaustive scalar vs lower-bound saturated planner decisions; not runtime throughput",
+      "source": "7efc90fe4f6bb1b05bb7ebf7cf020086f90cab169ebf126a84864179a6c3a9c4"
+    },
+    "sha256": "10d99c7ea2ccd25475f5ababc9fea26a02aea667c4a0244fbda2698d67d046f9"
+  }
+}

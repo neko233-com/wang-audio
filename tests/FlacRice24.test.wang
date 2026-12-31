@@ -1,0 +1,37 @@
+import "../src/Audio.wang" as F;
+import Binary;
+fn Make(name:string)->bytes{
+ var n:int32=32;var ch:int32=1;if(name=="rice5"){n=64;}else if(name=="stereo"){n=29;ch=2;}else if(name=="fallback"){n=31;}else if(name=="multi"){n=4099;}else if(name=="constant"){n=3;}
+ const out=Bytes.New(n*ch*4);for i in 0..n{
+  var value:int32=i*17-101;
+  if(name=="stereo"||name=="rice5"){value=5000000+(i%2)*262144;}
+  if(name=="stereo"){var second:int64= -8388608;if(i%2!=0){second=8388607;}Binary.write_signed_le(out,i*ch*4+4,4,second*256);}
+  else if(name=="fallback"){value= -8388608;if(i%2!=0){value=8388607;}}
+  else if(name=="multi"){value=7;if(i>=4096){value=i-4096;}}else if(name=="constant"){value= -8388608;}
+  Binary.write_signed_le(out,i*ch*4,4,(value as int64)*256);
+ }return out;
+}
+fn Check(name:string,rate:int32,ch:int32,wire:string,fallback:bool){
+ const samples=Make(name);const frames=samples.Len()/(ch*4);const budget=300000+384*(frames as int64)*(ch as int64);const cap=wire.Len()/2;
+ const noWork=F.EncodeFlac24Rice(samples,rate,ch,cap,budget-1);const noOutput=F.EncodeFlac24Rice(samples,rate,ch,cap-1,budget);Assert(!noWork.Ok&&noWork.Data.Len()==0&&!noOutput.Ok&&noOutput.Data.Len()==0);
+ const actual=F.EncodeFlac24Rice(samples,rate,ch,cap,budget);Assert(actual.Ok&&actual.SampleRate==rate&&actual.Channels==ch&&actual.Frames==frames&&actual.Md5Present&&!actual.Md5Verified);AssertEq(Crypto.HexEncode(actual.Data),wire);
+ const old=F.EncodeFlac24(samples,rate,ch,65536);Assert(old.Ok&&actual.Data.Len()<=old.Data.Len());if(fallback){AssertEq(Crypto.HexEncode(old.Data),wire);}else{Assert(actual.Data.Len()<old.Data.Len());}
+ const decoded=F.DecodeFlac24(actual.Data,actual.Data.Len(),samples.Len());Assert(decoded.Ok&&decoded.Md5Present&&decoded.Md5Verified&&decoded.Frames==frames&&decoded.Channels==ch);AssertEq(Crypto.HexEncode(decoded.Data),Crypto.HexEncode(samples));
+ const oldDecoded=F.DecodeFlac24(old.Data,old.Data.Len(),samples.Len());Assert(oldDecoded.Ok&&oldDecoded.Md5Verified);AssertEq(Crypto.HexEncode(oldDecoded.Data),Crypto.HexEncode(samples));
+ Assert(!F.DecodeFlac16(actual.Data,actual.Data.Len(),samples.Len()).Ok&&!F.DecodeFlacMultichannelQ31(actual.Data,24,actual.Data.Len(),samples.Len()).Ok);
+ const first=F.DecodeFlac24Window(actual.Data,0,1,actual.Data.Len(),samples.Len(),ch*4);Assert(first.Ok&&first.Frames==1&&first.Data.Len()==ch*4);AssertEq(Crypto.HexEncode(first.Data),Crypto.HexEncode(samples.Slice(0,ch*4)));
+ samples[0]=1;AssertEq(Crypto.HexEncode(actual.Data),wire);
+ actual.Data[actual.Data.Len()-1]=(actual.Data[actual.Data.Len()-1]+1)%256;Assert(!F.DecodeFlac24(actual.Data,actual.Data.Len(),samples.Len()).Ok);
+}
+@Test fn Rice4Ramp(){Check("ramp",96000,1,"664c61438000002210001000000016000016177001700000002037593669ff3dbf694a133e988203b48dfff87b0c00001fa014ffff9bffffac003fffffffbf41",false);}
+@Test fn Rice5HighResidual(){Check("rice5",192000,1,"664c614380000022100010000000b10000b12ee001700000004098ac213cb7eae647d9e230410bf51273fff8730c00003f59124c4b40424400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ade3",false);}
+@Test fn StereoRice5AndVerbatim(){Check("stereo",44100,2,"664c614380000022100010000000b00000b00ac443700000001d341e7e120fb9b94896fefbf9a55c3c43fff8791c00001c0a124c4b40424400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff900001ffffc80000ffffe400007ffff200003ffff814000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc000003fffffc00000007a72",false);}
+@Test fn VerbatimFallback(){Check("fallback",48000,1,"664c614380000022100010000000680000680bb801700000001fb8daaf3e0013d890eb1a224c7b38e286fff87a0c00001ec5028000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff8000007fffff80000071be",true);}
+@Test fn MultiFrameFinalShort(){Check("multi",48000,1,"664c6143800000221000100000000e00000e0bb80170000010038525c67c46571e4b9c4cc9bdb72a265ffff87a0c000fffaf000000073697fff87a0c010002fa10002420f15e",false);}
+@Test fn ConstantNegativeEndpoint(){Check("constant",48000,1,"664c6143800000221000100000000e00000e0bb801700000000392646ff9719b687030a2b309d6413fd9fff87a0c0000029100800000e1d5",true);}
+@Test fn InvalidProfileAndExactWorkBounds(){
+ const s=Make("ramp");const budget=300000+384*32;
+ Assert(!F.EncodeFlac24Rice(Bytes.New(0),48000,1,65536,budget).Ok&&!F.EncodeFlac24Rice(s,44101,1,65536,budget).Ok&&!F.EncodeFlac24Rice(s,48000,3,65536,budget).Ok&&!F.EncodeFlac24Rice(Bytes.New(3),48000,1,65536,budget).Ok);
+ Assert(!F.EncodeFlac24Rice(s,48000,1,4194305,budget).Ok&&!F.EncodeFlac24Rice(s,48000,1,65536,201626593).Ok);
+ s[0]=1;const bad=F.EncodeFlac24Rice(s,48000,1,65536,budget);Assert(!bad.Ok&&bad.Data.Len()==0);
+}
