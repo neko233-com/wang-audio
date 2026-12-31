@@ -134,6 +134,10 @@ pub fn NewQ31LinearStream(channels:int32,fromRate:int32,toRate:int32,maxTotalInp
     return new Q31LinearStream{history:Bytes.New(row*26),scratch:Bytes.New(row*26),channels:channels,fromRate:fromRate,toRate:toRate,row:row,totalIn:0,totalOut:0,historyCount:0,maxFrames:maxTotalInputFrames,generation:generation,terminal:!ok,cancelled:!ok};
 }
 
+// One canonical signed scalar conversion law, shared by detached and caller-buffer paths.
+fn Q31ToPcm16Word(value:int64)->int64{return value/65536;}
+fn Pcm16ToQ31Word(value:int64)->int64{return value*65536;}
+
 // Exact owned raw signed little-endian width conversion. No container,
 // hidden resampling, gain, dither or channel change. Q31→PCM16 rounds
 // toward zero identically to EncodeWavQ31 signed PCM16 quantization.
@@ -141,7 +145,7 @@ pub fn ConvertQ31ToPcm16LE(samples:bytes,channels:int32,rate:int32,maxOutputByte
     if(!valid(samples,channels,rate)||maxOutputBytes<0){return bad();}
     const frames=samples.Len()/(channels*4);const size=samples.Len()/2;
     if(size>maxOutputBytes){return bad();}const out=Bytes.New(size);
-    for i in 0..samples.Len()/4{const v=Binary.read_signed_le(samples,i*4,4);Binary.write_signed_le(out,i*2,2,v/65536);}
+    for i in 0..samples.Len()/4{const v=Binary.read_signed_le(samples,i*4,4);Binary.write_signed_le(out,i*2,2,Q31ToPcm16Word(v));}
     return new PcmResult{Ok:true,Data:out,Frames:frames,Channels:channels,SampleRate:rate};
 }
 // Exact signed PCM16LE→Q31 scaling. Explicit output cap checked before
@@ -150,8 +154,63 @@ pub fn ConvertPcm16LEToQ31(samples:bytes,channels:int32,rate:int32,maxOutputByte
     if(channels<1||channels>2||rate<8000||rate>192000||samples.Len()>33554432||samples.Len()%(channels*2)!=0||maxOutputBytes<0){return bad();}
     const frames=samples.Len()/(channels*2);const size=samples.Len()*2;
     if(size>maxOutputBytes){return bad();}const out=Bytes.New(size);
-    for i in 0..samples.Len()/2{const v=Binary.read_signed_le(samples,i*2,2);Binary.write_signed_le(out,i*4,4,v*65536);}
+    for i in 0..samples.Len()/2{const v=Binary.read_signed_le(samples,i*2,2);Binary.write_signed_le(out,i*4,4,Pcm16ToQ31Word(v));}
     return new PcmResult{Ok:true,Data:out,Frames:frames,Channels:channels,SampleRate:rate};
+}
+
+// Explicit same-rate/channel raw width bridge. One privately owned scratch
+// supports both directions, including overlapping caller source/destination.
+pub class PcmWidthConverter{
+    private scratch:bytes;
+    private channels:int32;
+    private rate:int32;
+    private maxFrames:int32;
+    pub fn Ready()->bool{return self.maxFrames>0;}
+    pub fn Channels()->int32{if(!self.Ready()){return 0;}return self.channels;}
+    pub fn SampleRate()->int32{if(!self.Ready()){return 0;}return self.rate;}
+    pub fn MaxFrames()->int32{return self.maxFrames;}
+    fn Convert(source:bytes,sourceOffset:int32,destination:bytes,destinationOffset:int32,frames:int32,narrow:bool)->bool{
+        if(!self.Ready()||frames<0||frames>self.maxFrames||sourceOffset<0||destinationOffset<0){return false;}
+        var sourceWidth:int32=2;var destinationWidth:int32=4;
+        if(narrow){sourceWidth=4;destinationWidth=2;}
+        const sourceRow=self.channels*sourceWidth;const destinationRow=self.channels*destinationWidth;
+        const sourceBytes=frames*sourceRow;const destinationBytes=frames*destinationRow;
+        if(sourceOffset%sourceRow!=0||destinationOffset%destinationRow!=0||
+            sourceOffset>source.Len()||sourceBytes>source.Len()-sourceOffset||
+            destinationOffset>destination.Len()||destinationBytes>destination.Len()-destinationOffset||
+            sourceBytes>self.scratch.Len()||destinationBytes>self.scratch.Len()){return false;}
+        if(frames==0){return true;}
+        // Snapshot source before touching any caller destination; no alias test required.
+        if(!Binary.copy(self.scratch,0,source,sourceOffset,sourceBytes)){return false;}
+        const samples=frames*self.channels;
+        if(narrow){
+            // Shrink forward: output never overwrites the unread input suffix.
+            for i in 0..samples{
+                const value=Binary.read_signed_le(self.scratch,i*4,4);
+                Binary.write_signed_le(self.scratch,i*2,2,Q31ToPcm16Word(value));
+            }
+        }else{
+            // Expand backward: output never overwrites the unread input prefix.
+            var i=samples;
+            while(i>0){
+                i-=1;
+                const value=Binary.read_signed_le(self.scratch,i*2,2);
+                Binary.write_signed_le(self.scratch,i*4,4,Pcm16ToQ31Word(value));
+            }
+        }
+        return Binary.copy(destination,destinationOffset,self.scratch,0,destinationBytes);
+    }
+    pub fn ConvertQ31ToPcm16LEInto(source:bytes,sourceOffset:int32,destination:bytes,destinationOffset:int32,frames:int32)->bool{
+        return self.Convert(source,sourceOffset,destination,destinationOffset,frames,true);
+    }
+    pub fn ConvertPcm16LEToQ31Into(source:bytes,sourceOffset:int32,destination:bytes,destinationOffset:int32,frames:int32)->bool{
+        return self.Convert(source,sourceOffset,destination,destinationOffset,frames,false);
+    }
+}
+pub fn NewPcmWidthConverter(channels:int32,rate:int32,maxFrames:int32)->PcmWidthConverter{
+    const validProfile=channels>=1&&channels<=2&&rate>=8000&&rate<=192000&&maxFrames>=1&&maxFrames<=8192;
+    if(!validProfile){return new PcmWidthConverter{scratch:Bytes.New(0),channels:0,rate:0,maxFrames:0};}
+    return new PcmWidthConverter{scratch:Bytes.New(maxFrames*channels*4),channels:channels,rate:rate,maxFrames:maxFrames};
 }
 
 // Owner-local bounded streaming exact same 48-tap Q30 filtered profile as

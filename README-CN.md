@@ -343,3 +343,9 @@ v0.26 后开发：显式 `EncodeFlac24Rice(samples,rate,channels,maxOutputBytes,
 ## v0.27.0 精确受影响验证（源码发布候选）
 
 显式低位对齐 Q31 PCM24 原生 FLAC Rice4/5 批量编码、单/双声道、96/192k 原始非音乐精确向量、固定0–4 严格确定性选择及 constant/verbatim fallback 与抽象工作上界。共享优化 PCM16/24 规划保持旧字节/平局/工作契约；无吞吐/设备/LPC/PCM24流式/通用 codec 声明。官方 Wang1.0.11 Linux x64 CWANG=0 strict686/35零诊断，受影响13文件各57 Source/WBC/native（171实测），旧50与新7。收据 `92289ebaf3468156cb639b82f62ce7024f0d078f54e6ddafc152f49ed237939b`。旧v0.26完整Mac ARM64聚合240×3（720实测）独立，旧118 source/test中116精确不变加一新测试，非受影响73文件190例只作未变清单、未重跑或计入新聚合。依赖lock/toolchain相同，v0.27清单86文件247例非全通过计数。不可变tag独立Linux marker另验，v0.26 refs保留；早期超时及优化聚焦证据保留。
+
+## 可复用 PCM 位宽桥接（开发候选）
+
+`NewPcmWidthConverter(channels, rate, maxFrames)` 创建串行使用的同采样率、同声道 Q31LE ↔ PCM16LE 转换实例。支持单/双声道、8–192 kHz 元数据、1..8192 帧容量。无效配置拒绝；`ConvertQ31ToPcm16LEInto` 和 `ConvertPcm16LEToQ31Into` 对源/目标完整帧字节窗口先检查偏移、对齐、数量与空间后转换，允许同一缓冲区重叠；无效请求不写入目标。只修改目标指定区域，不隐式改变采样率、声道、增益或抖动。调用者必须独占缓冲区。
+
+创建有效实例时预分配唯一私有 scratch（最多 65,536 字节）；先复制源到 scratch，缩窄正向或扩宽反向就地处理，再通过已有 Binary.copy 写目标。每次不新建独立输出 bytes，但不声称零分配、实时吞吐、真实音频设备或硬件时钟。旧批量 API 保持原语义，复用相同的有符号向零除法及精确乘法。Q31 转 PCM16 可能损失精度，Hi-Res 不自动降级。实际定向验收：官方 Wang 1.1.0 Mac ARM64、CWANG=0、空 PATH、单 worker，公开 Audio.wang 入口严格所有权检查 697 函数/35 模块/0 诊断，新增 4 个小样本 Source/WBC/native 各 4/4，共 12 次，无失败/跳过/不支持；四个 stderr 为空。精确 37 文件本地闭包（428,191 字节），ByteCodec 使用锁定提交的临时路径。旧测试未执行、临时目录已清理；不代表独立 Git 安装消费者、其他平台或真实设备。既有 v0.27 标签、工具链及锁不改变。

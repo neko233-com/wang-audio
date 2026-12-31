@@ -1,0 +1,75 @@
+import "../src/PcmConvert.wang" as Pcm;
+
+@Test
+fn WidthBridgeExactBatchParityAndReuse(){
+    const c=Pcm.NewPcmWidthConverter(2,192000,4);
+    Assert(c.Ready());AssertEq(c.Channels(),2);AssertEq(c.SampleRate(),192000);AssertEq(c.MaxFrames(),4);
+    const q=Crypto.HexDecodeBytes("00000080ffffff7f0100ffffffffff000000000001000000");
+    const batch=Pcm.ConvertQ31ToPcm16LE(q,2,192000,64);Assert(batch.Ok);
+    const out=Crypto.HexDecodeBytes("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    Assert(c.ConvertQ31ToPcm16LEInto(q,0,out,4,3));
+    AssertEq(Crypto.HexEncode(out.Slice(4,16)),Crypto.HexEncode(batch.Data));
+    AssertEq(Crypto.HexEncode(out.Slice(0,4)),"aaaaaaaa");AssertEq(Crypto.HexEncode(out.Slice(16,18)),"aaaa");
+    const expected=Pcm.ConvertPcm16LEToQ31(batch.Data,2,192000,64);Assert(expected.Ok);
+    const wide=Bytes.New(24);
+    Assert(c.ConvertPcm16LEToQ31Into(out,4,wide,0,3));
+    AssertEq(Crypto.HexEncode(wide),Crypto.HexEncode(expected.Data));
+    const again=Crypto.HexDecodeBytes("0001000000feffff");
+    Assert(c.ConvertQ31ToPcm16LEInto(again,0,out,4,1));
+    AssertEq(Crypto.HexEncode(out.Slice(4,8)),"00000000");
+    AssertEq(Crypto.HexEncode(out.Slice(8,16)),Crypto.HexEncode(batch.Data.Slice(4,12)));
+}
+
+@Test
+fn WidthBridgeSameBufferShrinkAndExpandOverlap(){
+    const c=Pcm.NewPcmWidthConverter(1,96000,4);Assert(c.Ready());
+    // Four Q31 mono samples at bytes 4..19; write PCM16 at bytes 6..13, overlapping source.
+    const data=Crypto.HexDecodeBytes("aaaaaaaaffffff7f00000080000001000000ffffbbbbbbbb");
+    const source=data.Slice(4,20);const expected=Pcm.ConvertQ31ToPcm16LE(source,1,96000,8);Assert(expected.Ok);
+    const before=Crypto.HexEncode(data);
+    Assert(c.ConvertQ31ToPcm16LEInto(data,4,data,6,4));
+    AssertEq(Crypto.HexEncode(data.Slice(6,14)),"ff7f00800100ffff");
+    AssertEq(Crypto.HexEncode(data.Slice(6,14)),Crypto.HexEncode(expected.Data));
+    AssertEq(Crypto.HexEncode(data.Slice(0,6)),before.Substr(0,12));
+    AssertEq(Crypto.HexEncode(data.Slice(14,24)),before.Substr(28,20));
+    const expanded=Pcm.ConvertPcm16LEToQ31(expected.Data,1,96000,16);Assert(expanded.Ok);
+    const beforeExpand=Crypto.HexEncode(data);
+    Assert(c.ConvertPcm16LEToQ31Into(data,6,data,4,4));
+    AssertEq(Crypto.HexEncode(data.Slice(4,20)),Crypto.HexEncode(expanded.Data));
+    AssertEq(Crypto.HexEncode(data.Slice(0,4)),beforeExpand.Substr(0,8));
+    AssertEq(Crypto.HexEncode(data.Slice(20,24)),beforeExpand.Substr(40,8));
+}
+
+@Test
+fn WidthBridgeInvalidGeometryDoesNotWrite(){
+    const c=Pcm.NewPcmWidthConverter(2,48000,2);
+    Assert(!Pcm.NewPcmWidthConverter(0,48000,2).Ready());
+    Assert(!Pcm.NewPcmWidthConverter(2,192001,2).Ready());
+    Assert(!Pcm.NewPcmWidthConverter(2,48000,8193).Ready());
+    const source=Crypto.HexDecodeBytes("00000080ffffff7f000001000000ffff");
+    const out=Crypto.HexDecodeBytes("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    Assert(!c.ConvertQ31ToPcm16LEInto(source,-8,out,0,1));
+    Assert(!c.ConvertQ31ToPcm16LEInto(source,4,out,0,1));
+    Assert(!c.ConvertQ31ToPcm16LEInto(source,0,out,2,1));
+    Assert(!c.ConvertQ31ToPcm16LEInto(source,2147483640,out,0,1));
+    Assert(!c.ConvertQ31ToPcm16LEInto(source,8,out,0,2));
+    Assert(!c.ConvertQ31ToPcm16LEInto(source,0,out,12,2));
+    Assert(!c.ConvertQ31ToPcm16LEInto(source,0,out,0,3));
+    Assert(!c.ConvertPcm16LEToQ31Into(source,0,out,8,2));
+    Assert(!c.ConvertPcm16LEToQ31Into(source,0,out,0,-1));
+    Assert(c.ConvertQ31ToPcm16LEInto(source,16,out,16,0));
+    AssertEq(Crypto.HexEncode(out),"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    Assert(c.ConvertQ31ToPcm16LEInto(source,0,out,0,2));
+    AssertEq(Crypto.HexEncode(out),"0080ff7f0100ffffbbbbbbbbbbbbbbbb");
+}
+
+@Test
+fn WidthBridgeExtremeCapacityTinyActualFrames(){
+    const c=Pcm.NewPcmWidthConverter(2,44100,8192);Assert(c.Ready());AssertEq(c.MaxFrames(),8192);
+    const narrow=Crypto.HexDecodeBytes("0100ffff00000080");
+    const out=Crypto.HexDecodeBytes("abababababababababababababababababababababababab");
+    Assert(c.ConvertPcm16LEToQ31Into(narrow,0,out,8,2));
+    AssertEq(Crypto.HexEncode(out),"abababababababab000001000000ffff0000000000000080");
+    Assert(c.ConvertQ31ToPcm16LEInto(out,8,out,0,2));
+    AssertEq(Crypto.HexEncode(out),"0100ffff00000080000001000000ffff0000000000000080");
+}

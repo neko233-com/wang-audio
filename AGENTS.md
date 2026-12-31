@@ -61,3 +61,5 @@
 - Generate ordinary source, documentation and scripts as LF unless a caller or protocol explicitly requires another EOL. Honor explicit Git attributes and compare canonical Git blob identity separately from raw checkout-byte hashes; do not depend on host defaults.
 - Never bulk-normalize the repository or modify binary/codec data, checksum/signature input, byte-exact literals or golden wire fixtures because an adjacent text file uses a different EOL. Hex input and decoded bytes retain their existing format contract; do not silently trim or rewrite them.
 - When an affected text path changes, use tiny LF/CRLF, mixed/refusal, final-newline and raw-offset/hash controls as appropriate. Reuse unchanged exact evidence; do not rerun unrelated full suites.
+
+- Reusable PCM width bridge uses one privately owned bounded scratch and exact shared signed scalar law; caller buffers may overlap only through the snapshot/copy API. Preflight frame alignment/offset/extent before writes. No implicit rate/channel conversion, zero-allocation or device/throughput claim; retain exact prior batch behavior and synthetic selected parity/refusal cases.
