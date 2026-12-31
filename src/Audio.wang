@@ -347,3 +347,5 @@ pub fn NewWavPcm16Writer(rate:int32,channels:int32,frames:int64,rf64:bool,epoch:
 // Strict canonical known-final PCM16 RIFF44/RF6480 metadata and sequential reader.
 pub fn InspectKnownPcm16Header(raw:bytes)->WavWireCodec.KnownPcm16Header{return WavWireCodec.InspectKnownPcm16Header(raw);}
 pub fn NewWavPcm16Reader(header:bytes,epoch:int64)->WavReaderCodec.WavPcm16Reader{return WavReaderCodec.NewWavPcm16Reader(header,epoch);}
+
+pub fn NewFlac16SequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64)->FlacCodec.Flac16SequentialWriter{return FlacCodec.NewFlac16SequentialWriter(rate,channels,declaredFrames,epoch);}

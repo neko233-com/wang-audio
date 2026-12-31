@@ -75,10 +75,42 @@ fn frameBytes(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,s
     for ch in 0..channels{if(constantChannel(samples,start,block,ch,channels)){total+=1+sampleWidth;}else{total+=1+block*sampleWidth;}}
     return total;
 }
+// Sole owned fixed-block frame builder. Caller prevalidates exact sample,
+// frame, block and computed size; no borrowed output escapes. Batch copies
+// one bounded block into its final buffer; sequential returns it directly.
+fn makeFixedFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,bits:int32,rateCode:int32,size:int32)->bytes{
+    if(size<1||size>24592){return Bytes.New(0);}
+    const out=Bytes.New(size);
+    const sampleWidth=bits/8;const scale=power2(32-bits);var depthCode:int32=8;if(bits==24){depthCode=12;}
+    var pos:int32=0;const begin=pos;
+    out[pos]=255;out[pos+1]=248;out[pos+2]=112+rateCode;out[pos+3]=(channels-1)*16+depthCode;
+    const width=numberWidth(frame);Binary.write_be(out,pos+4,width,encodedNumber(frame));pos+=4+width;
+    Binary.write_be(out,pos,2,block as int64-1);pos+=2;out[pos]=crc(out,begin,pos,8);pos+=1;
+    for ch in 0..channels{
+        if(constantChannel(samples,start,block,ch,channels)){
+            out[pos]=0;Binary.write_signed_be(out,pos+1,sampleWidth,Binary.read_signed_le(samples,(start*channels+ch)*4,4)/scale);pos+=1+sampleWidth;
+        }else{
+            out[pos]=2;pos+=1;
+            for i in 0..block{Binary.write_signed_be(out,pos,sampleWidth,Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/scale);pos+=sampleWidth;}
+        }
+    }
+    Binary.write_be(out,pos,2,crc(out,begin,pos,16) as int64);pos+=2;if(pos!=size){return Bytes.New(0);}return out;
+}
+// Fixed-block streaminfo (RFC9639 section8.2). Unknown frame-byte bounds
+// and unknown MD5 are explicit zero only for the sequential owner.
+fn makeFixedStreamInfo(rate:int32,channels:int32,bits:int32,frames:int64,minFrame:int32,maxFrame:int32,digest:bytes)->bytes{
+    if(commonRateCode(rate)==0||channels<1||channels>2||(bits!=16&&bits!=24)||frames<1||frames>68719476735||minFrame<0||maxFrame<minFrame||maxFrame>16777215||digest.Len()!=16){return Bytes.New(0);}
+    const out=Bytes.New(42);
+    Binary.write_be(out,0,4,0x664c6143);out[4]=128;Binary.write_be(out,5,3,34);
+    Binary.write_be(out,8,2,4096);Binary.write_be(out,10,2,4096);
+    Binary.write_be(out,12,3,minFrame as int64);Binary.write_be(out,15,3,maxFrame as int64);
+    const format=(rate as int64)*17592186044416+(channels as int64-1)*2199023255552+(bits as int64-1)*68719476736+frames;
+    Binary.write_be(out,18,8,format);if(!Binary.copy(out,26,digest,0,16)){return Bytes.New(0);}return out;
+}
 // Exact PCM16/24 input encoded as interleaved Q31. Unaligned input refuses
 // instead of silently making a lossy file. STREAMINFO checksum is computed from the exact PCM bytes.
 fn encodeFlac(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,bits:int32)->FlacBuffer{
-    const sampleWidth=bits/8;const scale=power2(32-bits);var depthCode:int32=8;if(bits==24){depthCode=12;}
+    const sampleWidth=bits/8;const scale=power2(32-bits);
     const rateCode=commonRateCode(rate);
     if(rateCode==0||channels<1||channels>2||samples.Len()<4*channels||samples.Len()>67108864||samples.Len()%(4*channels)!=0||maxOutputBytes<42){return rejected();}
     const frames=samples.Len()/(4*channels);
@@ -93,29 +125,11 @@ fn encodeFlac(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,bits:
         start+=block;frame+=1;
     }
     const out=Bytes.New(total as int32);
-    Binary.write_be(out,0,4,0x664c6143);out[4]=128;Binary.write_be(out,5,3,34);
-    Binary.write_be(out,8,2,fixedBlock as int64);Binary.write_be(out,10,2,fixedBlock as int64);
-    Binary.write_be(out,12,3,minFrame as int64);Binary.write_be(out,15,3,maxFrame as int64);
-    const format=(rate as int64)*17592186044416+(channels as int64-1)*2199023255552+(bits as int64-1)*68719476736+frames as int64;
-    Binary.write_be(out,18,8,format);
-    const digest=FlacMd5.DigestQ31Pcm(samples,sampleWidth);if(digest.Len()!=16){return rejected();}
-    Binary.copy(out,26,digest,0,16);
+    const digest=FlacMd5.DigestQ31Pcm(samples,sampleWidth);const header=makeFixedStreamInfo(rate,channels,bits,frames as int64,minFrame,maxFrame,digest);if(header.Len()!=42||!Binary.copy(out,0,header,0,42)){return rejected();}
     var pos:int32=42;start=0;frame=0;
     while(start<frames){
         var block=frames-start;if(block>fixedBlock){block=fixedBlock;}
-        const begin=pos;
-        out[pos]=255;out[pos+1]=248;out[pos+2]=112+rateCode;out[pos+3]=(channels-1)*16+depthCode;
-        const width=numberWidth(frame);Binary.write_be(out,pos+4,width,encodedNumber(frame));pos+=4+width;
-        Binary.write_be(out,pos,2,block as int64-1);pos+=2;out[pos]=crc(out,begin,pos,8);pos+=1;
-        for ch in 0..channels{
-            if(constantChannel(samples,start,block,ch,channels)){
-                out[pos]=0;Binary.write_signed_be(out,pos+1,sampleWidth,Binary.read_signed_le(samples,(start*channels+ch)*4,4)/scale);pos+=1+sampleWidth;
-            }else{
-                out[pos]=2;pos+=1;
-                for i in 0..block{Binary.write_signed_be(out,pos,sampleWidth,Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/scale);pos+=sampleWidth;}
-            }
-        }
-        Binary.write_be(out,pos,2,crc(out,begin,pos,16) as int64);pos+=2;start+=block;frame+=1;
+        const size=frameBytes(samples,start,block,frame,channels,sampleWidth);const encoded=makeFixedFrame(samples,start,block,frame,channels,bits,rateCode,size);if(encoded.Len()!=size||!Binary.copy(out,pos,encoded,0,size)){return rejected();}pos+=size;start+=block;frame+=1;
     }
     if(pos!=out.Len()){return rejected();}
     return new FlacBuffer{Md5Present:true,Md5Verified:false,Ok:true,Data:out,Channels:channels,SampleRate:rate,Frames:frames};
@@ -289,3 +303,56 @@ pub fn DecodeFlac24Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputB
 
 pub fn EncodeFlac16(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32)->FlacBuffer{return encodeFlac(samples,rate,channels,maxOutputBytes,16);}
 pub fn EncodeFlac24(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32)->FlacBuffer{return encodeFlac(samples,rate,channels,maxOutputBytes,24);}
+
+// Known-total sequential PCM16 FLAC fixed-block owner. Explicit caller
+// acceptance only; no sink, replay, seeks, unknown count, or checksum proof.
+pub class Flac16Lease{Ok:bool;Error:string;Epoch:int64;Token:int64;Offset:int64;FirstFrame:int64;Frames:int32;Header:bool;Data:bytes;}
+fn BadFlacLease(code:string)->Flac16Lease{return new Flac16Lease{Ok:false,Error:code,Epoch:0,Token:0,Offset:0,FirstFrame:0,Frames:0,Header:false,Data:Bytes.New(0)};}
+pub class Flac16SequentialWriter{
+ private rate:int32;private channels:int32;private rateCode:int32;private total:int64;private epoch:int64;private token:int64;private offset:int64;private frames:int64;private frameIndex:int32;
+ private active:bool;private done:bool;private headerAcked:bool;private pendingBytes:int32;private pendingFrames:int32;
+ pub fn Ready()->bool{return self.active;}
+ pub fn Finished()->bool{return self.done;}
+ pub fn Epoch()->int64{return self.epoch;}
+ pub fn DeclaredFrames()->int64{return self.total;}
+ pub fn AcceptedFrames()->int64{return self.frames;}
+ pub fn AcceptedBytes()->int64{return self.offset;}
+ pub fn FrameIndex()->int32{return self.frameIndex;}
+ pub fn NextToken()->int64{return self.token;}
+ pub fn Pending()->bool{return self.pendingBytes>0;}
+ pub fn PrepareHeader(epoch:int64,maxOutputBytes:int32)->Flac16Lease{
+  if(!self.active||epoch!=self.epoch||self.Pending()||self.headerAcked){return BadFlacLease("State");}
+  if(maxOutputBytes<42){return BadFlacLease("OutputLimit");}
+  const out=makeFixedStreamInfo(self.rate,self.channels,16,self.total,0,0,Bytes.New(16));if(out.Len()!=42){return BadFlacLease("HeaderInvariant");}
+  const r=new Flac16Lease{Ok:true,Error:"",Epoch:self.epoch,Token:self.token,Offset:0,FirstFrame:0,Frames:0,Header:true,Data:out};self.pendingBytes=42;return r;
+ }
+ // Exact full 4096-frame blocks, only final block may be shorter. Input
+ // exact signed Q31 with low16 zero, ≤32768B. No lossy quantization.
+ pub fn PrepareQ31(epoch:int64,samples:bytes,maxOutputBytes:int32)->Flac16Lease{
+  if(!self.active||epoch!=self.epoch||self.Pending()||!self.headerAcked){return BadFlacLease("State");}
+  const remain=self.total-self.frames;if(remain<1||self.frameIndex<0||self.frameIndex>=16777216||numberWidth(self.frameIndex)==0){return BadFlacLease("FrameLimit");}
+  var block:int32=4096;if(remain<4096){block=remain as int32;}
+  if(samples.Len()!=block*self.channels*4){return BadFlacLease("InputExtent");}
+  for i in 0..samples.Len()/4{if(Binary.read_signed_le(samples,i*4,4)%65536!=0){return BadFlacLease("PcmAlignment");}}
+  const size=frameBytes(samples,0,block,self.frameIndex,self.channels,2);if(size<1||size>16400||size>maxOutputBytes){return BadFlacLease("OutputLimit");}
+  const out=makeFixedFrame(samples,0,block,self.frameIndex,self.channels,16,self.rateCode,size);if(out.Len()!=size){return BadFlacLease("FrameInvariant");}
+  const result=new Flac16Lease{Ok:true,Error:"",Epoch:self.epoch,Token:self.token,Offset:self.offset,FirstFrame:self.frames,Frames:block,Header:false,Data:out};self.pendingBytes=size;self.pendingFrames=block;return result;
+ }
+ pub fn Ack(epoch:int64,token:int64,acceptedBytes:int32)->bool{
+  if(!self.active||epoch!=self.epoch||!self.Pending()||token!=self.token||acceptedBytes!=self.pendingBytes){return false;}
+  if(!self.headerAcked){self.headerAcked=true;}else{self.frameIndex+=1;}
+  self.offset+=self.pendingBytes as int64;self.frames+=self.pendingFrames as int64;self.pendingBytes=0;self.pendingFrames=0;self.token+=1;return true;
+ }
+ pub fn Finish(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch||self.Pending()||!self.headerAcked||self.frames!=self.total||self.frameIndex as int64!=(self.total+4095)/4096){return false;}
+  self.active=false;self.done=true;return true;
+ }
+ pub fn Cancel(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.pendingBytes=0;self.pendingFrames=0;return true;
+ }
+}
+pub fn NewFlac16SequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64)->Flac16SequentialWriter{
+ const code=commonRateCode(rate);const valid=code!=0&&channels>=1&&channels<=2&&declaredFrames>=1&&declaredFrames<=68719476735&&epoch>0;
+ var n:int64=0;var e:int64=0;var t:int64=0;if(valid){n=declaredFrames;e=epoch;t=1;}
+ return new Flac16SequentialWriter{rate:rate,channels:channels,rateCode:code,total:n,epoch:e,token:t,offset:0,frames:0,frameIndex:0,active:valid,done:false,headerAcked:false,pendingBytes:0,pendingFrames:0};
+}

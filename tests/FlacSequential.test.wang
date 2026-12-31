@@ -1,0 +1,37 @@
+import "../src/Audio.wang" as F;
+import Binary;
+fn Samples(ch:int32)->bytes{
+ const out=Bytes.New(4099*ch*4);
+ for i in 0..4096{Binary.write_signed_le(out,i*ch*4,4,-1234*65536);if(ch==2){Binary.write_signed_le(out,i*ch*4+4,4,1234*65536);}}
+ Binary.write_signed_le(out,4096*ch*4,4,0);Binary.write_signed_le(out,4097*ch*4,4,2147418112);Binary.write_signed_le(out,4098*ch*4,4,-2147483648);
+ if(ch==2){for i in 4096..4099{Binary.write_signed_le(out,i*ch*4+4,4,7*65536);}}
+ return out;
+}
+fn RoundTrip(rate:int32,ch:int32,hx:string,fx:string,lx:string){
+ const all=Samples(ch);const w=F.NewFlac16SequentialWriter(rate,ch,4099,9);Assert(w.Ready()&&w.DeclaredFrames()==4099&&w.NextToken()==1&&!w.Finish(9));
+ Assert(!w.PrepareHeader(8,42).Ok&&!w.PrepareHeader(9,41).Ok);const h=w.PrepareHeader(9,42);Assert(h.Ok&&h.Header&&h.Token==1&&h.Offset==0&&h.Frames==0&&w.AcceptedBytes()==0);AssertEq(Crypto.HexEncode(h.Data),hx);
+ Assert(!w.PrepareHeader(9,42).Ok&&!w.Ack(9,1,41)&&!w.Ack(8,1,42));Assert(w.Ack(9,1,42)&&w.AcceptedBytes()==42&&w.FrameIndex()==0&&!w.Ack(9,1,42));
+ const first=all.Slice(0,4096*ch*4);const last=all.Slice(4096*ch*4,all.Len());
+ Assert(!w.PrepareQ31(9,last,16400).Ok);Assert(!w.PrepareQ31(9,first,fx.Len()/2-1).Ok&&w.AcceptedFrames()==0&&w.FrameIndex()==0);
+ const a=w.PrepareQ31(9,first,fx.Len()/2);Assert(a.Ok&&!a.Header&&a.FirstFrame==0&&a.Frames==4096&&a.Offset==42&&a.Token==2);AssertEq(Crypto.HexEncode(a.Data),fx);Assert(!w.PrepareQ31(9,last,16400).Ok&&!w.Finish(9));
+ first[0]=1;AssertEq(Crypto.HexEncode(a.Data),fx);Assert(!w.Ack(9,2,a.Data.Len()-1)&&!w.Ack(9,1,a.Data.Len()));Assert(w.Ack(9,2,a.Data.Len())&&w.AcceptedFrames()==4096&&w.FrameIndex()==1);
+ Assert(!w.PrepareQ31(9,first,16400).Ok);const b=w.PrepareQ31(9,last,lx.Len()/2);Assert(b.Ok&&b.Frames==3&&b.FirstFrame==4096&&b.Offset==42+a.Data.Len()&&b.Token==3);AssertEq(Crypto.HexEncode(b.Data),lx);
+ Assert(w.Ack(9,3,b.Data.Len())&&w.AcceptedFrames()==4099&&w.FrameIndex()==2&&w.Finish(9)&&w.Finished()&&!w.Ready());Assert(!w.Ack(9,3,b.Data.Len())&&!w.Cancel(9)&&!w.Finish(9));
+ last[0]=2;AssertEq(Crypto.HexEncode(b.Data),lx);
+ const wire=Bytes.New(42+a.Data.Len()+b.Data.Len());Assert(Binary.copy(wire,0,h.Data,0,42));Assert(Binary.copy(wire,42,a.Data,0,a.Data.Len()));Assert(Binary.copy(wire,42+a.Data.Len(),b.Data,0,b.Data.Len()));AssertEq(w.AcceptedBytes(),wire.Len());
+ const decoded=F.DecodeFlac16(wire,wire.Len(),all.Len());Assert(decoded.Ok&&!decoded.Md5Present&&!decoded.Md5Verified&&decoded.Frames==4099&&decoded.SampleRate==rate&&decoded.Channels==ch);AssertEq(Crypto.HexEncode(decoded.Data),Crypto.HexEncode(all));
+ const old=F.EncodeFlac16(all,rate,ch,wire.Len());Assert(old.Ok&&old.Md5Present&&old.Data.Len()==wire.Len());AssertEq(Crypto.HexEncode(old.Data.Slice(42,old.Data.Len())),fx+lx);const od=F.DecodeFlac16(old.Data,old.Data.Len(),all.Len());Assert(od.Ok&&od.Md5Present&&od.Md5Verified);AssertEq(Crypto.HexEncode(od.Data),Crypto.HexEncode(all));
+ wire[wire.Len()-1]=(wire[wire.Len()-1]+1)%256;Assert(!F.DecodeFlac16(wire,wire.Len(),all.Len()).Ok);
+}
+@Test fn ExactMonoConstantThenFinalVerbatim(){RoundTrip(48000,1,"664c614380000022100010000000000000000bb800f00000100300000000000000000000000000000000","fff87a08000ffff700fb2efb5f","fff87a08010002a20200007fff8000d53c");}
+@Test fn ExactStereoIndependentChannelsAndFinalShort(){RoundTrip(44100,2,"664c614380000022100010000000000000000ac442f00000100300000000000000000000000000000000","fff87918000fff3600fb2e0004d28d22","fff87918010002630200007fff8000000007f91d");}
+@Test fn Virtual36BitHeaderNoFakeProgress(){
+ const w=F.NewFlac16SequentialWriter(192000,2,68719476735,1);Assert(w.Ready()&&w.DeclaredFrames()==68719476735&&w.FrameIndex()==0);const h=w.PrepareHeader(1,42);Assert(h.Ok&&h.Data.Len()==42);AssertEq(Crypto.HexEncode(h.Data),"664c614380000022100010000000000000002ee002ffffffffff00000000000000000000000000000000");
+ Assert(w.AcceptedBytes()==0&&w.AcceptedFrames()==0&&!w.Finish(1));Assert(w.Cancel(1)&&!w.Ack(1,h.Token,42)&&!w.Ready()&&!w.Finished());
+ Assert(!F.NewFlac16SequentialWriter(192000,2,68719476736,1).Ready()&&!F.NewFlac16SequentialWriter(48000,1,0,1).Ready()&&!F.NewFlac16SequentialWriter(48000,3,1,1).Ready()&&!F.NewFlac16SequentialWriter(44101,1,1,1).Ready()&&!F.NewFlac16SequentialWriter(48000,1,1,0).Ready());
+}
+@Test fn ExactAlignmentAndCancelAfterHeader(){
+ const w=F.NewFlac16SequentialWriter(8000,1,1,5);const h=w.PrepareHeader(5,42);Assert(h.Ok);AssertEq(Crypto.HexEncode(h.Data),"664c6143800000221000100000000000000001f400f00000000100000000000000000000000000000000");Assert(w.Ack(5,1,42));
+ const bad=Crypto.HexDecodeBytes("01000000");Assert(!w.PrepareQ31(5,bad,100).Ok&&!w.PrepareQ31(5,Bytes.New(0),100).Ok&&!w.PrepareQ31(5,Bytes.New(8),100).Ok);Assert(!w.PrepareQ31(5,Bytes.New(4),12).Ok&&w.AcceptedFrames()==0&&w.FrameIndex()==0&&w.NextToken()==2);
+ const a=w.PrepareQ31(5,Bytes.New(4),13);Assert(a.Ok&&a.Frames==1&&a.Data.Len()==13);Assert(!w.Cancel(6)&&w.Cancel(5)&&!w.Ack(5,a.Token,13)&&w.AcceptedFrames()==0&&w.AcceptedBytes()==42&&!w.Finished());
+}
