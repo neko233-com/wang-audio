@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.14.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.15.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -146,3 +146,5 @@ Known-final PCM16 sequential RIFF/RF64 writer development via NewWavPcm16Writer:
 - v0.14.0 exact aggregate official Wang1.0.11 Mac ARM64 CWANG=0, strict556/32 zero,73 files162 each Source/WBC/native (486 actual),103 source/test and manifest/toolchain/lock unchanged. Strict known canonical RIFF44/RF6480 supplied complete PCM16 rows only, detached Q31 and virtual logical boundaries, no general RF64/physical/source proof/large transfer. Prior0.13 immutable; aggregate `88675da1f88035f921c0d3c97025fcc9f755b54629f225e59fc2037ed8acceba`, independent tag-installed separate.
 
 - Development after v0.14: `NewFlac16SequentialWriter` known total 1..2^36−1, aligned PCM16 Q31 fixed4096/final short, detached header42/frame≤16400 lease and exact epoch/token/full ACK, CRC8/16, unknown zero frame-byte bounds/MD5; virtual header only. Shared sole old batch authority now uses bounded extra per-block scratch≤24592 plus copy, exact bytes/MD5 retained. Standalone4×3 and corrected affected24×3 strict107/4 and575/32 zero; both ownership refusal raws and wrong WAV-only harness retained, zero FLAC counted in erroneous run. No sink/replay/rollback/file/device/huge/full codec. Receipt `scripts/FlacSequentialReceipt.json`.
+
+- v0.15.0 exact aggregate official Wang1.0.11 Mac ARM64 CWANG=0 strict575/32 zero,74 files166 each Source/WBC/native (498 actual),104 source/test and manifest/toolchain/lock unchanged. Known-total PCM16 fixed-block FLAC sequential explicit caller lease, shared old bytes with bounded extra batch scratch, virtual header only; no sink/file/device/general codec. Aggregate `24bbd151a4aa60a8bdb1928b6a2ae69523ca10e1ebb92308458774712fbcc14b`; independent exact tag-installed separate, old0.14 immutable.
