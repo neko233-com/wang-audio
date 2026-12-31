@@ -1,0 +1,35 @@
+import "../src/Audio.wang" as F;
+import Binary;
+fn Samples(ch:int32)->bytes{
+ const out=Bytes.New(4099*ch*4);
+ for i in 0..4096{Binary.write_signed_le(out,i*ch*4,4,-1234*65536);if(ch==2){Binary.write_signed_le(out,i*ch*4+4,4,1234*65536);}}
+ Binary.write_signed_le(out,4096*ch*4,4,0);Binary.write_signed_le(out,4097*ch*4,4,2147418112);Binary.write_signed_le(out,4098*ch*4,4,-2147483648);
+ if(ch==2){for i in 4096..4099{Binary.write_signed_le(out,i*ch*4+4,4,7*65536);}}
+ return out;
+}
+fn RoundRead(rate:int32,ch:int32,hx:string,fx:string,lx:string){
+ const all=Samples(ch);const w=F.NewFlac16SequentialWriter(rate,ch,4099,9);const h=w.PrepareHeader(9,42);Assert(h.Ok&&w.Ack(9,h.Token,42));AssertEq(Crypto.HexEncode(h.Data),hx);
+ const first=all.Slice(0,4096*ch*4);const last=all.Slice(4096*ch*4,all.Len());const a=w.PrepareQ31(9,first,16400);Assert(a.Ok&&w.Ack(9,a.Token,a.Data.Len()));const b=w.PrepareQ31(9,last,16400);Assert(b.Ok&&w.Ack(9,b.Token,b.Data.Len())&&w.Finish(9));AssertEq(Crypto.HexEncode(a.Data),fx);AssertEq(Crypto.HexEncode(b.Data),lx);
+ const m=F.InspectKnownFlac16Header(h.Data);Assert(m.Ok&&m.SampleRate==rate&&m.Channels==ch&&m.Frames==4099);const r=F.NewFlac16SequentialReader(h.Data,19);Assert(r.Ready()&&r.DeclaredFrames()==4099&&r.NextOffset()==42&&r.FrameIndex()==0&&!r.Finish(19));
+ h.Data[0]=0;Assert(!F.InspectKnownFlac16Header(h.Data).Ok&&r.Ready());
+ Assert(!r.ReadFrame(18,42,a.Data,first.Len()).Ok&&!r.ReadFrame(19,43,a.Data,first.Len()).Ok&&!r.ReadFrame(19,42,a.Data,first.Len()-1).Ok&&!r.ReadFrame(19,42,b.Data,first.Len()).Ok);
+ const bad=a.Data.Slice(0,a.Data.Len());bad[bad.Len()-1]=(bad[bad.Len()-1]+1)%256;Assert(!r.ReadFrame(19,42,bad,first.Len()).Ok&&!r.ReadFrame(19,42,a.Data.Slice(0,a.Data.Len()-1),first.Len()).Ok);
+ const extra=Bytes.New(a.Data.Len()+1);Assert(Binary.copy(extra,0,a.Data,0,a.Data.Len()));Assert(!r.ReadFrame(19,42,extra,first.Len()).Ok&&!r.ReadFrame(19,42,Bytes.New(65537),first.Len()).Ok);
+ Assert(r.AcceptedFrames()==0&&r.FrameIndex()==0&&r.NextOffset()==42);
+ const x=r.ReadFrame(19,42,a.Data,first.Len());Assert(x.Ok&&x.Offset==42&&x.Epoch==19&&x.FirstFrame==0&&x.FrameIndex==0&&x.Frames==4096);AssertEq(Crypto.HexEncode(x.Data),Crypto.HexEncode(first));
+ const offset=r.NextOffset();Assert(offset==42+a.Data.Len()&&r.FrameIndex()==1&&r.AcceptedFrames()==4096&&!r.Finish(19));a.Data[0]=0;AssertEq(Crypto.HexEncode(x.Data),Crypto.HexEncode(first));Assert(!r.ReadFrame(19,42,b.Data,last.Len()).Ok);
+ const y=r.ReadFrame(19,offset,b.Data,last.Len());Assert(y.Ok&&y.Offset==offset&&y.FirstFrame==4096&&y.FrameIndex==1&&y.Frames==3);AssertEq(Crypto.HexEncode(y.Data),Crypto.HexEncode(last));
+ b.Data[0]=0;AssertEq(Crypto.HexEncode(y.Data),Crypto.HexEncode(last));Assert(r.AcceptedFrames()==4099&&r.FrameIndex()==2&&r.Finish(19)&&r.Finished()&&!r.Ready()&&!r.Finish(19)&&!r.Cancel(19));
+ const old=F.EncodeFlac16(all,rate,ch,65536);Assert(old.Ok&&old.Md5Present);const oldHead=old.Data.Slice(0,42);Assert(!F.InspectKnownFlac16Header(oldHead).Ok&&!F.NewFlac16SequentialReader(oldHead,19).Ready());const dec=F.DecodeFlac16(old.Data,65536,all.Len());Assert(dec.Ok&&dec.Md5Present&&dec.Md5Verified);AssertEq(Crypto.HexEncode(dec.Data),Crypto.HexEncode(all));
+}
+@Test fn ExactMonoReader(){RoundRead(48000,1,"664c614380000022100010000000000000000bb800f00000100300000000000000000000000000000000","fff87a08000ffff700fb2efb5f","fff87a08010002a20200007fff8000d53c");}
+@Test fn ExactStereoReader(){RoundRead(44100,2,"664c614380000022100010000000000000000ac442f00000100300000000000000000000000000000000","fff87918000fff3600fb2e0004d28d22","fff87918010002630200007fff8000000007f91d");}
+@Test fn HeaderRefusalAndVirtualMaximum(){
+ const h=Crypto.HexDecodeBytes("664c614380000022100010000000000000002ee002ffffffffff00000000000000000000000000000000");const m=F.InspectKnownFlac16Header(h);Assert(m.Ok&&m.Frames==68719476735&&m.SampleRate==192000&&m.Channels==2);const r=F.NewFlac16SequentialReader(h,4);Assert(r.Ready()&&r.NextOffset()==42&&r.AcceptedFrames()==0&&!r.Finish(4));Assert(r.Cancel(4)&&!r.ReadFrame(4,42,Bytes.New(1),32768).Ok&&!r.Finished());
+ for i in 0..42{const bad=h.Slice(0,42);if(i<18||i>=26){bad[i]=(bad[i]+1)%256;Assert(!F.InspectKnownFlac16Header(bad).Ok);}}
+ Assert(!F.NewFlac16SequentialReader(h,0).Ready()&&!F.InspectKnownFlac16Header(h.Slice(0,41)).Ok&&!F.InspectKnownFlac16Header(Bytes.New(43)).Ok);
+ const zero=Crypto.HexDecodeBytes("664c614380000022100010000000000000000bb800f00000000000000000000000000000000000000000");Assert(!F.InspectKnownFlac16Header(zero).Ok);
+}
+@Test fn CancelAndWrongOutputExtent(){
+ const h=Crypto.HexDecodeBytes("664c6143800000221000100000000000000001f400f00000000100000000000000000000000000000000");const r=F.NewFlac16SequentialReader(h,2);const w=F.NewFlac16SequentialWriter(8000,1,1,3);const a=w.PrepareHeader(3,42);Assert(a.Ok&&w.Ack(3,a.Token,42));const b=w.PrepareQ31(3,Bytes.New(4),13);Assert(b.Ok);Assert(!r.ReadFrame(2,42,b.Data,3).Ok&&r.NextOffset()==42&&r.FrameIndex()==0);Assert(!r.Cancel(3)&&r.Cancel(2)&&!r.ReadFrame(2,42,b.Data,4).Ok&&!r.Finished()&&r.AcceptedFrames()==0);
+}

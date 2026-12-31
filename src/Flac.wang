@@ -188,54 +188,53 @@ fn metadata(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int3
 // is verified before exposing any data; unknown all-zero checksum is explicit.
 fn power2(bits:int32)->int64{var result:int64=1;for i in 0..bits{result*=2;}return result;}
 fn floorDiv(x:int64,positive:int64)->int64{var result=x/positive;if(x<0&&x%positive!=0){result-=1;}return result;}
-fn decodeFlac(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int32)->FlacBuffer{
-    const m=metadata(data,maxInputBytes,maxDecodedBytes,sampleBits);if(!m.Ok){return rejected();}
-    const out=Bytes.New(m.Frames*m.Channels*4);const coefficients=Bytes.New(128);// This strict profile requires distinct STREAMINFO min/max for variable strategy (RFC 9639 §8.2).
-    const variable=m.MinBlock!=m.Block;const sampleBound=power2(sampleBits-1);const scale=power2(32-sampleBits);
-    var pos=m.At;var start:int32=0;var frame:int32=0;var actualMin:int32=data.Len();var actualMax:int32=0;
-    while(start<m.Frames){
-        const begin=pos;var number=frame;if(variable){number=start;}const h=parseHeader(data,pos,number,m.Channels,m.Rate,sampleBits,variable);if(!h.Ok){return rejected();}pos=h.At;
-        var expected=m.Frames-start;if(expected>m.Block){expected=m.Block;}
-        if(variable){if(h.Block>expected||(h.Block<m.MinBlock&&h.Block!=m.Frames-start)){return rejected();}}else if(h.Block!=expected){return rejected();}
+class FlacFrameResult{Ok:bool;End:int32;Data:bytes;}
+fn badFrame()->FlacFrameResult{return new FlacFrameResult{Ok:false,End:0,Data:Bytes.New(0)};}
+// Sole owning decoded-frame workspace. All callers validate header/block
+// before entry. Old batch copies one bounded frame; sequential returns it.
+fn decodeFrame(data:bytes,begin:int32,h:FlacHeader,channels:int32,sampleBits:int32)->FlacFrameResult{
+    if(!h.Ok||h.Block<1||h.Block>65535||channels<1||channels>2||(sampleBits!=16&&sampleBits!=24)){return badFrame();}
+    const out=Bytes.New(h.Block*channels*4);const coefficients=Bytes.New(128);
+    const sampleBound=power2(sampleBits-1);const scale=power2(32-sampleBits);var pos=h.At;
         const reader=new FlacBits.BitCursor{Position:pos*8,Ok:true};
-        for ch in 0..m.Channels{
+        for ch in 0..channels{
             var channelBits=sampleBits;
             if((h.Assignment==8&&ch==1)||(h.Assignment==9&&ch==0)||(h.Assignment==10&&ch==1)){channelBits=sampleBits+1;}
-            const header=reader.Read(data,8);if(!reader.Ok||header>=128){return rejected();}
+            const header=reader.Read(data,8);if(!reader.Ok||header>=128){return badFrame();}
             const kind=header/2;var wasted:int32=0;
-            if(header%2!=0){wasted=reader.Unary(data,channelBits-2)+1;if(!reader.Ok||wasted>=channelBits){return rejected();}}
+            if(header%2!=0){wasted=reader.Unary(data,channelBits-2)+1;if(!reader.Ok||wasted>=channelBits){return badFrame();}}
             const codedBits=channelBits-wasted;const bound=power2(codedBits-1);
             if(kind==0){
-                const value=reader.Signed(data,codedBits);if(!reader.Ok){return rejected();}
-                for i in 0..h.Block{Binary.write_signed_le(out,((start+i)*m.Channels+ch)*4,4,value);}
+                const value=reader.Signed(data,codedBits);if(!reader.Ok){return badFrame();}
+                for i in 0..h.Block{Binary.write_signed_le(out,(i*channels+ch)*4,4,value);}
             }else if(kind==1){
-                for i in 0..h.Block{const value=reader.Signed(data,codedBits);if(!reader.Ok){return rejected();}Binary.write_signed_le(out,((start+i)*m.Channels+ch)*4,4,value);}
+                for i in 0..h.Block{const value=reader.Signed(data,codedBits);if(!reader.Ok){return badFrame();}Binary.write_signed_le(out,(i*channels+ch)*4,4,value);}
             }else if((kind>=8&&kind<=12)||(kind>=32&&kind<=63)){
                 const lpc=kind>=32;var order=(kind-8) as int32;if(lpc){order=(kind-31) as int32;}
-                if(order>=h.Block){return rejected();}
-                for i in 0..order{const value=reader.Signed(data,codedBits);if(!reader.Ok){return rejected();}Binary.write_signed_le(out,((start+i)*m.Channels+ch)*4,4,value);}
+                if(order>=h.Block){return badFrame();}
+                for i in 0..order{const value=reader.Signed(data,codedBits);if(!reader.Ok){return badFrame();}Binary.write_signed_le(out,(i*channels+ch)*4,4,value);}
                 var divisor:int64=1;var residualMax=bound*power2(order);
                 if(lpc){
                     const precision=reader.Read(data,4) as int32;const shift=reader.Signed(data,5);
-                    if(!reader.Ok||precision==15||shift<0){return rejected();}divisor=power2(shift as int32);
-                    for i in 0..order{const coef=reader.Signed(data,precision+1);if(!reader.Ok){return rejected();}Binary.write_signed_le(coefficients,i*4,4,coef);}
+                    if(!reader.Ok||precision==15||shift<0){return badFrame();}divisor=power2(shift as int32);
+                    for i in 0..order{const coef=reader.Signed(data,precision+1);if(!reader.Ok){return badFrame();}Binary.write_signed_le(coefficients,i*4,4,coef);}
                     residualMax=2147483647;
                 }
                 const method=reader.Read(data,2);const partitionOrder=reader.Read(data,4) as int32;
-                if(!reader.Ok||method>1){return rejected();}var partitions=power2(partitionOrder) as int32;
-                if(h.Block%partitions!=0||h.Block/partitions<=order){return rejected();}
+                if(!reader.Ok||method>1){return badFrame();}var partitions=power2(partitionOrder) as int32;
+                if(h.Block%partitions!=0||h.Block/partitions<=order){return badFrame();}
                 const perPartition=h.Block/partitions;var paramBits:int32=4;var escape:int32=15;
                 if(method==1){paramBits=5;escape=31;}
                 var index=order;
                 for part in 0..partitions{
                     const k=reader.Read(data,paramBits) as int32;var rawWidth:int32=0;
-                    if(k==escape){rawWidth=reader.Read(data,5) as int32;}if(!reader.Ok){return rejected();}
+                    if(k==escape){rawWidth=reader.Read(data,5) as int32;}if(!reader.Ok){return badFrame();}
                     var number=perPartition;if(part==0){number-=order;}
                     for j in 0..number{
                         var residual:int64=0;
                         if(k==escape){residual=reader.Signed(data,rawWidth);}else{residual=reader.RiceBound(data,k,residualMax*2);}
-                        if(!reader.Ok||residual< -residualMax||residual>residualMax){return rejected();}
-                        const at=((start+index)*m.Channels+ch)*4;const step=m.Channels*4;
+                        if(!reader.Ok||residual< -residualMax||residual>residualMax){return badFrame();}
+                        const at=(index*channels+ch)*4;const step=channels*4;
                         var predictor:int64=0;
                         if(lpc){
                             for q in 0..order{predictor+=Binary.read_signed_le(coefficients,q*4,4)*Binary.read_signed_le(out,at-(q+1)*step,4);}
@@ -247,30 +246,42 @@ fn decodeFlac(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:in
                                 }
                             }
                         }
-                        const value=predictor+residual;if(value< -bound||value>=bound){return rejected();}
+                        const value=predictor+residual;if(value< -bound||value>=bound){return badFrame();}
                         Binary.write_signed_le(out,at,4,value);index+=1;
                     }
                 }
-                if(index!=h.Block){return rejected();}
-            }else{return rejected();}
-            if(wasted>0){const factor=power2(wasted);for i in 0..h.Block{const at=((start+i)*m.Channels+ch)*4;Binary.write_signed_le(out,at,4,Binary.read_signed_le(out,at,4)*factor);}}
+                if(index!=h.Block){return badFrame();}
+            }else{return badFrame();}
+            if(wasted>0){const factor=power2(wasted);for i in 0..h.Block{const at=(i*channels+ch)*4;Binary.write_signed_le(out,at,4,Binary.read_signed_le(out,at,4)*factor);}}
         }
-        const pad=(8-reader.Position%8)%8;if(reader.Read(data,pad)!=0||!reader.Ok){return rejected();}pos=reader.Position/8;
-        if(pos>data.Len()-2||Binary.read_be(data,pos,2)!=crc(data,begin,pos,16) as int64){return rejected();}pos+=2;
+        const pad=(8-reader.Position%8)%8;if(reader.Read(data,pad)!=0||!reader.Ok){return badFrame();}pos=reader.Position/8;
+        if(pos>data.Len()-2||Binary.read_be(data,pos,2)!=crc(data,begin,pos,16) as int64){return badFrame();}pos+=2;
         // The private frame workspace currently holds signed sample words. The
         // side channel can have one extra bit; reconstruct and range-check PCM
         // before exact scaling to Q31 interleaved output.
         for i in 0..h.Block{
-            const at=(start+i)*m.Channels*4;var left=Binary.read_signed_le(out,at,4);var right:int64=0;
-            if(m.Channels==2){
+            const at=i*channels*4;var left=Binary.read_signed_le(out,at,4);var right:int64=0;
+            if(channels==2){
                 right=Binary.read_signed_le(out,at+4,4);
                 if(h.Assignment==8){right=left-right;}
                 else if(h.Assignment==9){left=left+right;}
                 else if(h.Assignment==10){var mid=left*2;if(right%2!=0){mid+=1;}left=(mid+right)/2;right=(mid-right)/2;}
             }
-            if(left< -sampleBound||left>=sampleBound||right< -sampleBound||right>=sampleBound){return rejected();}
-            Binary.write_signed_le(out,at,4,left*scale);if(m.Channels==2){Binary.write_signed_le(out,at+4,4,right*scale);}
+            if(left< -sampleBound||left>=sampleBound||right< -sampleBound||right>=sampleBound){return badFrame();}
+            Binary.write_signed_le(out,at,4,left*scale);if(channels==2){Binary.write_signed_le(out,at+4,4,right*scale);}
         }
+    return new FlacFrameResult{Ok:true,End:pos,Data:out};
+}
+fn decodeFlac(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int32)->FlacBuffer{
+    const m=metadata(data,maxInputBytes,maxDecodedBytes,sampleBits);if(!m.Ok){return rejected();}
+    const out=Bytes.New(m.Frames*m.Channels*4);// This strict profile requires distinct STREAMINFO min/max for variable strategy (RFC 9639 §8.2).
+    const variable=m.MinBlock!=m.Block;
+    var pos=m.At;var start:int32=0;var frame:int32=0;var actualMin:int32=data.Len();var actualMax:int32=0;
+    while(start<m.Frames){
+        const begin=pos;var number=frame;if(variable){number=start;}const h=parseHeader(data,pos,number,m.Channels,m.Rate,sampleBits,variable);if(!h.Ok){return rejected();}
+        var expected=m.Frames-start;if(expected>m.Block){expected=m.Block;}
+        if(variable){if(h.Block>expected||(h.Block<m.MinBlock&&h.Block!=m.Frames-start)){return rejected();}}else if(h.Block!=expected){return rejected();}
+        const decoded=decodeFrame(data,begin,h,m.Channels,sampleBits);if(!decoded.Ok||decoded.Data.Len()!=h.Block*m.Channels*4||!Binary.copy(out,start*m.Channels*4,decoded.Data,0,decoded.Data.Len())){return rejected();}pos=decoded.End;
         const size=pos-begin;if(size<actualMin){actualMin=size;}if(size>actualMax){actualMax=size;}
         start+=h.Block;frame+=1;
     }
@@ -355,4 +366,52 @@ pub fn NewFlac16SequentialWriter(rate:int32,channels:int32,declaredFrames:int64,
  const code=commonRateCode(rate);const valid=code!=0&&channels>=1&&channels<=2&&declaredFrames>=1&&declaredFrames<=68719476735&&epoch>0;
  var n:int64=0;var e:int64=0;var t:int64=0;if(valid){n=declaredFrames;e=epoch;t=1;}
  return new Flac16SequentialWriter{rate:rate,channels:channels,rateCode:code,total:n,epoch:e,token:t,offset:0,frames:0,frameIndex:0,active:valid,done:false,headerAcked:false,pendingBytes:0,pendingFrames:0};
+}
+
+// Strict known-total canonical42 STREAMINFO matching the sequential writer.
+// Unknown all-zero MD5 only: known stream checksum requires whole-file
+// verification and is intentionally refused before exposing any frame.
+pub class Flac16KnownHeader{Ok:bool;SampleRate:int32;Channels:int32;Frames:int64;}
+fn badKnownHeader()->Flac16KnownHeader{return new Flac16KnownHeader{Ok:false,SampleRate:0,Channels:0,Frames:0};}
+pub fn InspectKnownFlac16Header(data:bytes)->Flac16KnownHeader{
+ if(data.Len()!=42){return badKnownHeader();}
+ const hi=Binary.read_be(data,18,4);const lo=Binary.read_be(data,22,4);
+ const rate=(hi/4096) as int32;const channels=(hi/512%8+1) as int32;const frames=hi%16*4294967296+lo;
+ const canonical=makeFixedStreamInfo(rate,channels,16,frames,0,0,Bytes.New(16));if(canonical.Len()!=42){return badKnownHeader();}
+ for i in 0..42{if(data[i]!=canonical[i]){return badKnownHeader();}}
+ return new Flac16KnownHeader{Ok:true,SampleRate:rate,Channels:channels,Frames:frames};
+}
+pub class Flac16ReadReceipt{Ok:bool;Error:string;Epoch:int64;Offset:int64;FirstFrame:int64;FrameIndex:int32;Frames:int32;Data:bytes;}
+fn badRead(code:string)->Flac16ReadReceipt{return new Flac16ReadReceipt{Ok:false,Error:code,Epoch:0,Offset:0,FirstFrame:0,FrameIndex:0,Frames:0,Data:Bytes.New(0)};}
+pub class Flac16SequentialReader{
+ private rate:int32;private channels:int32;private total:int64;private epoch:int64;private offset:int64;private frames:int64;private frameIndex:int32;private active:bool;private done:bool;
+ pub fn Ready()->bool{return self.active;}
+ pub fn Finished()->bool{return self.done;}
+ pub fn Epoch()->int64{return self.epoch;}
+ pub fn DeclaredFrames()->int64{return self.total;}
+ pub fn AcceptedFrames()->int64{return self.frames;}
+ pub fn NextOffset()->int64{return self.offset;}
+ pub fn FrameIndex()->int32{return self.frameIndex;}
+ // Caller provides exactly one complete encoded frame, not arbitrary chunks.
+ // CRC validity is per-frame; no stream provenance or whole-file MD5 claim.
+ pub fn ReadFrame(epoch:int64,offset:int64,data:bytes,maxOutputBytes:int32)->Flac16ReadReceipt{
+  if(!self.active||epoch!=self.epoch||offset!=self.offset){return badRead("State");}
+  const remain=self.total-self.frames;if(remain<1||self.frameIndex<0||self.frameIndex>=16777216){return badRead("FrameLimit");}
+  var block:int32=4096;if(remain<4096){block=remain as int32;}
+  const expected=block*self.channels*4;if(maxOutputBytes<expected){return badRead("OutputLimit");}
+  if(data.Len()<1||data.Len()>65536){return badRead("InputExtent");}
+  const h=parseHeader(data,0,self.frameIndex,self.channels,self.rate,16,false);if(!h.Ok||h.Block!=block){return badRead("FrameHeader");}
+  const decoded=decodeFrame(data,0,h,self.channels,16);if(!decoded.Ok||decoded.End!=data.Len()||decoded.Data.Len()!=expected){return badRead("FrameExtentOrIntegrity");}
+  const result=new Flac16ReadReceipt{Ok:true,Error:"",Epoch:self.epoch,Offset:self.offset,FirstFrame:self.frames,FrameIndex:self.frameIndex,Frames:block,Data:decoded.Data};
+  self.offset+=data.Len() as int64;self.frames+=block as int64;self.frameIndex+=1;return result;
+ }
+ pub fn Finish(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch||self.frames!=self.total||self.frameIndex as int64!=(self.total+4095)/4096){return false;}
+  self.active=false;self.done=true;return true;
+ }
+ pub fn Cancel(epoch:int64)->bool{if(!self.active||epoch!=self.epoch){return false;}self.active=false;return true;}
+}
+pub fn NewFlac16SequentialReader(header:bytes,epoch:int64)->Flac16SequentialReader{
+ const m=InspectKnownFlac16Header(header);const valid=m.Ok&&epoch>0;var t:int64=0;var e:int64=0;var off:int64=0;if(valid){t=m.Frames;e=epoch;off=42;}
+ return new Flac16SequentialReader{rate:m.SampleRate,channels:m.Channels,total:t,epoch:e,offset:off,frames:0,frameIndex:0,active:valid,done:false};
 }

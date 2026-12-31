@@ -349,3 +349,6 @@ pub fn InspectKnownPcm16Header(raw:bytes)->WavWireCodec.KnownPcm16Header{return 
 pub fn NewWavPcm16Reader(header:bytes,epoch:int64)->WavReaderCodec.WavPcm16Reader{return WavReaderCodec.NewWavPcm16Reader(header,epoch);}
 
 pub fn NewFlac16SequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64)->FlacCodec.Flac16SequentialWriter{return FlacCodec.NewFlac16SequentialWriter(rate,channels,declaredFrames,epoch);}
+
+pub fn InspectKnownFlac16Header(data:bytes)->FlacCodec.Flac16KnownHeader{return FlacCodec.InspectKnownFlac16Header(data);}
+pub fn NewFlac16SequentialReader(header:bytes,epoch:int64)->FlacCodec.Flac16SequentialReader{return FlacCodec.NewFlac16SequentialReader(header,epoch);}
