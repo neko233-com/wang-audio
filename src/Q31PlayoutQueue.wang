@@ -1,0 +1,107 @@
+// Owner-serialized bounded signed interleaved Q31LE playout staging.
+// No OS clock, device, resampler, mixer, or synthetic silence.
+import Binary;
+
+pub fn Q31PlayoutMaximumFrameOffset()->int64{return 1000000000000;}
+
+pub class Q31PlayoutQueue{
+    private ring:bytes;
+    private channels:int32;
+    private rate:int32;
+    private row:int32;
+    private capacity:int32;
+    private head:int32;
+    private used:int32;
+    private generation:int64;
+    private nextInput:int64;
+    private nextRead:int64;
+    private inputFinished:bool;
+    private cancelled:bool;
+
+    pub fn Ready()->bool{return self.generation>0;}
+    pub fn Generation()->int64{return self.generation;}
+    pub fn Channels()->int32{return self.channels;}
+    pub fn SampleRate()->int32{return self.rate;}
+    pub fn CapacityFrames()->int32{return self.capacity;}
+    pub fn BufferedFrames()->int32{return self.used;}
+    pub fn RingBytes()->int32{return self.ring.Len();}
+    pub fn NextInputFrame()->int64{return self.nextInput;}
+    pub fn NextReadFrame()->int64{return self.nextRead;}
+    pub fn InputFinished()->bool{return self.inputFinished&&!self.cancelled;}
+    pub fn Drained()->bool{return self.Ready()&&self.inputFinished&&!self.cancelled&&self.used==0;}
+    pub fn Cancelled()->bool{return self.cancelled;}
+
+    fn Wipe(){
+        for i in 0..self.ring.Len(){self.ring[i]=0;}
+        self.head=0;self.used=0;
+    }
+    pub fn Cancel(expectedGeneration:int64)->bool{
+        if(!self.Ready()||expectedGeneration!=self.generation||self.cancelled){return false;}
+        self.Wipe();self.cancelled=true;return true;
+    }
+    pub fn Reset(expectedGeneration:int64)->bool{
+        if(!self.Ready()||expectedGeneration!=self.generation||self.generation==9223372036854775807){return false;}
+        self.Wipe();self.generation+=1;self.nextInput=0;self.nextRead=0;
+        self.inputFinished=false;self.cancelled=false;return true;
+    }
+
+    // Full admission or no progress. A retry after backpressure uses the same firstFrame.
+    pub fn Offer(expectedGeneration:int64,firstFrame:int64,source:bytes,sourceOffset:int32,frames:int32)->bool{
+        if(!self.Ready()||expectedGeneration!=self.generation||self.cancelled||self.inputFinished||
+            frames<1||frames>8192||frames>self.capacity-self.used||
+            firstFrame!=self.nextInput||(frames as int64)>Q31PlayoutMaximumFrameOffset()-self.nextInput||
+            sourceOffset<0||sourceOffset%self.row!=0){return false;}
+        const count=frames*self.row;
+        if(sourceOffset>source.Len()||count>source.Len()-sourceOffset){return false;}
+        const tail=(self.head+self.used)%self.capacity;
+        var first=frames;if(first>self.capacity-tail){first=self.capacity-tail;}
+        const firstBytes=first*self.row;const restBytes=count-firstBytes;
+        if(!Binary.copy(self.ring,tail*self.row,source,sourceOffset,firstBytes)){return false;}
+        if(restBytes>0&&!Binary.copy(self.ring,0,source,sourceOffset+firstBytes,restBytes)){return false;}
+        // All selected windows are proved by capacity/extent before copies.
+        self.used+=frames;self.nextInput+=frames as int64;return true;
+    }
+
+    // Mark exact final accepted frame count; queued frames remain readable.
+    pub fn FinishInput(expectedGeneration:int64,finalFrame:int64)->bool{
+        if(!self.Ready()||expectedGeneration!=self.generation||self.cancelled||self.inputFinished||
+            finalFrame!=self.nextInput){return false;}
+        self.inputFinished=true;return true;
+    }
+
+    // Positive actual frames; 0 temporary empty; -1 invalid/stale/cancelled;
+    // -2 EOS drained. Full requested destination window must fit, even if fewer
+    // frames are currently queued. No silence or logical read progress on empty.
+    pub fn ReadInto(expectedGeneration:int64,destination:bytes,destinationOffset:int32,maxFrames:int32)->int32{
+        if(!self.Ready()||expectedGeneration!=self.generation||self.cancelled||
+            maxFrames<1||maxFrames>8192||destinationOffset<0||destinationOffset%self.row!=0){return -1;}
+        const requested=maxFrames*self.row;
+        if(destinationOffset>destination.Len()||requested>destination.Len()-destinationOffset){return -1;}
+        if(self.used==0){if(self.inputFinished){return -2;}return 0;}
+        var actual=maxFrames;if(actual>self.used){actual=self.used;}
+        var first=actual;if(first>self.capacity-self.head){first=self.capacity-self.head;}
+        const firstBytes=first*self.row;const restBytes=(actual-first)*self.row;const at=self.head*self.row;
+        if(!Binary.copy(destination,destinationOffset,self.ring,at,firstBytes)){return -1;}
+        if(restBytes>0&&!Binary.copy(destination,destinationOffset+firstBytes,self.ring,0,restBytes)){return -1;}
+        // Retire consumed PCM; previous caller copies remain caller-owned.
+        for i in 0..firstBytes{self.ring[at+i]=0;}
+        for i in 0..restBytes{self.ring[i]=0;}
+        self.head=(self.head+actual)%self.capacity;self.used-=actual;self.nextRead+=actual as int64;
+        return actual;
+    }
+}
+
+pub fn NewQ31PlayoutQueue(channels:int32,rate:int32,capacityFrames:int32,maxRingBytes:int32)->Q31PlayoutQueue{
+    const valid=channels>=1&&channels<=2&&rate>=8000&&rate<=192000&&
+        capacityFrames>=1&&capacityFrames<=65536&&maxRingBytes>=1;
+    var row:int32=0;var size:int32=0;var generation:int64=0;var actualChannels:int32=0;var actualRate:int32=0;var capacity:int32=0;
+    if(valid){
+        const width=channels*4;
+        if(capacityFrames<=maxRingBytes/width){
+            row=width;size=capacityFrames*width;generation=1;
+            actualChannels=channels;actualRate=rate;capacity=capacityFrames;
+        }
+    }
+    return new Q31PlayoutQueue{ring:Bytes.New(size),channels:actualChannels,rate:actualRate,row:row,capacity:capacity,
+        head:0,used:0,generation:generation,nextInput:0,nextRead:0,inputFinished:false,cancelled:false};
+}

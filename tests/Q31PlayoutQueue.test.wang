@@ -1,0 +1,68 @@
+import "../src/Q31PlayoutQueue.wang" as Playout;
+
+@Test
+fn Q31PlayoutWrapBackpressureAndPartialRead(){
+    const q=Playout.NewQ31PlayoutQueue(1,96000,3,12);Assert(q.Ready());
+    AssertEq(q.Generation(),1);AssertEq(q.Channels(),1);AssertEq(q.SampleRate(),96000);
+    AssertEq(q.RingBytes(),12);AssertEq(q.CapacityFrames(),3);
+    const a=Crypto.HexDecodeBytes("0001000000020000");
+    Assert(q.Offer(1,0,a,0,2));a[1]=0;
+    const first=Crypto.HexDecodeBytes("aaaaaaaaaaaaaaaa");
+    AssertEq(q.ReadInto(1,first,4,1),1);AssertEq(Crypto.HexEncode(first),"aaaaaaaa00010000");
+    AssertEq(q.NextReadFrame(),1);AssertEq(q.NextInputFrame(),2);
+    const b=Crypto.HexDecodeBytes("bbbbbbbb0003000000040000cccccccc");
+    Assert(q.Offer(1,2,b,4,2));b[5]=0;
+    AssertEq(q.BufferedFrames(),3);
+    const c=Crypto.HexDecodeBytes("00050000");
+    Assert(!q.Offer(1,4,c,0,1));AssertEq(q.NextInputFrame(),4);
+    const out=Crypto.HexDecodeBytes("dddddddddddddddddddddddddddddddddddddddddddddddd");
+    AssertEq(q.ReadInto(1,out,4,5),3);
+    AssertEq(Crypto.HexEncode(out),"dddddddd000200000003000000040000dddddddddddddddd");
+    AssertEq(q.NextReadFrame(),4);AssertEq(q.BufferedFrames(),0);
+    Assert(q.Offer(1,4,c,0,1));AssertEq(q.NextInputFrame(),5);
+    AssertEq(q.ReadInto(1,first,0,2),1);AssertEq(Crypto.HexEncode(first),"0005000000010000");
+    AssertEq(q.NextReadFrame(),5);AssertEq(q.ReadInto(1,first,0,2),0);
+    AssertEq(Crypto.HexEncode(first),"0005000000010000");
+}
+
+@Test
+fn Q31PlayoutExactEosAndGenerationReset(){
+    const q=Playout.NewQ31PlayoutQueue(2,192000,4,32);
+    const raw=Crypto.HexDecodeBytes("00000080ffffff7f7856341288a9cbed");
+    Assert(q.Offer(1,0,raw,0,2));
+    Assert(!q.FinishInput(1,1));Assert(!q.FinishInput(2,2));Assert(!q.InputFinished());
+    Assert(q.FinishInput(1,2));Assert(q.InputFinished());Assert(!q.Drained());
+    Assert(!q.Offer(1,2,raw,0,2));Assert(!q.FinishInput(1,2));
+    const out=Crypto.HexDecodeBytes("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    AssertEq(q.ReadInto(1,out,0,3),2);AssertEq(Crypto.HexEncode(out),"00000080ffffff7f7856341288a9cbedaaaaaaaaaaaaaaaa");
+    Assert(q.Drained());AssertEq(q.ReadInto(1,out,0,3),-2);AssertEq(q.NextReadFrame(),2);
+    Assert(q.Reset(1));AssertEq(q.Generation(),2);AssertEq(q.NextReadFrame(),0);AssertEq(q.NextInputFrame(),0);
+    Assert(!q.Offer(1,0,raw,0,2));Assert(!q.FinishInput(1,0));AssertEq(q.ReadInto(1,out,0,3),-1);
+    AssertEq(q.ReadInto(2,out,0,3),0);
+    Assert(q.FinishInput(2,0));Assert(q.Drained());AssertEq(q.ReadInto(2,out,0,3),-2);
+}
+
+@Test
+fn Q31PlayoutInvalidGeometryAndCancelHaveNoCallerWrite(){
+    const bad=Playout.NewQ31PlayoutQueue(2,48000,65536,524287);
+    Assert(!bad.Ready());AssertEq(bad.RingBytes(),0);
+    Assert(!Playout.NewQ31PlayoutQueue(3,48000,2,64).Ready());
+    Assert(!Playout.NewQ31PlayoutQueue(1,192001,2,64).Ready());
+    Assert(!Playout.NewQ31PlayoutQueue(1,96000,65537,262148).Ready());
+    const q=Playout.NewQ31PlayoutQueue(2,48000,2,16);
+    const raw=Crypto.HexDecodeBytes("00010000000200000003000000040000");
+    const out=Crypto.HexDecodeBytes("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    Assert(!q.Offer(1,0,raw,0,0));Assert(!q.Offer(1,0,raw,4,1));
+    Assert(!q.Offer(1,0,raw,8,2));Assert(!q.Offer(1,Playout.Q31PlayoutMaximumFrameOffset(),raw,0,1));
+    Assert(!q.Offer(1,0,raw,2147483640,1));AssertEq(q.NextInputFrame(),0);
+    Assert(q.Offer(1,0,raw,0,2));Assert(!q.Offer(1,0,raw,0,1));
+    AssertEq(q.ReadInto(1,out,4,1),-1);AssertEq(q.ReadInto(1,out,8,2),-1);
+    AssertEq(q.ReadInto(1,out,0,0),-1);AssertEq(q.ReadInto(2,out,0,1),-1);
+    AssertEq(Crypto.HexEncode(out),"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");AssertEq(q.NextReadFrame(),0);
+    Assert(!q.Cancel(2));Assert(q.Cancel(1));Assert(q.Cancelled());Assert(!q.Drained());AssertEq(q.BufferedFrames(),0);
+    AssertEq(q.NextReadFrame(),0);AssertEq(q.NextInputFrame(),2);Assert(!q.Offer(1,2,raw,0,1));
+    AssertEq(q.ReadInto(1,out,0,2),-1);AssertEq(Crypto.HexEncode(out),"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    Assert(q.Reset(1));Assert(!q.Cancelled());AssertEq(q.Generation(),2);
+    AssertEq(q.ReadInto(2,out,0,2),0);Assert(q.Offer(2,0,raw,8,1));
+    AssertEq(q.ReadInto(2,out,0,2),1);AssertEq(Crypto.HexEncode(out),"0003000000040000aaaaaaaaaaaaaaaa");
+}

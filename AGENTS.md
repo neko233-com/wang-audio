@@ -63,3 +63,5 @@
 - When an affected text path changes, use tiny LF/CRLF, mixed/refusal, final-newline and raw-offset/hash controls as appropriate. Reuse unchanged exact evidence; do not rerun unrelated full suites.
 
 - Reusable PCM width bridge uses one privately owned bounded scratch and exact shared signed scalar law; caller buffers may overlap only through the snapshot/copy API. Preflight frame alignment/offset/extent before writes. No implicit rate/channel conversion, zero-allocation or device/throughput claim; retain exact prior batch behavior and synthetic selected parity/refusal cases.
+
+- Q31PlayoutQueue is owner-serialized staging only: bounded raw bytes, exact generation/contiguous logical frame offsets, no offer progress on backpressure, partial read writes only admitted frames, no implicit silence, exact EOS/drain local not device ACK, cancel/reset wipe/stale refusal. No physical clock, permission, device or concurrency/realtime claim.

@@ -7,6 +7,7 @@ import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 // wang-audio — WAV RIFF fmt/data parser and container magic detection (hex input), built on wang-ByteCodec.
 
 import "PcmConvert.wang" as PcmCodec;
+import "Q31PlayoutQueue.wang" as Q31PlayoutCodec;
 import "WavWire.wang" as WavWireCodec;
 import "Aiff.wang" as AiffCodec;
 import "Caf.wang" as CafCodec;
@@ -336,6 +337,8 @@ pub fn NewOggIncrementalMux(serial:int64,maxOutputBytes:int32,maxPages:int32,max
 pub fn ConvertQ31ToPcm16LE(samples:bytes,channels:int32,rate:int32,maxOutputBytes:int32)->PcmCodec.PcmResult{return PcmCodec.ConvertQ31ToPcm16LE(samples,channels,rate,maxOutputBytes);}
 pub fn ConvertPcm16LEToQ31(samples:bytes,channels:int32,rate:int32,maxOutputBytes:int32)->PcmCodec.PcmResult{return PcmCodec.ConvertPcm16LEToQ31(samples,channels,rate,maxOutputBytes);}
 pub fn NewPcmWidthConverter(channels:int32,rate:int32,maxFrames:int32)->PcmCodec.PcmWidthConverter{return PcmCodec.NewPcmWidthConverter(channels,rate,maxFrames);}
+pub fn NewQ31PlayoutQueue(channels:int32,rate:int32,capacityFrames:int32,maxRingBytes:int32)->Q31PlayoutCodec.Q31PlayoutQueue{return Q31PlayoutCodec.NewQ31PlayoutQueue(channels,rate,capacityFrames,maxRingBytes);}
+pub fn Q31PlayoutMaximumFrameOffset()->int64{return Q31PlayoutCodec.Q31PlayoutMaximumFrameOffset();}
 
 // One bounded frame entropy primitive only, not Opus PCM decoding.
 pub fn NewOpusEntropyReader(frame:bytes,maxOperations:int32)->OpusEntropyCodec.OpusEntropyReader{return OpusEntropyCodec.NewOpusEntropyReader(frame,maxOperations);}

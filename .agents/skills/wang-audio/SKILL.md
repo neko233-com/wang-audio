@@ -240,3 +240,7 @@ Explicit aligned Q31 PCM24 native FLAC Rice4/5 batch encoding, one/two channels,
 ## Reusable PCM width bridge (development)
 
 Use NewPcmWidthConverter with explicit same-rate mono/stereo metadata and bounded capacity. Check Ready and the boolean per call, provide complete frame-aligned source/destination byte windows, and serialize caller buffers. Snapshot into private scratch makes even overlapping input/output safe; no hidden downsampling, dither or Hi-Res downgrade. Batch helpers retain their exact signed Q31/PCM16 scaling law. Test synthetic endpoints, overlapping windows, sentinels and refusals only; do not call devices or claim realtime/zero allocation.
+
+## Q31 playout staging (development)
+
+Use NewQ31PlayoutQueue for pure bounded decoded Q31LE frame staging with exact metadata, generation and contiguous NextInputFrame. Check every Offer result (full refusal is retryable with identical firstFrame), ReadInto positive is actual frames only; 0 means currently empty, -1 invalid, -2 drained local EOS. Do not synthesize silence or infer device/clock authorization from this queue. Exact cancel/reset wipes private storage; old copied output remains caller-owned. Test tiny wrap, sentinel and stale generation cases, never use actual device or giant payload.
