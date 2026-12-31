@@ -54,3 +54,10 @@
 - SILK shell pulse locations (development) exact bounded RFC primitive; preserve independent byte/state and metadata refusal; no packet PCM claim.
 
 - SILK raw signed excitation coefficients (development) exact bounded RFC primitive; preserve independent byte/state and metadata refusal; no packet PCM claim.
+
+## Cross-platform text and byte contracts
+
+- Source and generic text input must admit LF and CRLF with the same logical line semantics. Specify whether each format accepts, preserves or rejects mixed EOL, isolated CR, and a missing final newline. Distinguish logical line/column from raw byte offsets in diagnostics and edits.
+- Generate ordinary source, documentation and scripts as LF unless a caller or protocol explicitly requires another EOL. Honor explicit Git attributes and compare canonical Git blob identity separately from raw checkout-byte hashes; do not depend on host defaults.
+- Never bulk-normalize the repository or modify binary/codec data, checksum/signature input, byte-exact literals or golden wire fixtures because an adjacent text file uses a different EOL. Hex input and decoded bytes retain their existing format contract; do not silently trim or rewrite them.
+- When an affected text path changes, use tiny LF/CRLF, mixed/refusal, final-newline and raw-offset/hash controls as appropriate. Reuse unchanged exact evidence; do not rerun unrelated full suites.
