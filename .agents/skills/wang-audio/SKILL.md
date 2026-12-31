@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.15.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.16.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -150,3 +150,5 @@ Known-final PCM16 sequential RIFF/RF64 writer development via NewWavPcm16Writer:
 - v0.15.0 exact aggregate official Wang1.0.11 Mac ARM64 CWANG=0 strict575/32 zero,74 files166 each Source/WBC/native (498 actual),104 source/test and manifest/toolchain/lock unchanged. Known-total PCM16 fixed-block FLAC sequential explicit caller lease, shared old bytes with bounded extra batch scratch, virtual header only; no sink/file/device/general codec. Aggregate `24bbd151a4aa60a8bdb1928b6a2ae69523ca10e1ebb92308458774712fbcc14b`; independent exact tag-installed separate, old0.14 immutable.
 
 - Development after v0.15: `InspectKnownFlac16Header`/`NewFlac16SequentialReader` strict canonical42 known-total PCM16 fixed4096/final short, all-zero unknown MD5 only (known refuses), one complete caller frame≤65536 exact offset/epoch, sole shared CRC/subframe/decorrelation and detached Q31≤32768, commit after full validation, explicit finish/cancel. Old full decoder bounded per-frame extra workspace≤524280 plus128 coeffs and copy, old PCM16/24/MD5 verified unchanged. Actual corrected standalone4×3 and package28×3 strict123/4 and593/32 zero. First oracle-only literal typo retained no tests then. Virtual maximum head only; no stream proof/file/device/seek/full codec. Receipt `scripts/FlacSequentialReaderReceipt.json`.
+
+- v0.16.0 exact aggregate official Wang1.0.11 Mac ARM64 CWANG=0 strict593/32 zero,75 files170 each Source/WBC/native (510 actual),105 source/test and manifest/toolchain/lock unchanged. Known canonical FLAC16 complete-frame reader zero MD5 only, bounded detached output and virtual header, shared old whole-file verification/copy. Initial load cap44 green steps; verified initial88 raw then missing182 only, no duplicate. Aggregate `f44a44688da4356a8a79f051fed184587a765b45ff072698ff3247ff0527522d`; independent tag-installed separate, prior0.15 immutable. No general codec/file/device/stream provenance.
