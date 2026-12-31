@@ -67,3 +67,5 @@
 - Q31PlayoutQueue is owner-serialized staging only: bounded raw bytes, exact generation/contiguous logical frame offsets, no offer progress on backpressure, partial read writes only admitted frames, no implicit silence, exact EOS/drain local not device ACK, cancel/reset wipe/stale refusal. No physical clock, permission, device or concurrency/realtime claim.
 
 - Q31RollingMeter exact per-channel signed magnitude and floor RMS must use bounded two-limb square sum and integer root, fixed ring/max tree. FullScaleSamples counts exact signed endpoints only, not clipping or perceived loudness. Preserve tiny overflow/rollover/empty/stale tests, no hardware, intersample peak, LUFS, dB or realtime claims.
+
+- AIFF signed BE PCM export (development) must validate complete Q31LE frame geometry, exact requested-width alignment before allocation, canonical integer binary80 and FORM/COMM/SSND/pad, no implicit lossy quantization, rate conversion or AIFF-C claim. Tiny independent original struct oracle and existing reader roundtrip only.

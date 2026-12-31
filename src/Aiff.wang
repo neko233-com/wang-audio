@@ -58,3 +58,44 @@ pub fn DecodeAiffQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:
     for i in 0..count as int32{Binary.write_signed_le(out,i*4,4,PcmInteger.ReadIntegerQ31(data,start+i*width,width,false,false));}
     return new AiffBuffer{Ok:true,Error:"",Data:out,Channels:m.Channels,SampleRate:m.SampleRate,Frames:frameCount};
 }
+
+// Canonical finite AIFF signed integer PCM export. No implicit quantization.
+// The exact integer binary80 rate is generated without a float conversion.
+fn WriteIntegerRate(raw:bytes,at:int32,rate:int32){
+    var power:int32=12;var boundary:int64=8192;
+    while(rate as int64>=boundary){power+=1;boundary*=2;}
+    var scale:int64=1;for i in 0..(31-power){scale*=2;}
+    Binary.write_be(raw,at,2,(power+16383) as int64);
+    Binary.write_be(raw,at+2,4,(rate as int64)*scale);
+    Binary.write_be(raw,at+6,4,0);
+}
+pub fn EncodeAiffPcmQ31(samples:bytes,rate:int32,channels:int32,bits:int32,maxOutputBytes:int32)->AiffBuffer{
+    if(rate<8000||rate>192000||channels<1||channels>2||
+        (bits!=8&&bits!=16&&bits!=24&&bits!=32)||
+        samples.Len()>67108864||samples.Len()%(channels*4)!=0||
+        maxOutputBytes<54||maxOutputBytes>67108864){return BadBuffer("PcmProfileOrExtent");}
+    const count=samples.Len()/4;const frames=count/channels;const width=bits/8;
+    const dataBytes=(count as int64)*(width as int64);
+    const total=54+dataBytes+dataBytes%2;
+    if(total>maxOutputBytes as int64||total>67108864){return BadBuffer("OutputLimit");}
+    var divisor:int64=1;for i in 0..(32-bits){divisor*=2;}
+    // All selected samples must fit the requested signed integer width exactly.
+    // Refuse fractional low bits before allocating any output.
+    if(divisor>1){
+        for i in 0..count{if(Binary.read_signed_le(samples,i*4,4)%divisor!=0){return BadBuffer("UnalignedQ31");}}
+    }
+    const out=Bytes.New(total as int32);
+    Binary.write_be(out,0,4,0x464f524d);Binary.write_be(out,4,4,total-8);
+    Binary.write_be(out,8,4,0x41494646);
+    Binary.write_be(out,12,4,0x434f4d4d);Binary.write_be(out,16,4,18);
+    Binary.write_be(out,20,2,channels as int64);Binary.write_be(out,22,4,frames as int64);
+    Binary.write_be(out,26,2,bits as int64);WriteIntegerRate(out,28,rate);
+    Binary.write_be(out,38,4,0x53534e44);Binary.write_be(out,42,4,8+dataBytes);
+    Binary.write_be(out,46,4,0);Binary.write_be(out,50,4,0);
+    for i in 0..count{
+        const value=Binary.read_signed_le(samples,i*4,4)/divisor;
+        Binary.write_signed_be(out,54+i*width,width,value);
+    }
+    if(dataBytes%2!=0){out[54+dataBytes as int32]=0;}
+    return new AiffBuffer{Ok:true,Error:"",Data:out,Channels:channels,SampleRate:rate,Frames:frames};
+}

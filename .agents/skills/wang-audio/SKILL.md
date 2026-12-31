@@ -248,3 +248,7 @@ Use NewQ31PlayoutQueue for pure bounded decoded Q31LE frame staging with exact m
 ## Q31 rolling peak/RMS (development)
 
 Use NewQ31RollingMeter for bounded same-rate raw frame analysis, one serialized owner, exact generation and checked read-only window. Peak and RMS are integer Q31 magnitudes (not dB or true peak); FullScaleSamples counts endpoints only. The fixed max tree and normalized two-limb sum avoid overflow or an unbounded history scan. Cancel/reset wipe; no physical device, audio clock or loudness/real-time claim. Use tiny independently computed endpoint/overflow/rolling/channel tests.
+
+## Canonical AIFF integer export (development)
+
+Use EncodeAiffPcmQ31 for bounded finite signed BE classic AIFF mono/stereo, explicit 8–192k exact integer rate and 8/16/24/32-bit width. Source is complete Q31LE and exactly aligned; no implicit lossy quantization or rate/channel conversion. Honor canonical FORM/COMM/SSND lengths and zero odd pad before publishing. Tiny original golden wire and reader roundtrip, no AIFF-C, external runtime, physical device, streams or full conformance claims.
