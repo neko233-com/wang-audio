@@ -252,3 +252,9 @@ Use NewQ31RollingMeter for bounded same-rate raw frame analysis, one serialized 
 ## Canonical AIFF integer export (development)
 
 Use EncodeAiffPcmQ31 for bounded finite signed BE classic AIFF mono/stereo, explicit 8–192k exact integer rate and 8/16/24/32-bit width. Source is complete Q31LE and exactly aligned; no implicit lossy quantization or rate/channel conversion. Honor canonical FORM/COMM/SSND lengths and zero odd pad before publishing. Tiny original golden wire and reader roundtrip, no AIFF-C, external runtime, physical device, streams or full conformance claims.
+
+### Canonical CAF integer PCM export
+
+- Use `EncodeCafPcmQ31(samples, rate, channels, bits, littleEndian, maxOutputBytes)` for finite finalized CAF v1 exact signed integer PCM from complete Q31LE frames. Explicit BE/LE, flags 0/2, one frame per packet, integer rate 8–192 kHz, mono/stereo, widths 8/16/24/32, no implicit quantization.
+- Bound both buffers ≤64MiB and caller cap; reject all unaligned low bits before allocation. CAF's exact desc32/data + zero edit count header is 68 bytes, no odd-byte padding, empty legal. No unknown-length data, packets tables, metadata, float, compression, file/device/installed support assertion.
+- Preserve reader and AIFF/old codecs. Qualify only new tiny exact independent wire and decoder roundtrip/refusal fixtures.

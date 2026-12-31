@@ -66,3 +66,41 @@ pub fn DecodeCafPcmQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputByte
     for i in 0..count as int32{Binary.write_signed_le(out,i*4,4,PcmInteger.ReadIntegerQ31(data,start+i*width,width,m.LittleEndian,false));}
     return new CafPcmBuffer{Ok:true,Error:"",Data:out,Channels:m.Channels,SampleRate:m.SampleRate,Frames:frameCount};
 }
+
+// Canonical finalized CAF v1 packed signed integer PCM export.
+// Integer binary64 sample rate, exact signed Q31 width, explicit byte order.
+fn WriteIntegerRate(raw:bytes,at:int32,rate:int32){
+    var power:int32=12;var boundary:int64=8192;
+    while(rate as int64>=boundary){power+=1;boundary*=2;}
+    var scale:int64=1;for i in 0..(20-power){scale*=2;}
+    const high=((power+1023) as int64)*1048576+(rate as int64)*scale-1048576;
+    Binary.write_be(raw,at,4,high);Binary.write_be(raw,at+4,4,0);
+}
+pub fn EncodeCafPcmQ31(samples:bytes,rate:int32,channels:int32,bits:int32,littleEndian:bool,maxOutputBytes:int32)->CafPcmBuffer{
+    if(rate<8000||rate>192000||channels<1||channels>2||
+        (bits!=8&&bits!=16&&bits!=24&&bits!=32)||
+        samples.Len()>67108864||samples.Len()%(channels*4)!=0||
+        maxOutputBytes<68||maxOutputBytes>67108864){return BadBuffer("PcmProfileOrExtent");}
+    const count=samples.Len()/4;const frames=count/channels;const width=bits/8;
+    const dataBytes=(count as int64)*(width as int64);const total=68+dataBytes;
+    if(total>maxOutputBytes as int64||total>67108864){return BadBuffer("OutputLimit");}
+    var divisor:int64=1;for i in 0..(32-bits){divisor*=2;}
+    if(divisor>1){
+        for i in 0..count{if(Binary.read_signed_le(samples,i*4,4)%divisor!=0){return BadBuffer("UnalignedQ31");}}
+    }
+    const out=Bytes.New(total as int32);
+    Binary.write_be(out,0,4,0x63616666);Binary.write_be(out,4,2,1);Binary.write_be(out,6,2,0);
+    Binary.write_be(out,8,4,0x64657363);Binary.write_be(out,12,4,0);Binary.write_be(out,16,4,32);
+    WriteIntegerRate(out,20,rate);Binary.write_be(out,28,4,0x6c70636d);
+    if(littleEndian){Binary.write_be(out,32,4,2);}else{Binary.write_be(out,32,4,0);}
+    Binary.write_be(out,36,4,(channels*width) as int64);Binary.write_be(out,40,4,1);
+    Binary.write_be(out,44,4,channels as int64);Binary.write_be(out,48,4,bits as int64);
+    Binary.write_be(out,52,4,0x64617461);Binary.write_be(out,56,4,0);
+    Binary.write_be(out,60,4,4+dataBytes);Binary.write_be(out,64,4,0);
+    for i in 0..count{
+        const value=Binary.read_signed_le(samples,i*4,4)/divisor;
+        if(littleEndian){Binary.write_signed_le(out,68+i*width,width,value);}
+        else{Binary.write_signed_be(out,68+i*width,width,value);}
+    }
+    return new CafPcmBuffer{Ok:true,Error:"",Data:out,Channels:channels,SampleRate:rate,Frames:frames};
+}

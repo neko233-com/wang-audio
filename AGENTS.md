@@ -69,3 +69,5 @@
 - Q31RollingMeter exact per-channel signed magnitude and floor RMS must use bounded two-limb square sum and integer root, fixed ring/max tree. FullScaleSamples counts exact signed endpoints only, not clipping or perceived loudness. Preserve tiny overflow/rollover/empty/stale tests, no hardware, intersample peak, LUFS, dB or realtime claims.
 
 - AIFF signed BE PCM export (development) must validate complete Q31LE frame geometry, exact requested-width alignment before allocation, canonical integer binary80 and FORM/COMM/SSND/pad, no implicit lossy quantization, rate conversion or AIFF-C claim. Tiny independent original struct oracle and existing reader roundtrip only.
+
+- Canonical CAF export `EncodeCafPcmQ31`: preserve finalized CAF v1 signed packed LPCM flags 0/2, explicit endianness, exactly aligned Q31LE source, bounded complete frames, integer binary64 rate and no odd-byte pad. Do not add implicit quantization, unknown-size stream, metadata, device or compression claims. Keep the existing reader and other codecs unchanged; verify tiny independently packed vectors and exact roundtrip/refusal.

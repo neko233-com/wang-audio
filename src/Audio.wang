@@ -458,3 +458,4 @@ pub fn EncodeAiffPcmQ31(samples:bytes,rate:int32,channels:int32,bits:int32,maxOu
 // Finalized packed signed CAF PCM import; no platform provider.
 pub fn InspectCafPcm(data:bytes,maxInputBytes:int32)->CafCodec.CafPcmInfo{return CafCodec.InspectCafPcm(data,maxInputBytes);}
 pub fn DecodeCafPcmQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->CafCodec.CafPcmBuffer{return CafCodec.DecodeCafPcmQ31(data,firstFrame,frameCount,maxInputBytes,maxOutputBytes);}
+pub fn EncodeCafPcmQ31(samples:bytes,rate:int32,channels:int32,bits:int32,littleEndian:bool,maxOutputBytes:int32)->CafCodec.CafPcmBuffer{return CafCodec.EncodeCafPcmQ31(samples,rate,channels,bits,littleEndian,maxOutputBytes);}

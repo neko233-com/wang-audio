@@ -1,0 +1,59 @@
+import "../src/Caf.wang" as Caf;
+
+fn AssertRoundTrip(rate:int32,channels:int32,bits:int32,littleEndian:bool,frames:int32,inputHex:string,wireHex:string){
+    const samples=Crypto.HexDecodeBytes(inputHex);
+    const encoded=Caf.EncodeCafPcmQ31(samples,rate,channels,bits,littleEndian,1024);
+    Assert(encoded.Ok);AssertEq(encoded.Error,"");AssertEq(encoded.Frames,frames);AssertEq(encoded.Channels,channels);AssertEq(encoded.SampleRate,rate);
+    AssertEq(Crypto.HexEncode(encoded.Data),wireHex);AssertEq(Crypto.HexEncode(samples),inputHex);
+    const m=Caf.InspectCafPcm(encoded.Data,1024);
+    Assert(m.Ok);AssertEq(m.Frames,frames);AssertEq(m.Channels,channels);AssertEq(m.SampleRate,rate);
+    AssertEq(m.Bits,bits);AssertEq(m.LittleEndian,littleEndian);AssertEq(m.DataOffset,68);AssertEq(m.DataBytes,frames*channels*(bits/8));AssertEq(m.EditCount,0);
+    const decoded=Caf.DecodeCafPcmQ31(encoded.Data,0,frames,1024,1024);
+    Assert(decoded.Ok);AssertEq(Crypto.HexEncode(decoded.Data),inputHex);
+}
+
+@Test
+fn CafEncodeSigned8And16Golden(){
+    AssertRoundTrip(8000,1,8,false,3,"00000080000000000000007f","636166660001000064657363000000000000002040bf4000000000006c70636d00000000000000010000000100000001000000086461746100000000000000070000000080007f");
+    AssertRoundTrip(44100,2,16,true,2,"000000800000ff7f0000ffff00000100","636166660001000064657363000000000000002040e58880000000006c70636d000000020000000400000001000000020000001064617461000000000000000c000000000080ff7fffff0100");
+}
+
+@Test
+fn CafEncodeSigned24And32HiResGolden(){
+    AssertRoundTrip(88200,2,24,false,2,"0000008000ffff7f00ffffff00010000","636166660001000064657363000000000000002040f58880000000006c70636d0000000000000006000000010000000200000018646174610000000000000010000000008000007fffffffffff000001");
+    AssertRoundTrip(192000,1,32,true,4,"00000080ffffff7fffffffff01000000","636166660001000064657363000000000000002041077000000000006c70636d00000002000000040000000100000001000000206461746100000000000000140000000000000080ffffff7fffffffff01000000");
+    AssertRoundTrip(176400,1,24,true,3,"000000800001000000ffff7f","636166660001000064657363000000000000002041058880000000006c70636d000000020000000300000001000000010000001864617461000000000000000d00000000000080010000ffff7f");
+    const sample=Crypto.HexDecodeBytes("0000008000ffff7f00ffffff00010000");
+    const full=Caf.EncodeCafPcmQ31(sample,88200,2,24,false,80);Assert(full.Ok);
+    const window=Caf.DecodeCafPcmQ31(full.Data,1,1,80,8);Assert(window.Ok);
+    AssertEq(Crypto.HexEncode(window.Data),"00ffffff00010000");
+}
+
+@Test
+fn CafEncodeEmptyAndExactOddBudget(){
+    const e=Caf.EncodeCafPcmQ31(Bytes.New(0),48000,2,24,false,68);Assert(e.Ok);AssertEq(e.Frames,0);
+    AssertEq(Crypto.HexEncode(e.Data),"636166660001000064657363000000000000002040e77000000000006c70636d000000000000000600000001000000020000001864617461000000000000000400000000");
+    const info=Caf.InspectCafPcm(e.Data,68);Assert(info.Ok);AssertEq(info.Frames,0);
+    const d=Caf.DecodeCafPcmQ31(e.Data,0,0,68,0);Assert(d.Ok);AssertEq(d.Data.Len(),0);
+    const odd=Crypto.HexDecodeBytes("00000080000000000000007f");
+    const tooSmall=Caf.EncodeCafPcmQ31(odd,8000,1,8,false,70);Assert(!tooSmall.Ok);AssertEq(tooSmall.Data.Len(),0);
+    const exact=Caf.EncodeCafPcmQ31(odd,8000,1,8,false,71);Assert(exact.Ok);
+    AssertEq(exact.Data.Len(),71);AssertEq(exact.Data[70] as int32,127);
+}
+
+@Test
+fn CafEncodeRefusesLossAndInvalidGeometry(){
+    const fractional=Crypto.HexDecodeBytes("01000000");const positiveFraction=Crypto.HexDecodeBytes("ffffff7f");
+    const aligned=Crypto.HexDecodeBytes("00000080ffffff7f");
+    Assert(!Caf.EncodeCafPcmQ31(fractional,48000,1,24,true,80).Ok);
+    Assert(!Caf.EncodeCafPcmQ31(positiveFraction,48000,1,16,false,80).Ok);
+    Assert(!Caf.EncodeCafPcmQ31(aligned,7999,1,32,false,80).Ok);
+    Assert(!Caf.EncodeCafPcmQ31(aligned,192001,1,32,true,80).Ok);
+    Assert(!Caf.EncodeCafPcmQ31(aligned,48000,3,32,false,80).Ok);
+    Assert(!Caf.EncodeCafPcmQ31(aligned,48000,1,20,true,80).Ok);
+    Assert(!Caf.EncodeCafPcmQ31(fractional,48000,2,32,false,80).Ok);
+    Assert(!Caf.EncodeCafPcmQ31(Crypto.HexDecodeBytes("000100"),48000,1,32,true,80).Ok);
+    const bound=Caf.EncodeCafPcmQ31(aligned,48000,1,32,true,67108865);Assert(!bound.Ok);AssertEq(bound.Data.Len(),0);
+    Assert(!Caf.EncodeCafPcmQ31(Bytes.New(0),48000,1,32,false,67).Ok);
+    AssertEq(Crypto.HexEncode(aligned),"00000080ffffff7f");
+}
