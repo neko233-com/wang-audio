@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.18.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.19.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -167,3 +167,8 @@ Explicit known-total compressed sequential PCM16 FLAC on same owner; sole determ
 
 
 Development after v0.18: explicit `NewImaAdpcmWavWriter(rate,channels,blockAlign,declaredFrames,epoch)`, classic RIFF60 only, known fact count1..u32 and checked 52+dataBytes≤u32. Existing IMA mono/stereo8–192k block geometry and sole step/predictor/nibble/initialIndex; Q31 truncates toward zero to PCM16 exactly as prior lossy algorithm. Full blocks and only logical final shorter; repeat last logical sample for physical final block, fact trims it. Exact detached header/block≤65535B leases and complete caller Q31 block≤524280B; full epoch/token/bytes ACK only then committed frame/offset; cancellation terminal, no implicit replay/sink proof. Shared owned header/block authority introduces bounded extra old batch per-block allocation/copy, no retained block list; exact old wire and decoded Q31. Virtual fact/RIFF boundaries header only (no ACK or huge data). Tiny independent original nonmusical mono/stereo11 and fractional3. Official Wang1.0.11 Mac ARM64 CWANG=0 strict80/2 and 629/32 zero, standalone5×3 and affected12×3 green (prior two IMA encode, two decode, three VoicePublic unchanged). Receipt `scripts/ImaStreamReceipt.json`. No RF64/unknown total/file/device/general codec/quality claim. Prior v0.18 immutable; new stable pending.
+
+
+## v0.19.0 exact aggregate qualification (source-release candidate)
+
+Known-total classic RIFF IMA ADPCM header and block writer, explicit detached lease/ACK, sole existing deterministic predictor/nibble/step and shared owned header/block authority. Exact original wire and lossy Q31/fact final repeat, bounded additional old per-block allocation/copy. Virtual uint32 fact/RIFF only header, no ACK or real huge. No RF64/unknown-length/file/device/general codec/quality. Official Wang1.0.11 Mac ARM64 CWANG=0 strict629/32 zero,78 files186 each Source/WBC/native (558 actual), exact108 source/test and manifest/toolchain/lock unchanged. Aggregate `97134a874f3b6872b95b08b7bd9685b06aefe67b71ae95d303cc2ebb6e0447fb`, independent exact tag-installed separate; v0.18 immutable.
