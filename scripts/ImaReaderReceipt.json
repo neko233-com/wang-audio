@@ -1,0 +1,297 @@
+{
+  "package": {
+    "compiler_sha256": "da1e03b7ec26f5a51114ba8cb23aaad987791f16a361fcdc2c4cd2a0422f9f9b",
+    "records": [
+      {
+        "exit": 0,
+        "label": "locked",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "a5a9d4ae27e794dd789fd952a1b10308abad7ee2c6aff17d269be741b731f199"
+      },
+      {
+        "exit": 0,
+        "label": "strict",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "75743a90000a4b2ceb96f0088f2ceaef15f95f48d2fad76b65e4523374d8db4d"
+      },
+      {
+        "exit": 0,
+        "label": "ImaReader-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "4b07bca2f920e64dc78d35aee8f00202b6314ddbfee1bcb139d761e65464b5ef"
+      },
+      {
+        "exit": 0,
+        "label": "ImaReader-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "368c1997b4cc805e7094617ba4376418a5404f713addc6364a853c8d54461b2d"
+      },
+      {
+        "exit": 0,
+        "label": "ImaReader-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "59d0ea5ae75165fdf573f044afaee6b4003b1dab3ac010ab3ed773d125da55f4"
+      },
+      {
+        "exit": 0,
+        "label": "ImaStream-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "f4afb20615a95831436026f36d00b8a604f56aef2ed9ded58cd3d41c21fb95d3"
+      },
+      {
+        "exit": 0,
+        "label": "ImaStream-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "5fad4a9bfaabad373862e42d5025c5d9d18cb4fdd2fbe0005e1b1ba77d0ced3b"
+      },
+      {
+        "exit": 0,
+        "label": "ImaStream-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "d19be67b3f1761f5f6631f2cf26d19f71e1d770ff3fa6458d9731e07eef46d6a"
+      },
+      {
+        "exit": 0,
+        "label": "ImaEncode-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "d39c940341bf9857ae85da6c926092d20e7f678bddfb306871b57f0ba2d8d9e6"
+      },
+      {
+        "exit": 0,
+        "label": "ImaEncode-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "977d175b2c74dd3b3f42ce9962fbbfe90f0a0cf833a134b84d3392d646080f8e"
+      },
+      {
+        "exit": 0,
+        "label": "ImaEncode-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "6cae5daa5451888a2c0fbb5bd8b657b0633d3fb8e8e3fc7c5cea806607868a52"
+      },
+      {
+        "exit": 0,
+        "label": "WavAdpcm-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "f11a372b825324c82ac37c870507f72b7368e2c374eb86f2f096fed75ef49174"
+      },
+      {
+        "exit": 0,
+        "label": "WavAdpcm-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "22ff2e19466932608bd7c23b3c387f0cf94a01621c8ed4826cc1e65e1954ae58"
+      },
+      {
+        "exit": 0,
+        "label": "WavAdpcm-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "e331f49d3fc2f8308c0a66696f9b9b6322ae5564b5295a340a2932a8a000b7cd"
+      },
+      {
+        "exit": 0,
+        "label": "VoicePublic-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "10a276539955934ae42c27134870af6186e263f1d57b7d327ab0d5215b0566ed"
+      },
+      {
+        "exit": 0,
+        "label": "VoicePublic-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "e59cb0f299a0a6551f4c96896258262bcc9a235912fcbc33993af94b92cf27b2"
+      },
+      {
+        "exit": 0,
+        "label": "VoicePublic-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "ce1fc9bd988e67aec3a46f7fc8fbe074f5b882ac5f51acc6b844f7f54508441b"
+      }
+    ],
+    "scope": "Direct public known-total canonical IMA ADPCM RIFF reader5 plus unchanged prior writer5/ImaEncode2/WavAdpcm2/VoicePublic3; synthetic wire only no device/general codec",
+    "source": {
+      "src/Audio.wang": "64233c3bf66202944d0d8e6aaf0495e9dbaa3a3a9632cb236dfb927d97f8d81d",
+      "src/CaptureMixer.wang": "4442b9ed532ffdce83dc0560c8b364ab2c374bb526d403cf1169b94c76eacd75",
+      "src/CeltMath.wang": "daf2234c45b82251fed6ab10dc01c09ddf0e3a9502b961790cce2613a054a470",
+      "src/Flac.wang": "8266d5c38191048b141bfa4f8cabdcb238f3e69d47fc7ecdbaba02c54448ac2c",
+      "src/FlacBits.wang": "ffc9de0c36816d0fefa05047a5b21f1d6797ba8bb767fe3ef791256724c18cb6",
+      "src/FlacMd5.wang": "b30fc0920ebea64f6346446d420074cf6c2ed9ba9e015d55ae864b13663a7a78",
+      "src/G711.wang": "4a6afca26f2c33037645b7b32c2f10a1f9ddb762ee71f4d235edc89bbc2fcac0",
+      "src/Ogg.wang": "148e470f268f4ab31dd8a740099fed8316cf1614540c2dbb5fc747534f8d8e2d",
+      "src/OpusEntropy.wang": "f07acf10a013fa7908c9b1263ca73a786e815478dd9b59258ad80c5d08234667",
+      "src/OpusPvq.wang": "91f5e801d20dd8432f7b5c0fcb422be178a2c871784d2340064d0ab3e7b20f92",
+      "src/PcmConvert.wang": "100cd1d8366ddcaf2d453d55a7c1852054a2ad2382bf3fca13436b5d30d5b27b",
+      "src/SilkFrameReference.wang": "9527106cf06a41dc0473985c5501064cf29956a0527fd588494390d099bd66c2",
+      "src/SilkFrameType.wang": "6839f7ddd71d336e76cf78057ec514332a667556729260667977ce7fdaeb7910",
+      "src/SilkGain.wang": "31a41e05faebaa568bb46b3ad48a554dbe00e4b7d904579c93a142508b970b1c",
+      "src/SilkLsfIndex.wang": "39d4a2807fe74ff3c13002992af11d8f62ae483fe402cb74bc8daf2fceff6a57",
+      "src/SilkLsfLpc.wang": "6cbd4aa18bcb31d1d84bfb1c7a641ffa5f65e25192af5876a24de237b84ee37f",
+      "src/SilkLsfResidual.wang": "93a687a91dc4be3a4d7c71df127ae1b5933db35309dac81ea13018766b86165e",
+      "src/SilkLtp.wang": "e8404fe790b6c2d9ff384e6ba9647f6fda34999f4a17c21e78b660dafac8a0da",
+      "src/SilkMonoPacket.wang": "f87035ccccd49529e95d205b2a490e17a722e3b44dc4047fc4aabaffd47f0db9",
+      "src/SilkPitch.wang": "af2aa34b1a1adadef2cd11c80b8e541e26f0f4eab2c91c575e018a108c5afb42",
+      "src/SilkPlayback48k.wang": "b7363150414aa8c80b4bc59edcf2bd2bb31c1c3c1acf2d0ec4ee9c8d3c71dafc",
+      "src/SilkPulse.wang": "6b17bbaf5e07caade493aae04617a9e56bc166e659930ae138d2e63e8be399d9",
+      "src/SilkSampleMath.wang": "3fef5abe491e4fe3dc30d378109b4ae497b4041274443a6655ce8a937930e6e6",
+      "src/SilkUnvoiced.wang": "2aac7f743ae0733f8960a1e4a2a69cfb1ff03a7defe85ddd2628018efb993c3a",
+      "src/SilkVoicedResidual.wang": "5eff5802271694c04709abf449137e9d4e0ba9901fe7874abb9d8367aaa926fe",
+      "src/WavAdpcm.wang": "a806ad0c1023247997a099a01e24911a919f113a6811c920a6ad3a0f782658a0",
+      "src/WavPcm16Reader.wang": "55d1999a2c07ba9f8e45dee6d737c0032b2670a9c8365b6fc273b2b893488d75",
+      "src/WavPcm16Writer.wang": "3bff276e69a2cec3dfefd680071581b6ee11588d483b53aff3f200a47f6def0a",
+      "src/WavWire.wang": "e9bca13bf2378411a0cbc9e520952adff5287d05bde3a4e37d7b972a451978ec",
+      "tests/Audio.test.wang": "78ad13f91d7671e52095773e63da2d8b93d16a819e2f4b22da75b9cace194619",
+      "tests/BandlimitedPublic.test.wang": "3ef8c519f67baa8c7d43d2bf2b6e48880b50b9f9697b31baec4a06a3d288beda",
+      "tests/BandlimitedStream.test.wang": "17001e035e8b3623125305a1ddf70e9cd0f9b0dbd11c38c841ac10fc218f2ff3",
+      "tests/CaptureMixer.test.wang": "a1acb674cd70358972ddbc7ba3b431128110b26fc943c5d37fa0fdcff8e3489f",
+      "tests/CapturePublic.test.wang": "b2a76a86f5ebe9979db94d961e1cc04c4fcb274ba450c3d7f15e1f54b0207703",
+      "tests/CeltFft.test.wang": "1880d06b8c74f3e563937c3113f6c64d400fcdfbc73e821a772349583aa14918",
+      "tests/CeltFftPublic.test.wang": "b6d67ca1a177471e56316222a2c0d4b670cf27de90932dac2fcad6931b2d374e",
+      "tests/CeltFftVectors.wang": "7ad627e59816bcc44ce7ea4af2ffdfdfa6989c71e7c525a4920dc24c3a2393d0",
+      "tests/CeltMath.test.wang": "844ec7435d56853f5512c2f4c5e0009a83d1de2816d8e58c28794ffc472f61b5",
+      "tests/CeltMathPublic.test.wang": "c7431069af05aef344cbe6cb61bee732b110f5be910e2d628333d96e261ad620",
+      "tests/Flac.test.wang": "5d6a37791aa9039b05af5443c6e024bf7a09d888d47ada64210c0b740cd3c5c7",
+      "tests/FlacEncode24.test.wang": "60511b6e793df24e7399fc0fe2e978f2943101dce547ab158688f4e89805574f",
+      "tests/FlacLpc.test.wang": "146ee48714708a35d76c2ecd75357191d0ce8685575001826e82f867fe26cecd",
+      "tests/FlacPublic.test.wang": "f21ef682d8ae9982cf423a760255365fcd6316f74be6cb1453c379561d5f7486",
+      "tests/FlacRice.test.wang": "df6cd9033dbba5d72e4a798d279ffa84e2cd679b85520cbe462061155a994444",
+      "tests/FlacRiceEncode.test.wang": "875e2fcc821154cbd9befa501d1c922a74da5f89ffc1791b5e5a106e59510936",
+      "tests/FlacRiceStream.test.wang": "82526622442ce08fe50274eda917b6c99482e988e3fe030d9162eacf4dc4a95f",
+      "tests/FlacSequential.test.wang": "dc3ad90cf3665a799b66714965d78867d7d0ac93e5c56adc31ace76c1e09cd6b",
+      "tests/FlacSequentialReader.test.wang": "3440c274cd60126d413ea318fc924d3e89dd0e15d4520ce30bd26419938fab71",
+      "tests/FlacWide.test.wang": "8a0f0886aa39a378a548a1084e568e69fa509ff41326217e75c8de455e6b4aea",
+      "tests/G711.test.wang": "f9cd19570b8805af913d8303cf64164249f7b1b59b9d007def7533830b1bfddc",
+      "tests/ImaEncode.test.wang": "fbc06f30fd6e13bbbd7db8b06b82f5d462e183fffa6f9d92a5bf76a9cde14d2b",
+      "tests/ImaReader.test.wang": "68c975515989cdb1cddb93c701b5829f61e6ffd2b2478c597fd31fd27b44d56d",
+      "tests/ImaStream.test.wang": "0711c409b02312d829713f5a80a62eb57a23ee31c6d5d01b3d6853d04bdb70d9",
+      "tests/Ogg.test.wang": "48036e66aa28d1ab2ef586d85247c00ba568132bfae31ba0d3b3d6e43f463922",
+      "tests/OggIncrementalMux.test.wang": "e557fb1de282baca49241eb65dcdbca8e82895e0de126c40f5ab602922eb2d93",
+      "tests/OggMux.test.wang": "c90aa14cb599ee30e4f3164f48a5775c99b5a412e43fc41e1a8f6111262fcf11",
+      "tests/OggPublic.test.wang": "0ff8ba56cf189ab8a624e37ec250841e1e17c13c1df1de48cd6baeaae11222f2",
+      "tests/OggStream.test.wang": "79a2d36adf905f19ad747b25a8591ebcbdc5b0ad7c9ddff0820de63e9df8266e",
+      "tests/OpusEntropy.test.wang": "1ff5753cd9443b8c224d7397871bc49977c6408482b3bce3e5e5205021b6731b",
+      "tests/OpusEntropyPublic.test.wang": "b72c011df33c35657114ecc7a468a018a8241e5abd3eaf1aaa792e0bda3f0602",
+      "tests/OpusPvq.test.wang": "178552fcb2b622644c9153ee35c50d4ef9b26678690c2ba2a4dd8d5d64044107",
+      "tests/OpusPvqPublic.test.wang": "3292c8e2dfb8bb5ebbb0a3f82ed8c832c6377a73e76852904dbf198e5c999690",
+      "tests/Pcm16Raw.test.wang": "9049ac2c5955cb74d066f2da1ef04536410da7115b13f3ad9b01e39f41c189dd",
+      "tests/PcmConvert.test.wang": "be856df2c6536b43b2db78c4a235eb26ea5a8b7b4e209e5b4bb98df8b60eeb50",
+      "tests/PcmPublic.test.wang": "4700d0e71c132b8b59100ca8587de833b24b94d01599eb96868cca935ec30ca0",
+      "tests/SilkFrameReference.test.wang": "3e29a1713b35ecf2d0e85eed119487e1fddcfde1d915c23853acca3e6f7eff81",
+      "tests/SilkFrameReferencePublic.test.wang": "00d719c86e4c12fcedd06d4d845d17c659b0e86657492253c9575acf41269cb6",
+      "tests/SilkFrameType.test.wang": "66938f53acdc39a6c90221d0bc0de0892140ebaa1598408984dfe9f321667541",
+      "tests/SilkFrameTypePublic.test.wang": "174ff552f0ff564e44158416126c836a89bea53778e1b613495094c0f30fd30e",
+      "tests/SilkGain.test.wang": "31e41eb8cd907b82681dcfcc46cdfa08547fb456562712bddec422562065ff8c",
+      "tests/SilkGainPublic.test.wang": "deca520cad200f60eb79ad97500cb0d1897b7fca79a5a7a2c7cec087e9449a57",
+      "tests/SilkLsfIndex.test.wang": "32c7f33d08c69b33b674a9623519065cb15ae77a3c5938c9d4449b0ce8e8fa10",
+      "tests/SilkLsfIndexPublic.test.wang": "f427d8480a7919a769adbb20b8136ddb8f6c519c392525268afc85f3e63203ee",
+      "tests/SilkLsfInterpolation.test.wang": "a552811e56e9dc3ac400c8506f6fbc45ebe5c0fb0f51a50809d1e026ff471b3a",
+      "tests/SilkLsfInterpolationPublic.test.wang": "ed23bf1c135459179c79050008d4d310d92454a167279beaa6d87d33683616e6",
+      "tests/SilkLsfLpc.test.wang": "9b9460958c66ff752bea2ed1aeb38def2ad068907be022161f296ed19daa1d49",
+      "tests/SilkLsfLpcPublic.test.wang": "4b99a04dccecbb6b1075ca15a53c052074223d8c87aa0b0ad9802ea69bfc2fe9",
+      "tests/SilkLsfResidual.test.wang": "485f1abfc2dd7162eec9212be769258d6155d3d02213327af78849baf8e88884",
+      "tests/SilkLsfResidualPublic.test.wang": "88d17902eae2908275e0b10e7983763c4b1bd3fd6f6881f76417eab71a77f42d",
+      "tests/SilkLtp.test.wang": "fabca643acf7cf1875c895f72636bad2b059518c7fcfa1d68722796dca03aeea",
+      "tests/SilkLtpPublic.test.wang": "12e6bd2b60ade5e842676fa7ace3a8013afdd351941bbe3c3f58a05edc0b0f37",
+      "tests/SilkMonoPacket.test.wang": "dee5329a1101d4b9ded30327bd3b0f828baea9fdd23e8b63dcababb83755c680",
+      "tests/SilkMonoPacketPublic.test.wang": "661bf0fc9541d2c6c265d2dd7043fae5c69950f15941d42dfa448c2db856ec66",
+      "tests/SilkMonoVoicedPacket.test.wang": "52c6cc0fb07dd8e688eeb4b6bb592b8f2688eb5dd56853d469ea97b6553fb00a",
+      "tests/SilkMonoVoicedPacketPublic.test.wang": "187fc88b5fd3bbda45a01f3e81c85bcb582ba205793371298152ebea46dddb00",
+      "tests/SilkPitch.test.wang": "dab7c8a7f8f9a45df34f8856e7909f15d0cdc430f613f683415a5ee9d15fc904",
+      "tests/SilkPitchPublic.test.wang": "50ffaf6f57adec05e08183ac4680aab415ad292d0bb6dc7388882c0b8df79806",
+      "tests/SilkPlayback48k.test.wang": "8540c459bc4788b981fa15dc96f822aedb9ce94f1536537b255fb2094d0403de",
+      "tests/SilkPlayback48kPublic.test.wang": "5291dbf8560083cd286a16bac5a0874a5e8b479a860c87d2396df79ea9698a55",
+      "tests/SilkPulse.test.wang": "a0005a8ffcf5096f126b614454cefadc5e1ae20c477df69d7d23c713d75b248d",
+      "tests/SilkPulsePublic.test.wang": "036cea03b871f5bb7aef82f1d091e602df2f055e6b56913db5f37542bbd7784f",
+      "tests/SilkQ23.test.wang": "e544a5d278c07804fc920aff45512dd741750abf1f111ba0e9c1ec75dd76e276",
+      "tests/SilkQ23Public.test.wang": "0cdeeb3e46f716157da210d95c44d8c9153178f9836350229053eeca6d526253",
+      "tests/SilkShell.test.wang": "fd3e2ba97c53a2938e892d4ff0cee222c9a3fdad6cb67ce0c00bfc2d91d445cb",
+      "tests/SilkShellPublic.test.wang": "42ba424928baf84a2943066c34283220ef9808678c3daddb78ec06dfde42f656",
+      "tests/SilkSign.test.wang": "f1176f48163b78f0e5ee2708411378ca4d8be3894754d6ecdf6097e119d50ca9",
+      "tests/SilkSignPublic.test.wang": "d7841bdfbdd187435eda68fff2210e911a8e72ffe4b0ace687a4b2af7791c44b",
+      "tests/SilkUnvoiced.test.wang": "386c0baf81a78e60ee02d2326d0ab69d2b11bf0a390f40c2369513c4ab98aa48",
+      "tests/SilkUnvoicedPublic.test.wang": "9a705d6818636ce4a0591b329f9b6371b3e38f7ae2b2fdf93c11a42bedca3f24",
+      "tests/SilkUpsample.test.wang": "1857794ec6ca76b74df54b751f68d288efb7487565be740090b3e7f767fd0d92",
+      "tests/SilkUpsamplePublic.test.wang": "5979ba4974e47f163a6e12e3f437e5e0d0fb187f2cb11b5213e3178455f2eda5",
+      "tests/SilkVoicedResidual.test.wang": "5c0ea58666cd7e09ad667cccf6c1c04859b64319f2a681b40409a34797e8324b",
+      "tests/SilkVoicedResidualPublic.test.wang": "3d6cf1c86df28207cce36885332fc25f2b06e66a4937dae9adfd8d0b3185bed7",
+      "tests/VoicePublic.test.wang": "e81d9a3a3725cec78b6ba391928c610334e68c826f2e4823c0857943641af016",
+      "tests/WavAdpcm.test.wang": "74ec8268e1fb39283a284313c2e9c330a1a459cf59101924a2063ab27306a859",
+      "tests/WavPcm.test.wang": "a468a97df282a91e760c3f21cd28fc54b85719a9b01fe4b5d9ca8267fa82eb21",
+      "tests/WavPcm16Reader.test.wang": "ff7c94df8913fc11afe824d249feaae11180ed52a1f549a00092336c9ce20f5c",
+      "tests/WavPcm16Writer.test.wang": "6a11e6a4ad9af2f5a469fac72d6568de7ad802de9d7c96b1e2ef7f078dc45b9d",
+      "tests/WavPcm16WriterPublic.test.wang": "6531ca693dd67296c3b401da3551796d4d923ed242170579eeea9cc00792109e",
+      "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+      "wang.lock": "94fe4c30a81dac6bc4d8e22e3858f6cc3855a55abf1149d4724d519a9eeb36c3",
+      "wang.toml": "bc4af6c84576fb4ddf2a82f2be8905937bce57ff8ddcdb9075c4b5a9f22b473b"
+    },
+    "strict": {
+      "diagnostics": [],
+      "format": "wang-check/1",
+      "functions": 647,
+      "modules": 32,
+      "ok": true,
+      "ownership": "strict"
+    },
+    "totals": {
+      "native": 17,
+      "source": 17,
+      "wbc": 17
+    }
+  },
+  "package_sha256": "875d030d19ccd9b846a0ac83580ee3694c9970a1ad64bbfe79a354eb47fb9f0c",
+  "reference_sha256": "f85258c7adf405ddd0ea26c81acb4addea11d8e094f8f044e5721210f09249c6",
+  "scope": "Known-total canonical60 IMA ADPCM RIFF supplied block reader, no file/device/quality",
+  "standalone": {
+    "compiler_sha256": "da1e03b7ec26f5a51114ba8cb23aaad987791f16a361fcdc2c4cd2a0422f9f9b",
+    "manifest_sha256": "e5bb1af3c131fc9f4173cd614bc96c48eefb7b67fa69b865d33c4de8a6cdd61d",
+    "records": [
+      {
+        "exit": 0,
+        "label": "reference",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "f85258c7adf405ddd0ea26c81acb4addea11d8e094f8f044e5721210f09249c6"
+      },
+      {
+        "exit": 0,
+        "label": "strict",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "0e8829533a30abda17ce579d734f82f59e4e3a214e2eda5d416f4cd7b1ad7259"
+      },
+      {
+        "exit": 0,
+        "label": "source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "a0dd70cab3f98ebf948ba7c3a869ccc738de3ba1d64c40cd1158e8ef47bb39ea"
+      },
+      {
+        "exit": 0,
+        "label": "wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "59ddba109ce4e4ca206a1821175d3d19e4b8f0416d70cb7e3bd340e28c8f64aa"
+      },
+      {
+        "exit": 0,
+        "label": "native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "59d0ea5ae75165fdf573f044afaee6b4003b1dab3ac010ab3ed773d125da55f4"
+      }
+    ],
+    "scope": "Known-total canonical IMA ADPCM RIFF reader, sole shared block decoder and validated complete span, exact prior synthetic Q31 and virtual header only; synthetic only no file/device/full encoder",
+    "source": {
+      "scripts/ImaEncodeReference.py": "a51f9d37395407e5eca64c3d5584173a52c29bc9762d4074344fe8016e0f5729",
+      "scripts/ImaStreamReference.py": "8650db338c16718c31a5ed9a4dccf75d4c28d4afe5c858dfc441a5e1c01d2f77",
+      "src/WavAdpcm.wang": "a806ad0c1023247997a099a01e24911a919f113a6811c920a6ad3a0f782658a0",
+      "tests/ImaReader.test.wang": "eb29f086f8a0c9852e46bbe44bcb685a96f912648619a774d4c1e873e4ce7e98"
+    },
+    "strict": {
+      "diagnostics": [],
+      "format": "wang-check/1",
+      "functions": 96,
+      "modules": 2,
+      "ok": true,
+      "ownership": "strict"
+    },
+    "totals": {
+      "native": 5,
+      "source": 5,
+      "wbc": 5
+    }
+  },
+  "standalone_sha256": "2d2db5c0c6a81fd4cf893fd044d134d2faded36d7a85ba74132f531f78ac6295"
+}

@@ -279,3 +279,6 @@ v0.18 后开发：显式 `NewImaAdpcmWavWriter(rate,channels,blockAlign,declared
 ## v0.19.0 精确聚合验收（源代码发布候选）
 
 已知总帧数经典 RIFF IMA ADPCM，显式头/块租约与完整 ACK，复用唯一旧预测器/步长/量化/块编码，末块复制及 fact 裁剪、旧字节与有损 Q31 样本结果不变；旧批量每块增加有界分配复制。虚拟 uint32 fact/RIFF 边界仅头，不 ACK 或大数据传输。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict629/32 零诊断，78 文件186×3=558，108源/测试及 manifest/toolchain/lock 不变。聚合 `97134a874f3b6872b95b08b7bd9685b06aefe67b71ae95d303cc2ebb6e0447fb`，独立精确 tag 安装另验；v0.18 不变。无 RF64、未知总数、文件/设备、通用 codec 或质量承诺。
+
+
+v0.19 后开发：显式 `InspectKnownImaAdpcmWavHeader` 与 `NewImaAdpcmWavReader`，仅接受匹配既有 writer 的精确 canonical60 RIFF；共享几何/头重建、检查 uint32 fact/data/RIFF。调用者每次提供完整存储块≤65535B，校验每个声道 index/reserved 和全部 nibble（含末块逻辑裁剪），独立 Q31≤524280B，仅声明逻辑帧。精确 epoch/offset/余量/cap 预检，完整成功后提交进度（reader 不 ACK）；结束精确帧数/偏移，取消终止。旧 whole RIFF 解析保持，复用唯一块解码增加有界单块工作区与复制，旧有损 Q31 与 writer 字节不变。虚拟最大头无读入/进度；微型非音乐 mono/stereo/fractional、坏头及边界拒绝，官方 Wang1.0.11 Mac ARM64 CWANG=0 standalone5×3/affected17×3 实测通过。无 RF64、未知长度、通用解码/seek、文件设备、音质/性能声明。收据 `scripts/ImaReaderReceipt.json`，v0.19 不变。

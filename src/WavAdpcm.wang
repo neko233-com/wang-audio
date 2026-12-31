@@ -31,30 +31,41 @@ fn geometry(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->Geometry{
     if(frames<=maxFrames-samples as int64||frames>maxFrames||frames>67108864/(channels*4) as int64||frames>maxOutputBytes as int64/(channels*4) as int64){return noGeometry();}
     return new Geometry{Ok:true,Channels:channels,Rate:rate,Align:align,Samples:samples,Offset:dataOffset,Size:dataSize,Frames:frames as int32};
 }
-// Every full block is validated including logically trimmed final padding.
-// No data is returned before all headers/ranges/nibbles have been consumed.
+// Shared detached block decoder; all stored nibbles are consumed even when
+// the final logical rows are shorter. No partial block output on refusal.
+fn DecodeImaBlock(raw:bytes,begin:int32,align:int32,channels:int32,rows:int32,table:bytes)->bytes{
+    if(channels<1||channels>2||align<8*channels||align>65535||(align-4*channels)%(4*channels)!=0||begin<0||begin>raw.Len()-align||table.Len()!=178){return Bytes.New(0);}
+    const groups=(align-4*channels)/(4*channels);const samples=1+groups*8;
+    if(samples>65535||rows<1||rows>samples){return Bytes.New(0);}
+    const out=Bytes.New(rows*channels*4);
+    for ch in 0..channels{
+        const h=begin+ch*4;var value=Binary.read_signed_le(raw,h,2) as int32;var index=raw[h+2] as int32;if(index>88||raw[h+3] as int32!=0){return Bytes.New(0);}
+        Binary.write_signed_le(out,ch*4,4,(value as int64)*65536);
+        var i:int32=1;
+        for group in 0..groups{
+            const base=begin+4*channels+group*4*channels+ch*4;
+            for j in 0..4{
+                const octet=raw[base+j] as int32;
+                for half in 0..2{
+                    var code=octet%16;if(half==1){code=octet/16;}
+                    const step=Binary.read_le(table,index*2,2) as int32;value=predict(value,step,code);index+=adjust(code);if(index<0){index=0;}if(index>88){index=88;}
+                    if(i<rows){Binary.write_signed_le(out,(i*channels+ch)*4,4,(value as int64)*65536);}i+=1;
+                }
+            }
+        }
+        if(i!=samples){return Bytes.New(0);}
+    }
+    return out;
+}
+// Old whole decoder still uses its broad existing bounded RIFF geometry.
+// One extra bounded block workspace/copy; no retained block list.
 pub fn DecodeImaAdpcmWavQ31(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->ImaResult{
     const g=geometry(raw,maxInputBytes,maxOutputBytes);if(!g.Ok){return bad();}
     const table=steps();if(table.Len()!=178){return bad();}const out=Bytes.New(g.Frames*g.Channels*4);const blocks=g.Size/g.Align;
     for block in 0..blocks{
-        const begin=g.Offset+block*g.Align;const dest=block*g.Samples;
-        for ch in 0..g.Channels{
-            const h=begin+ch*4;var value=Binary.read_signed_le(raw,h,2) as int32;var index=raw[h+2] as int32;if(index>88||raw[h+3] as int32!=0){return bad();}
-            if(dest<g.Frames){Binary.write_signed_le(out,(dest*g.Channels+ch)*4,4,(value as int64)*65536);}
-            var i:int32=1;const groups=(g.Align-4*g.Channels)/(4*g.Channels);
-            for group in 0..groups{
-                const base=begin+4*g.Channels+group*4*g.Channels+ch*4;
-                for j in 0..4{
-                    const octet=raw[base+j] as int32;
-                    for half in 0..2{
-                        var code=octet%16;if(half==1){code=octet/16;}
-                        const step=Binary.read_le(table,index*2,2) as int32;value=predict(value,step,code);index+=adjust(code);if(index<0){index=0;}if(index>88){index=88;}
-                        if(dest+i<g.Frames){Binary.write_signed_le(out,((dest+i)*g.Channels+ch)*4,4,(value as int64)*65536);}i+=1;
-                    }
-                }
-            }
-            if(i!=g.Samples){return bad();}
-        }
+        const begin=g.Offset+block*g.Align;const dest=block*g.Samples;var rows=g.Samples;if(rows>g.Frames-dest){rows=g.Frames-dest;}
+        const decoded=DecodeImaBlock(raw,begin,g.Align,g.Channels,rows,table);
+        if(decoded.Len()!=rows*g.Channels*4||!Binary.copy(out,dest*g.Channels*4,decoded,0,decoded.Len())){return bad();}
     }
     return new ImaResult{Ok:true,Data:out,Frames:g.Frames,Channels:g.Channels,SampleRate:g.Rate};
 }
@@ -169,20 +180,66 @@ pub class ImaAdpcmWavWriter{
         if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.pendingBytes=0;self.pendingFrames=0;return true;
     }
 }
+// Shared canonical known-total writer/reader scalar geometry.
+fn KnownImaBlockSamples(rate:int32,channels:int32,blockAlign:int32)->int32{
+    if(channels<1||channels>2||rate<8000||rate>192000||blockAlign<8*channels||blockAlign>65535||(blockAlign-4*channels)%(4*channels)!=0){return 0;}
+    const p=1+(blockAlign-4*channels)/(4*channels)*8;if(p>65535){return 0;}return p;
+}
+fn KnownImaDataBytes(per:int32,align:int32,frames:int64)->int64{
+    if(per<1||align<1||frames<1||frames>4294967295){return 0;}
+    const blocks=1+(frames-1)/(per as int64);const size=blocks*(align as int64);if(size>4294967243){return 0;}return size;
+}
 // Classic RIFF only. All logical fact/data/RIFF extents preflight in signed64.
 pub fn NewImaAdpcmWavWriter(rate:int32,channels:int32,blockAlign:int32,declaredFrames:int64,epoch:int64)->ImaAdpcmWavWriter{
-    var valid=channels>=1&&channels<=2&&rate>=8000&&rate<=192000&&blockAlign>=8*channels&&blockAlign<=65535&&declaredFrames>=1&&declaredFrames<=4294967295&&epoch>0;
-    var per:int32=0;var data:int64=0;
-    if(valid){
-        if((blockAlign-4*channels)%(4*channels)!=0){valid=false;}else{
-            const p=1+(blockAlign-4*channels)/(4*channels)*8;
-            if(p>65535){valid=false;}else{
-                const blocks=1+(declaredFrames-1)/(p as int64);const size=blocks*(blockAlign as int64);
-                if(size>4294967243){valid=false;}else{per=p;data=size;}
-            }
-        }
-    }
-    var n:int64=0;var e:int64=0;var t:int64=0;var align:int32=0;
-    if(valid){n=declaredFrames;e=epoch;t=1;align=blockAlign;}
+    const p=KnownImaBlockSamples(rate,channels,blockAlign);const size=KnownImaDataBytes(p,blockAlign,declaredFrames);
+    const valid=p>0&&size>0&&epoch>0;
+    var per:int32=0;var data:int64=0;var n:int64=0;var e:int64=0;var t:int64=0;var align:int32=0;
+    if(valid){per=p;data=size;n=declaredFrames;e=epoch;t=1;align=blockAlign;}
     return new ImaAdpcmWavWriter{rate:rate,channels:channels,align:align,perBlock:per,declared:n,dataBytes:data,epoch:e,token:t,offset:0,frames:0,active:valid,done:false,headerAcked:false,pendingBytes:0,pendingFrames:0};
+}
+pub class ImaKnownHeader{Ok:bool;SampleRate:int32;Channels:int32;BlockAlign:int32;SamplesPerBlock:int32;Frames:int64;DataBytes:int64;}
+fn BadImaKnownHeader()->ImaKnownHeader{return new ImaKnownHeader{Ok:false,SampleRate:0,Channels:0,BlockAlign:0,SamplesPerBlock:0,Frames:0,DataBytes:0};}
+// Exact canonical60 matching the known-total writer, not a general WAV parser.
+pub fn InspectKnownImaAdpcmWavHeader(raw:bytes)->ImaKnownHeader{
+    if(raw.Len()!=60){return BadImaKnownHeader();}
+    const rate=Binary.read_le(raw,24,4);if(rate<8000||rate>192000){return BadImaKnownHeader();}
+    const channels=Binary.read_le(raw,22,2) as int32;const align=Binary.read_le(raw,32,2) as int32;
+    const frames=Binary.read_le(raw,48,4);const per=KnownImaBlockSamples(rate as int32,channels,align);const size=KnownImaDataBytes(per,align,frames);
+    if(per==0||size==0||Binary.read_le(raw,56,4)!=size){return BadImaKnownHeader();}
+    const canonical=MakeImaHeader(rate as int32,channels,align,per,frames,size);if(canonical.Len()!=60){return BadImaKnownHeader();}
+    for i in 0..60{if(raw[i]!=canonical[i]){return BadImaKnownHeader();}}
+    return new ImaKnownHeader{Ok:true,SampleRate:rate as int32,Channels:channels,BlockAlign:align,SamplesPerBlock:per,Frames:frames,DataBytes:size};
+}
+pub class ImaReadReceipt{Ok:bool;Error:string;Epoch:int64;Offset:int64;FirstFrame:int64;Frames:int32;Data:bytes;}
+fn BadImaRead(e:string)->ImaReadReceipt{return new ImaReadReceipt{Ok:false,Error:e,Epoch:0,Offset:0,FirstFrame:0,Frames:0,Data:Bytes.New(0)};}
+pub class ImaAdpcmWavReader{
+    private channels:int32;private align:int32;private perBlock:int32;private declared:int64;private dataBytes:int64;private epoch:int64;
+    private offset:int64;private frames:int64;private active:bool;private done:bool;
+    pub fn Ready()->bool{return self.active;}
+    pub fn Finished()->bool{return self.done;}
+    pub fn Epoch()->int64{return self.epoch;}
+    pub fn DeclaredFrames()->int64{return self.declared;}
+    pub fn AcceptedFrames()->int64{return self.frames;}
+    pub fn NextOffset()->int64{return self.offset;}
+    pub fn ReadBlock(epoch:int64,offset:int64,data:bytes,maxOutputBytes:int32)->ImaReadReceipt{
+        if(!self.active||epoch!=self.epoch||offset!=self.offset||self.frames>=self.declared){return BadImaRead("State");}
+        var rows=self.perBlock;const left=self.declared-self.frames;if(left<rows as int64){rows=left as int32;}
+        if(data.Len()!=self.align||self.offset-60>self.dataBytes-self.align as int64){return BadImaRead("BlockExtent");}
+        const expected=rows*self.channels*4;if(maxOutputBytes<expected){return BadImaRead("OutputLimit");}
+        const table=steps();const out=DecodeImaBlock(data,0,self.align,self.channels,rows,table);
+        if(out.Len()!=expected){return BadImaRead("BlockIntegrity");}
+        const result=new ImaReadReceipt{Ok:true,Error:"",Epoch:epoch,Offset:offset,FirstFrame:self.frames,Frames:rows,Data:out};
+        self.offset+=self.align as int64;self.frames+=rows as int64;return result;
+    }
+    pub fn Finish(epoch:int64)->bool{
+        if(!self.active||epoch!=self.epoch||self.frames!=self.declared||self.offset!=60+self.dataBytes){return false;}
+        self.active=false;self.done=true;return true;
+    }
+    pub fn Cancel(epoch:int64)->bool{if(!self.active||epoch!=self.epoch){return false;}self.active=false;return true;}
+}
+pub fn NewImaAdpcmWavReader(header:bytes,epoch:int64)->ImaAdpcmWavReader{
+    const m=InspectKnownImaAdpcmWavHeader(header);const valid=m.Ok&&epoch>0;
+    var n:int64=0;var e:int64=0;var off:int64=0;var bytesN:int64=0;var per:int32=0;var align:int32=0;
+    if(valid){n=m.Frames;e=epoch;off=60;bytesN=m.DataBytes;per=m.SamplesPerBlock;align=m.BlockAlign;}
+    return new ImaAdpcmWavReader{channels:m.Channels,align:align,perBlock:per,declared:n,dataBytes:bytesN,epoch:e,offset:off,frames:0,active:valid,done:false};
 }

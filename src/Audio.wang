@@ -360,3 +360,7 @@ pub fn NewFlac16RiceSequentialWriter(rate:int32,channels:int32,declaredFrames:in
 
 // Known-total classic IMA ADPCM RIFF header/block leases.
 pub fn NewImaAdpcmWavWriter(rate:int32,channels:int32,blockAlign:int32,declaredFrames:int64,epoch:int64)->ImaCodec.ImaAdpcmWavWriter{return ImaCodec.NewImaAdpcmWavWriter(rate,channels,blockAlign,declaredFrames,epoch);}
+
+// Exact canonical known-total IMA header and supplied block reader.
+pub fn InspectKnownImaAdpcmWavHeader(raw:bytes)->ImaCodec.ImaKnownHeader{return ImaCodec.InspectKnownImaAdpcmWavHeader(raw);}
+pub fn NewImaAdpcmWavReader(header:bytes,epoch:int64)->ImaCodec.ImaAdpcmWavReader{return ImaCodec.NewImaAdpcmWavReader(header,epoch);}
