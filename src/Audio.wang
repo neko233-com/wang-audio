@@ -309,6 +309,7 @@ pub fn NewOggPageAssembler()->OggCodec.OggPageAssembler{return OggCodec.NewOggPa
 pub fn NewOggIncrementalDemux(maxInputBytes:int32,maxPages:int32,maxPackets:int32,maxPacketBytes:int32,maxPayloadBytes:int32)->OggCodec.OggIncrementalDemux{return OggCodec.NewOggIncrementalDemux(maxInputBytes,maxPages,maxPackets,maxPacketBytes,maxPayloadBytes);}
 
 pub fn DecodeFlac24(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlac24(data,maxInputBytes,maxDecodedBytes);}
+pub fn DecodeFlacMultichannelQ31(data:bytes,bits:int32,maxInputBytes:int32,maxDecodedBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlacMultichannelQ31(data,bits,maxInputBytes,maxDecodedBytes);}
 pub fn DecodeFlac24Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32)->FlacCodec.FlacBuffer{return FlacCodec.DecodeFlac24Window(data,firstFrame,frameCount,maxInputBytes,maxDecodedBytes,maxWindowBytes);}
 
 pub fn ConvertQ31Channels(samples:bytes,inputChannels:int32,outputChannels:int32,rate:int32,maxOutputBytes:int32)->PcmCodec.PcmResult{return PcmCodec.ConvertQ31Channels(samples,inputChannels,outputChannels,rate,maxOutputBytes);}

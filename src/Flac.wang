@@ -166,7 +166,7 @@ class FlacMetadata {
     Ok:bool;At:int32;Block:int32;MinBlock:int32;Channels:int32;Rate:int32;Frames:int32;MinFrame:int32;MaxFrame:int32;DigestPresent:bool;
 }
 fn badMeta()->FlacMetadata{return new FlacMetadata{Ok:false,At:0,Block:0,MinBlock:0,Channels:0,Rate:0,Frames:0,MinFrame:0,MaxFrame:0,DigestPresent:false};}
-fn metadata(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int32)->FlacMetadata{
+fn metadata(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int32,multichannel:bool)->FlacMetadata{
     const n=data.Len();if(n<42||n>maxInputBytes||n>67108864||maxDecodedBytes<0||Binary.read_be(data,0,4)!=0x664c6143){return badMeta();}
     const initial=data[4] as int32;
     if(initial%128!=0||Binary.read_be(data,5,3)!=34){return badMeta();}
@@ -176,7 +176,7 @@ fn metadata(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int3
     const hi=Binary.read_be(data,18,4);const lo=Binary.read_be(data,22,4);
     const rate=(hi/4096) as int32;const channels=(hi/512%8+1) as int32;const bits=hi/16%32+1;
     const count=hi%16*4294967296+lo;
-    if(channels>2||rate<8000||rate>192000||bits!=sampleBits as int64||count<1||count>67108864/(channels*4) as int64||count>maxDecodedBytes as int64/(channels*4) as int64){return badMeta();}
+    if((multichannel&&(channels<3||channels>8))||(!multichannel&&channels>2)||rate<8000||rate>192000||bits!=sampleBits as int64||count<1||count>67108864/(channels*4) as int64||count>maxDecodedBytes as int64/(channels*4) as int64){return badMeta();}
     var known:bool=false;for i in 26..42{if(data[i] as int32!=0){known=true;}}
     var pos:int32=42;var last=initial>=128;var blocks:int32=1;
     while(!last){
@@ -205,8 +205,8 @@ class FlacFrameResult{Ok:bool;End:int32;Data:bytes;}
 fn badFrame()->FlacFrameResult{return new FlacFrameResult{Ok:false,End:0,Data:Bytes.New(0)};}
 // Sole owning decoded-frame workspace. All callers validate header/block
 // before entry. Old batch copies one bounded frame; sequential returns it.
-fn decodeFrame(data:bytes,begin:int32,h:FlacHeader,channels:int32,sampleBits:int32)->FlacFrameResult{
-    if(!h.Ok||h.Block<1||h.Block>65535||channels<1||channels>2||(sampleBits!=16&&sampleBits!=24)){return badFrame();}
+fn decodeFrame(data:bytes,begin:int32,h:FlacHeader,channels:int32,sampleBits:int32,multichannel:bool)->FlacFrameResult{
+    if(!h.Ok||h.Block<1||h.Block>65535||channels<1||(multichannel&&(channels<3||channels>8||h.Assignment!=channels-1))||(!multichannel&&channels>2)||(sampleBits!=16&&sampleBits!=24)){return badFrame();}
     const out=Bytes.New(h.Block*channels*4);const coefficients=Bytes.New(128);
     const sampleBound=power2(sampleBits-1);const scale=power2(32-sampleBits);var pos=h.At;
         const reader=new FlacBits.BitCursor{Position:pos*8,Ok:true};
@@ -266,6 +266,15 @@ fn decodeFrame(data:bytes,begin:int32,h:FlacHeader,channels:int32,sampleBits:int
         // The private frame workspace currently holds signed sample words. The
         // side channel can have one extra bit; reconstruct and range-check PCM
         // before exact scaling to Q31 interleaved output.
+        if(multichannel){
+            // Channel assignments 2..7 contain independent coded channels in
+            // their original order. Do not infer a speaker layout from tags.
+            for i in 0..h.Block*channels{
+                const at=i*4;const value=Binary.read_signed_le(out,at,4);
+                if(value< -sampleBound||value>=sampleBound){return badFrame();}
+                Binary.write_signed_le(out,at,4,value*scale);
+            }
+        }else{
         for i in 0..h.Block{
             const at=i*channels*4;var left=Binary.read_signed_le(out,at,4);var right:int64=0;
             if(channels==2){
@@ -277,10 +286,11 @@ fn decodeFrame(data:bytes,begin:int32,h:FlacHeader,channels:int32,sampleBits:int
             if(left< -sampleBound||left>=sampleBound||right< -sampleBound||right>=sampleBound){return badFrame();}
             Binary.write_signed_le(out,at,4,left*scale);if(channels==2){Binary.write_signed_le(out,at+4,4,right*scale);}
         }
+        }
     return new FlacFrameResult{Ok:true,End:pos,Data:out};
 }
-fn decodeFlac(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int32)->FlacBuffer{
-    const m=metadata(data,maxInputBytes,maxDecodedBytes,sampleBits);if(!m.Ok){return rejected();}
+fn decodeFlac(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int32,multichannel:bool)->FlacBuffer{
+    const m=metadata(data,maxInputBytes,maxDecodedBytes,sampleBits,multichannel);if(!m.Ok){return rejected();}
     const out=Bytes.New(m.Frames*m.Channels*4);// This strict profile requires distinct STREAMINFO min/max for variable strategy (RFC 9639 §8.2).
     const variable=m.MinBlock!=m.Block;
     var pos=m.At;var start:int32=0;var frame:int32=0;var actualMin:int32=data.Len();var actualMax:int32=0;
@@ -288,7 +298,7 @@ fn decodeFlac(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:in
         const begin=pos;var number=frame;if(variable){number=start;}const h=parseHeader(data,pos,number,m.Channels,m.Rate,sampleBits,variable);if(!h.Ok){return rejected();}
         var expected=m.Frames-start;if(expected>m.Block){expected=m.Block;}
         if(variable){if(h.Block>expected||(h.Block<m.MinBlock&&h.Block!=m.Frames-start)){return rejected();}}else if(h.Block!=expected){return rejected();}
-        const decoded=decodeFrame(data,begin,h,m.Channels,sampleBits);if(!decoded.Ok||decoded.Data.Len()!=h.Block*m.Channels*4||!Binary.copy(out,start*m.Channels*4,decoded.Data,0,decoded.Data.Len())){return rejected();}pos=decoded.End;
+        const decoded=decodeFrame(data,begin,h,m.Channels,sampleBits,multichannel);if(!decoded.Ok||decoded.Data.Len()!=h.Block*m.Channels*4||!Binary.copy(out,start*m.Channels*4,decoded.Data,0,decoded.Data.Len())){return rejected();}pos=decoded.End;
         const size=pos-begin;if(size<actualMin){actualMin=size;}if(size>actualMax){actualMax=size;}
         start+=h.Block;frame+=1;
     }
@@ -305,17 +315,24 @@ fn decodeFlac(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:in
 // of constant-memory/random-file seeking before the streaming decoder exists.
 fn decodeFlacWindow(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32,sampleBits:int32)->FlacBuffer{
     if(firstFrame<0||frameCount<0||maxWindowBytes<0){return rejected();}
-    const m=metadata(data,maxInputBytes,maxDecodedBytes,sampleBits);
+    const m=metadata(data,maxInputBytes,maxDecodedBytes,sampleBits,false);
     if(!m.Ok||firstFrame>m.Frames||frameCount>m.Frames-firstFrame){return rejected();}
     const row=m.Channels*4;const size=frameCount*row;
     if(size>maxWindowBytes){return rejected();}
-    const decoded=decodeFlac(data,maxInputBytes,maxDecodedBytes,sampleBits);if(!decoded.Ok){return rejected();}
+    const decoded=decodeFlac(data,maxInputBytes,maxDecodedBytes,sampleBits,false);if(!decoded.Ok){return rejected();}
     const result=decoded.Data.Slice(firstFrame*row,firstFrame*row+size);
     return new FlacBuffer{Md5Present:decoded.Md5Present,Md5Verified:decoded.Md5Verified,Ok:true,Data:result,Channels:m.Channels,SampleRate:m.Rate,Frames:frameCount};
 }
 
-pub fn DecodeFlac16(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacBuffer{return decodeFlac(data,maxInputBytes,maxDecodedBytes,16);}
-pub fn DecodeFlac24(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacBuffer{return decodeFlac(data,maxInputBytes,maxDecodedBytes,24);}
+pub fn DecodeFlac16(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacBuffer{return decodeFlac(data,maxInputBytes,maxDecodedBytes,16,false);}
+pub fn DecodeFlac24(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32)->FlacBuffer{return decodeFlac(data,maxInputBytes,maxDecodedBytes,24,false);}
+// Explicit 3..8 coded channels, 16/24-bit only. Complete bounded stream and
+// existing CRC/MD5 rules; no speaker mapping, mix, metadata interpretation or
+// general multichannel sequential reader. Same single subframe authority.
+pub fn DecodeFlacMultichannelQ31(data:bytes,bits:int32,maxInputBytes:int32,maxDecodedBytes:int32)->FlacBuffer{
+    if((bits!=16&&bits!=24)||maxInputBytes<1||maxInputBytes>67108864||maxDecodedBytes<1||maxDecodedBytes>67108864){return rejected();}
+    return decodeFlac(data,maxInputBytes,maxDecodedBytes,bits,true);
+}
 pub fn DecodeFlac16Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32)->FlacBuffer{return decodeFlacWindow(data,firstFrame,frameCount,maxInputBytes,maxDecodedBytes,maxWindowBytes,16);}
 pub fn DecodeFlac24Window(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxDecodedBytes:int32,maxWindowBytes:int32)->FlacBuffer{return decodeFlacWindow(data,firstFrame,frameCount,maxInputBytes,maxDecodedBytes,maxWindowBytes,24);}
 
@@ -434,7 +451,7 @@ pub class Flac16SequentialReader{
   const expected=block*self.channels*4;if(maxOutputBytes<expected){return badRead("OutputLimit");}
   if(data.Len()<1||data.Len()>65536){return badRead("InputExtent");}
   const h=parseHeader(data,0,self.frameIndex,self.channels,self.rate,16,false);if(!h.Ok||h.Block!=block){return badRead("FrameHeader");}
-  const decoded=decodeFrame(data,0,h,self.channels,16);if(!decoded.Ok||decoded.End!=data.Len()||decoded.Data.Len()!=expected){return badRead("FrameExtentOrIntegrity");}
+  const decoded=decodeFrame(data,0,h,self.channels,16,false);if(!decoded.Ok||decoded.End!=data.Len()||decoded.Data.Len()!=expected){return badRead("FrameExtentOrIntegrity");}
   const result=new Flac16ReadReceipt{Ok:true,Error:"",Epoch:self.epoch,Offset:self.offset,FirstFrame:self.frames,FrameIndex:self.frameIndex,Frames:block,Data:decoded.Data};
   self.offset+=data.Len() as int64;self.frames+=block as int64;self.frameIndex+=1;return result;
  }

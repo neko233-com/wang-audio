@@ -327,3 +327,6 @@ v0.24 后开发：显式 `DecodeMsAdpcmWavQ31` 仅标准 Microsoft ADPCM WAVE ta
 ## v0.25.0 精确聚合验证（源码发布候选）
 
 显式有界标准七系数 Microsoft ADPCM WAVE tag2 解码，共享旧 IMA RIFF 范围、单/双声道完整块与精确 fact 末块逻辑帧、checked predictor/delta，带符号 Q31。独立原始非音乐向量，外部 PCM16 mono112/stereo64 存储字节精确，短 fact 存储64 vs Wang 逻辑52；无通用相等/自定义系数/编码/文件/设备/Detect变更。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict681/35 零诊断，84 文件232 各 Source/WBC/native（696实测），117 source/test 与 manifest/toolchain/lock 精确未变。聚合 `d85dd0619d2f37d2dbf19f5d2bedc097b305258fc18936965afa2f5402026dcc`；独立精确 tag 安装另验，v0.24 不变。
+
+
+v0.25 后开发：显式 `DecodeFlacMultichannelQ31(data,bits,maxInputBytes,maxDecodedBytes)` 仅3–8编码声道 PCM16/24，沿用有界完整原生 FLAC、8–192k、旧固定/可变 block 与 STREAMINFO 规则、已知正帧数。frame assignment 必须为 channels−1；3–8声道不做 stereo decorrelation。复用旧唯一 frame/header/CRC8/16/subframe（constant/verbatim/fixed0–4、LPC1–32 非负 shift、Rice4/5 partition/escape、wasted bits），已知 MD5 全量验证、全零明确未知。保留原始交错编码声道顺序，不解读 Vorbis comment speaker/channel mask、不 remix/downmix、不承诺当前 mixer 或设备。输出≤64MiB 与调用方 cap，单帧私有工作区≤2,097,120 字节额外一次有界复制，无部分暴露；旧 mono/stereo whole/window/sequential 与拒绝不变，不增加 encoder/stream/window/通用 FLAC。独立原始非音乐 mixed 压缩向量，开发 FFmpeg 四组 PCM126/864/336/504 字节逐一精确。无外部运行依赖；官方 Wang1.0.11 Mac ARM64 CWANG=0 strict683/35 零诊断，新8+旧42 各 Source/WBC/native 共150实测。收据与独立向量 `scripts/FlacMultichannelReceipt.json`，v0.25 不变。
