@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.23.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.24.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -207,3 +207,8 @@ Explicit canonical WAV extensible integer PCM export, fmt40/cb22 PCM GUID and68-
 
 
 Development after v0.23: explicit `InspectCafPcm(data,maxInputBytes)` / `DecodeCafPcmQ31(data,firstFrame,frameCount,maxInputBytes,maxOutputBytes)`. Finalized Core Audio Format v1/flags0, exact first desc32, LPCM flags0 signed big endian or2 signed little endian, mono/stereo packed integer8/16/24/32, one frame per packet/exact bytes per frame; positive normalized binary64 exact integer rate8–192k, no rounding. Checked signed64 chunk sizes (high word zero for bounded input), exact unpadded chunk extents, unique data with UInt32 edit count as metadata only, complete frames, ≤4096 chunks and ≤64MiB input/output and checked window incl empty. Ancillary chunks extent-checked/skipped, no channel layout or metadata semantics; pakt refused (no trim interpretation), unknown-length data refused. Shared sole integer scalar read with existing AIFF BE and WAV LE/unsigned8 exact; existing float path, old APIs and acceptance unchanged. Detect deliberately unchanged; use explicit API. No unpacked24/float/compressed/encode/unknown length/file/device/physical or full CAF conformance. Apple primary https://developer.apple.com/library/archive/documentation/MusicAudio/Reference/CAFSpec/CAF_spec/CAF_spec.html . Independent original tiny Python struct BE/LE signed endpoints and rate words, order/no pad/window/empty/edit, malformed/header/cap/49KiB chunk cap only. Actual official Wang1.0.11 Mac ARM64 CWANG=0 strict675/35 zero, new10 + prior31 each Source/WBC/native (123 actual). Receipt `scripts/CafReceipt.json`. Prior v0.23 immutable; stable pending.
+
+
+## v0.24.0 exact aggregate qualification (source-release candidate)
+
+Bounded finalized CAF v1 packed signed BE/LE PCM import, mono/stereo8/16/24/32 flags0/2, exact binary64 integer8–192k, first desc32, unique known-size data and checked 64-bit chunk sizes/no implicit pad, no pakt trim metadata interpretation. Shared sole old AIFF/WAV integer Q31 scalar with old float path/acceptance and Detect unchanged. No full CAF, compressed/float/unpacked/unknown-size/encode/file/device/general. Official Wang1.0.11 Mac ARM64 CWANG=0 strict675/35 zero,83 files226 each Source/WBC/native (678 actual), exact116 source/test and unchanged manifest/toolchain/lock. Aggregate `247cc651996d4d28a91fe0ba636d0307bfde56077c1408b6514fcb0497ebad2c`; independent exact tag-installed separate, prior v0.23 immutable.

@@ -314,3 +314,8 @@ v0.22 后开发：显式 `EncodeWavExtensiblePcmQ31`，经典 RIFF/WAVE fmt40/cb
 
 
 v0.23 后开发：显式 `InspectCafPcm` / `DecodeCafPcmQ31`，仅已完成 CAF v1/flags0，首块 desc32；LPCM flags0 有符号大端/2 有符号小端，单/双声道 packed 整数8/16/24/32、每包一帧且 bytes/frame 精确；binary64 正规格化仅8–192k整数 rate，无舍入。检查 signed64 chunk 长度（高32零）、严格不隐式 pad，唯一 data 和 UInt32 editCount 元数据、完整帧与 window 含空，≤4096 chunks/输入输出≤64MiB。附属块仅检查长度跳过，无布局/元数据语义；pakt、未知长度拒绝。共享 AIFF/WAV 整数 Q31 标量原行为不变，旧浮点/API 不变，Detect 保持不变、显式调用。无 unpacked24/float/压缩/编码/未知长度/文件/设备/通用 CAF。独立原始非音乐 Python struct 微型向量和约49KiB chunk 边界；官方 Wang1.0.11 Mac ARM64 CWANG=0 strict675/35，affected41×3 实测通过。收据 `scripts/CafReceipt.json`，v0.23 不变。
+
+
+## v0.24.0 精确聚合验证（源码发布候选）
+
+有界已完成 CAF v1 packed 有符号大小端 PCM 导入，mono/stereo8/16/24/32 flags0/2，binary64 整数8–192k，首 desc32、唯一已知长度 data 与检查64位 chunk 长度/无隐式 pad，pakt 拒绝。共享旧 AIFF/WAV 整数 Q31 标量，旧 float/接受条件与 Detect 不变。无完整 CAF/压缩/float/unpacked/未知长度/编码/文件/设备声明。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict675/35 零诊断，83 文件226 各 Source/WBC/native（678 实测），116 source/test 与 manifest/toolchain/lock 精确未变。聚合 `247cc651996d4d28a91fe0ba636d0307bfde56077c1408b6514fcb0497ebad2c`；独立精确 tag 安装另验，v0.23 保持不变。
