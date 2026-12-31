@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.21.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.22.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -191,3 +191,8 @@ Bounded native AIFF PCM import, signed BE8/16/24/32 mono/stereo to detached Q31L
 
 
 Development after v0.21: opt-in `InspectWavExtensiblePcm(data,maxInputBytes)` / `DecodeWavExtensiblePcmQ31(data,firstFrame,frameCount,maxInputBytes,maxOutputBytes)`. Explicit RIFF/WAVE integer PCM extensible fmt40/cb22/PCM GUID only, fmt before unique data, optional exact fact, exact extents and zero odd pad, bounded ≤4096 chunks and input/output≤64MiB. 1..8 channels, 8–192k, 8/16/24/32-bit container and positive valid bits≤container; nonzero known18-bit speaker mask with popcount exactly channels. `SpeakerAt(index)` returns ascending one-bit speaker flag or 0 out of range; no remap/mix. Valid bits left-aligned, selected window unused low bits must be zero before allocation. Native unsigned8/signed16/24/32 exact interleaved Q31LE uses same old raw PCM/float sample scalar and sole RIFF cursor/window; existing old public interfaces and old acceptance unchanged (new strict checks opt-in only). No floating extensible, zero/reserved/ambiguous speaker masks, downmix, encode, RF64, file/device/physical or generic conformance. Independent original tiny Python struct/UUID signed/unsigned endpoint and 5.1/7.1 mask/valid-bit window controls; 4096 chunk boundary ~32KiB only. Official Wang1.0.11 Mac ARM64 CWANG=0 strict661/33 zero and affected10+4+3 cases each Source/WBC/native (51 actual). Receipt `scripts/WavExtensibleReceipt.json`; primary refs https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible and https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/channel-mask . Prior v0.21 immutable; stable pending.
+
+
+## v0.22.0 exact aggregate qualification (source-release candidate)
+
+Explicit native WAV extensible integer PCM import: strict fmt40/cb22 PCM GUID, 1..8 channels and known nonzero exact-count speaker mask, ascending flags/wire order, 8/16/24/32-bit containers with left-aligned valid bits and selected low padding zero preflight. Shared old RIFF cursor and Q31 window scalar; old PCM/float API and acceptance unchanged. No float extensible, remix/downmix, encode, RF64, file/device/physical or generic conformance. Official Wang1.0.11 Mac ARM64 CWANG=0 strict661/33 zero,81 files208 each Source/WBC/native (624 actual), exact112 source/test and unchanged manifest/toolchain/lock. Aggregate `d9a2af88c00a86a50c46bbceb0d14c20ac353829e7ec55a78b2a94b29e03c8b7`; independent exact tag-installed separate, prior v0.21 immutable.

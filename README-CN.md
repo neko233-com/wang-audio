@@ -298,3 +298,8 @@ v0.20 后开发：原生 `InspectAiff` 与 `DecodeAiffQ31` 支持明确的 AIFF1
 
 
 v0.21 后开发：显式 `InspectWavExtensiblePcm` 与 `DecodeWavExtensiblePcmQ31`，仅 RIFF/WAVE 整数 PCM extensible fmt40/cb22/PCM GUID；fmt 在唯一 data 前、可选 fact 精确，完整长度/奇数零 pad。输入输出≤64MiB、≤4096 chunks，1..8 声道、8–192k、8/16/24/32位容器和正 valid bits≤container；非零已知18位 speaker mask、popcount 精确等于声道数。SpeakerAt 按 bit 升序返回单一 flag，越界0，无 remap/downmix。valid bits 左对齐且所选 window 的低 padding bits 必须为零，输出分配前校验。共享旧 RIFF cursor/window 和原 unsigned8/signed16/24/32 Q31LE 标量；旧 PCM/float API 与接受条件不变。无浮点 extensible、编码、RF64、文件/设备/通用格式声明。原始非音乐 Python struct/UUID 微型向量、5.1/7.1、valid bits/window、约32KiB chunk 边界；官方 Wang1.0.11 Mac ARM64 CWANG=0 strict661/33，affected17×3 实测通过。收据 `scripts/WavExtensibleReceipt.json`，v0.21 保持不变。
+
+
+## v0.22.0 精确聚合验证（源码发布候选）
+
+显式原生 WAV extensible 整数 PCM 导入：fmt40/cb22 PCM GUID，1..8声道，非零已知 speaker mask 与精确计数、升序 flags/wire order，8/16/24/32位容器 valid bits 左对齐且所选低 padding 零预校验。共享旧 RIFF cursor 和 Q31 window 标量，旧 PCM/float API 与接受条件不变。无浮点 extensible/重混/downmix/编码/RF64/文件/设备/通用声明。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict661/33 零诊断，81 文件208 各 Source/WBC/native（624 实测），112 source/test 与 manifest/toolchain/lock 精确未变。聚合 `d9a2af88c00a86a50c46bbceb0d14c20ac353829e7ec55a78b2a94b29e03c8b7`；独立精确 tag 安装另验，v0.21 保持不变。
