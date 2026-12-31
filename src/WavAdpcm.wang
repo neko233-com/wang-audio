@@ -12,16 +12,23 @@ fn predict(old:int32,step:int32,n:int32)->int32{
 }
 class Geometry{Ok:bool;Channels:int32;Rate:int32;Align:int32;Samples:int32;Offset:int32;Size:int32;Frames:int32;}
 fn noGeometry()->Geometry{return new Geometry{Ok:false,Channels:0,Rate:0,Align:0,Samples:0,Offset:0,Size:0,Frames:0};}
-fn geometry(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->Geometry{
+fn geometry(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32,ms:bool)->Geometry{
     const n=raw.Len();if(n<48||n>67108864||n>maxInputBytes||maxOutputBytes<0||Binary.read_le(raw,0,4)!=0x46464952||Binary.read_le(raw,4,4)!=n as int64-8||Binary.read_le(raw,8,4)!=0x45564157){return noGeometry();}
     var pos:int32=12;var channels:int32=0;var rate:int32=0;var align:int32=0;var samples:int32=0;var dataOffset:int32=0;var dataSize:int32=0;var frames:int64= -1;var fmt=false;var haveData=false;var haveFact=false;var chunks:int32=0;
     while(pos<n){
         if(pos>n-8||chunks>=4096){return noGeometry();}chunks+=1;const id=Binary.read_le(raw,pos,4);const size=Binary.read_le(raw,pos+4,4);const at=pos+8;
         if(size>n as int64-at as int64||size+size%2>n as int64-at as int64){return noGeometry();}
         if(id==0x20746d66){
-            if(fmt||haveData||size!=20||Binary.read_le(raw,at,2)!=17||Binary.read_le(raw,at+14,2)!=4||Binary.read_le(raw,at+16,2)!=2){return noGeometry();}
+            if(fmt||haveData){return noGeometry();}
+            if(ms){
+                if(size!=50||Binary.read_le(raw,at,2)!=2||Binary.read_le(raw,at+14,2)!=4||Binary.read_le(raw,at+16,2)!=32||Binary.read_le(raw,at+20,2)!=7){return noGeometry();}
+                const coeff=MsCoefficients();for i in 0..28{if(raw[at+22+i]!=coeff[i]){return noGeometry();}}
+            }else if(size!=20||Binary.read_le(raw,at,2)!=17||Binary.read_le(raw,at+14,2)!=4||Binary.read_le(raw,at+16,2)!=2){return noGeometry();}
             channels=Binary.read_le(raw,at+2,2) as int32;const r=Binary.read_le(raw,at+4,4);const avg=Binary.read_le(raw,at+8,4);align=Binary.read_le(raw,at+12,2) as int32;samples=Binary.read_le(raw,at+18,2) as int32;
-            if(channels<1||channels>2||r<8000||r>192000||avg<1||align<8*channels||align>65535||(align-4*channels)%(4*channels)!=0||samples!=1+(align-4*channels)*2/channels){return noGeometry();}rate=r as int32;fmt=true;
+            if(channels<1||channels>2||r<8000||r>192000||avg<1||align>65535){return noGeometry();}
+            if(ms){if(align<7*channels+1||samples!=2+(align-7*channels)*2/channels||samples>65535){return noGeometry();}}
+            else if(align<8*channels||(align-4*channels)%(4*channels)!=0||samples!=1+(align-4*channels)*2/channels){return noGeometry();}
+            rate=r as int32;fmt=true;
         }else if(id==0x74636166){if(haveFact||haveData||size!=4){return noGeometry();}frames=Binary.read_le(raw,at,4);haveFact=true;}
         else if(id==0x61746164){if(haveData||!fmt||!haveFact||size==0){return noGeometry();}dataOffset=at;dataSize=size as int32;haveData=true;}
         pos=at+size as int32+(size%2) as int32;
@@ -60,7 +67,7 @@ fn DecodeImaBlock(raw:bytes,begin:int32,align:int32,channels:int32,rows:int32,ta
 // Old whole decoder still uses its broad existing bounded RIFF geometry.
 // One extra bounded block workspace/copy; no retained block list.
 pub fn DecodeImaAdpcmWavQ31(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->ImaResult{
-    const g=geometry(raw,maxInputBytes,maxOutputBytes);if(!g.Ok){return bad();}
+    const g=geometry(raw,maxInputBytes,maxOutputBytes,false);if(!g.Ok){return bad();}
     const table=steps();if(table.Len()!=178){return bad();}const out=Bytes.New(g.Frames*g.Channels*4);const blocks=g.Size/g.Align;
     for block in 0..blocks{
         const begin=g.Offset+block*g.Align;const dest=block*g.Samples;var rows=g.Samples;if(rows>g.Frames-dest){rows=g.Frames-dest;}
@@ -242,4 +249,52 @@ pub fn NewImaAdpcmWavReader(header:bytes,epoch:int64)->ImaAdpcmWavReader{
     var n:int64=0;var e:int64=0;var off:int64=0;var bytesN:int64=0;var per:int32=0;var align:int32=0;
     if(valid){n=m.Frames;e=epoch;off=60;bytesN=m.DataBytes;per=m.SamplesPerBlock;align=m.BlockAlign;}
     return new ImaAdpcmWavReader{channels:m.Channels,align:align,perBlock:per,declared:n,dataBytes:bytesN,epoch:e,offset:off,frames:0,active:valid,done:false};
+}
+
+// Original Microsoft ADPCM (WAVE tag 2) implementation, standard seven
+// coefficients only. RIFF1994 pp22–25. Numeric adaptation Q8 factors as
+// recorded in the published FFmpeg interoperability table (no copied code).
+fn MsCoefficients()->bytes{return Crypto.HexDecodeBytes("00010000000200ff00000000c0004000f0000000cc0130ff880118ff");}
+fn MsAdaptation()->bytes{return Crypto.HexDecodeBytes("e600e600e600e600330199010002660200036602000299013301e600e600e600");}
+pub class MsAdpcmResult{Ok:bool;Data:bytes;Frames:int32;Channels:int32;SampleRate:int32;}
+fn BadMs()->MsAdpcmResult{return new MsAdpcmResult{Ok:false,Data:Bytes.New(0),Frames:0,Channels:0,SampleRate:0};}
+// A block begins with predictor indices, then channel-major delta, second
+// and first PCM16 seed words. High nibble first (mono time, stereo L/R).
+// Delta is tracked as int64 and refused above signed32; all stored nibbles
+// including a short logical final block are visited before success.
+fn DecodeMsBlock(raw:bytes,begin:int32,align:int32,ch:int32,rows:int32,coeff:bytes,adapt:bytes)->bytes{
+    if(ch<1||ch>2||align<7*ch+1||align>65535||begin<0||begin>raw.Len()-align||coeff.Len()!=28||adapt.Len()!=32){return Bytes.New(0);}
+    const samples=2+(align-7*ch)*2/ch;if(samples>65535||rows<1||rows>samples){return Bytes.New(0);}
+    for c in 0..ch{const index=raw[begin+c] as int32;const d=Binary.read_le(raw,begin+ch+c*2,2);if(index>6||d<16||d>32767){return Bytes.New(0);}}
+    const out=Bytes.New(rows*ch*4);
+    for c in 0..ch{
+        const index=raw[begin+c] as int32;var delta=Binary.read_le(raw,begin+ch+c*2,2);
+        var prev=Binary.read_signed_le(raw,begin+3*ch+c*2,2);var older=Binary.read_signed_le(raw,begin+5*ch+c*2,2);
+        const a=Binary.read_signed_le(coeff,index*4,2);const b=Binary.read_signed_le(coeff,index*4+2,2);
+        Binary.write_signed_le(out,c*4,4,older*65536);if(rows>1){Binary.write_signed_le(out,(ch+c)*4,4,prev*65536);}
+        for i in 2..samples{
+            const nibble=(i-2)*ch+c;const octet=raw[begin+7*ch+nibble/2] as int32;
+            var code=octet/16;if(nibble%2==1){code=octet%16;}
+            var signed=code;if(code>=8){signed-=16;}
+            var v=(prev*a+older*b)/256+delta*(signed as int64);
+            if(v< -32768){v= -32768;}if(v>32767){v=32767;}
+            const next=delta*Binary.read_le(adapt,code*2,2)/256;if(next>2147483647){return Bytes.New(0);}
+            delta=next;if(delta<16){delta=16;}older=prev;prev=v;
+            if(i<rows){Binary.write_signed_le(out,(i*ch+c)*4,4,v*65536);}
+        }
+    }
+    return out;
+}
+pub fn DecodeMsAdpcmWavQ31(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->MsAdpcmResult{
+    if(maxInputBytes<1||maxInputBytes>67108864||maxOutputBytes<1||maxOutputBytes>67108864){return BadMs();}
+    const g=geometry(raw,maxInputBytes,maxOutputBytes,true);if(!g.Ok){return BadMs();}
+    const coeff=MsCoefficients();const adapt=MsAdaptation();const blocks=g.Size/g.Align;
+    // Geometry/fact, output extent and every block header before allocation.
+    for block in 0..blocks{const begin=g.Offset+block*g.Align;for c in 0..g.Channels{const index=raw[begin+c] as int32;const delta=Binary.read_le(raw,begin+g.Channels+c*2,2);if(index>6||delta<16||delta>32767){return BadMs();}}}
+    const out=Bytes.New(g.Frames*g.Channels*4);
+    for block in 0..blocks{const begin=g.Offset+block*g.Align;const dest=block*g.Samples;var rows=g.Samples;if(rows>g.Frames-dest){rows=g.Frames-dest;}
+        const decoded=DecodeMsBlock(raw,begin,g.Align,g.Channels,rows,coeff,adapt);
+        if(decoded.Len()!=rows*g.Channels*4||!Binary.copy(out,dest*g.Channels*4,decoded,0,decoded.Len())){return BadMs();}
+    }
+    return new MsAdpcmResult{Ok:true,Data:out,Frames:g.Frames,Channels:g.Channels,SampleRate:g.Rate};
 }

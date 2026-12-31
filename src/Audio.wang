@@ -324,6 +324,7 @@ pub fn EncodeFlac24(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32
 
 // Bounded block IMA ADPCM WAVE decode and raw G.711 companding.
 pub fn DecodeImaAdpcmWavQ31(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->ImaCodec.ImaResult{return ImaCodec.DecodeImaAdpcmWavQ31(raw,maxInputBytes,maxOutputBytes);}
+pub fn DecodeMsAdpcmWavQ31(raw:bytes,maxInputBytes:int32,maxOutputBytes:int32)->ImaCodec.MsAdpcmResult{return ImaCodec.DecodeMsAdpcmWavQ31(raw,maxInputBytes,maxOutputBytes);}
 pub fn DecodeG711Q31(encoded:bytes,law:int32,maxOutputBytes:int32)->VoiceCodec.G711Result{return VoiceCodec.DecodeG711Q31(encoded,law,maxOutputBytes);}
 pub fn EncodeG711Q31(samples:bytes,law:int32,maxOutputBytes:int32)->VoiceCodec.G711Result{return VoiceCodec.EncodeG711Q31(samples,law,maxOutputBytes);}
 
