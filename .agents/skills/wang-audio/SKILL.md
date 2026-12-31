@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.13.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.14.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -142,3 +142,5 @@ Known-final PCM16 sequential RIFF/RF64 writer development via NewWavPcm16Writer:
 - v0.13.0 aggregate official Wang1.0.11 Mac ARM64 CWANG=0 strict535/31 zero,72 files158 each Source/WBC/native (474 actual), exact101 source/test/manifest/toolchain/lock unchanged. Known-final explicit sequential PCM16 RIFF/RF64 caller leases and shared old batch header, checked virtual1TiB header only, no direct sink/proof/rollback, unknown length/seek/reader/huge actual/device/realtime. Prior0.12 immutable. Aggregate `22fcc967fe18cf0645d528698a8ddfc100cafe776279532c692825f86ea1f3b0`; independent exact installed consumer separate.
 
 - Development after v0.13: `InspectKnownPcm16Header` exact canonical PCM16 RIFF44/RF6480 inverse using sole writer header authority, ds64/table0/sentinels/≤1TiB logical; `NewWavPcm16Reader` scalar owner, exact epoch/absolute offset/complete ≤512KiB PCM16 row chunks, shared PCM16→Q31 conversion detached ≤1MiB, preflight cap/refusal retry, exact finish/cancel. Actual standalone4×3 + public4+prior12 each3; zero diagnostic. Virtual header only, no fake transfer/general RF64/unknown chunks/seek/source proof/file/device. Prior v0.13 writer-only scope stays immutable.
+
+- v0.14.0 exact aggregate official Wang1.0.11 Mac ARM64 CWANG=0, strict556/32 zero,73 files162 each Source/WBC/native (486 actual),103 source/test and manifest/toolchain/lock unchanged. Strict known canonical RIFF44/RF6480 supplied complete PCM16 rows only, detached Q31 and virtual logical boundaries, no general RF64/physical/source proof/large transfer. Prior0.13 immutable; aggregate `88675da1f88035f921c0d3c97025fcc9f755b54629f225e59fc2037ed8acceba`, independent tag-installed separate.

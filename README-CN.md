@@ -235,3 +235,7 @@ RFC6716 §4.2.7.5.5/表26，20ms帧读取一次Q2 0..4权重（重置/未编码�
 `InspectKnownPcm16Header(raw)` 仅接受现有写入器的规范44字节RIFF / 80字节RF64头部，PCM16 单/双声道 8–192kHz，RF64 ds64首块、size28、table0、双32位sentinel，检查高位和64位计数，逻辑PCM容量≤1TiB。共用现有唯一规范头部生成权威并逐字节验证；拒绝额外块、未知最终长度、非规范/通用RF64。`NewWavPcm16Reader(header,epoch)` 仅保存验证标量，调用方按准确epoch/绝对offset提供完整交错PCM16帧（≤512KiB），`ReadPcm16`预检剩余帧和输出cap后调用现有唯一PCM16→Q31转换，返回≤1MiB脱离数据后提交计数；错误不推进，可重试。Finish要求声明的完整帧/字节数，Cancel终止。无隐式碎片缓存、重同步、来源认证、文件/设备/seek/真实大数据传输或通用RF64声明。虚拟RIFF/4GiB/1TiB仅头部不伪造数据进度。旧v0.13写入器版本不变。
 
 独立Python struct/wave参考与小型完整往返、虚拟边界、拒绝/分段/脱离实际验证：官方Wang1.0.11 Mac ARM64 CWANG=0，独立严格114/4零诊断+4用例各Source/WBC/native；根包严格556/32零+新增4与不变的旧12各三种模式（48次实际）。回执 `scripts/WavPcm16ReaderReceipt.json`。旧解码器和PCM算术未变。
+
+## v0.14.0 全量实际验证（源码发行候选）
+
+严格规范PCM16 RIFF44/RF6480头部与有限顺序完整帧读取器，共用原头部与PCM16转换权威，原写入器/批量PCM不变。1TiB仅虚拟头部，无伪造传输、通用RF64、来源认证、文件/设备/实时声明。官方Wang1.0.11 Mac ARM64 CWANG=0，73测试文件162用例每种Source/WBC/native各通过（486实际），零诊断、失败/跳过/不支持。103源/测试、manifest/toolchain/lock前后不变。全量回执 `88675da1f88035f921c0d3c97025fcc9f755b54629f225e59fc2037ed8acceba`，独立不可变tag安装另外验证，旧v0.13不变。
