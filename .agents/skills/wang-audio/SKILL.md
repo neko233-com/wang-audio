@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.19.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.20.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -175,3 +175,8 @@ Known-total classic RIFF IMA ADPCM header and block writer, explicit detached le
 
 
 Development after v0.19: explicit `InspectKnownImaAdpcmWavHeader(raw)` and `NewImaAdpcmWavReader(header,epoch)` only exact canonical60 classic RIFF matching existing writer, full byte reconstruction using shared scalar geometry/header, checked uint32 fact/data/RIFF extents. Caller supplies one exact complete stored block≤65535B per `ReadBlock(epoch,absoluteOffset,data,maxOutputBytes)`, all stored nibbles and channel index/reserved checked including logical final padding; detached Q31≤524280B output only declared logical rows. Exact epoch/offset/remaining/cap before conversion; commit scalar progress only on full success, no reader ACK unlike writer; finish exact count and offset, cancel terminal. Old broader bounded whole RIFF geometry unchanged; shared detached block decode adds bounded per-block scratch≤524280 plus checked copy, no retained block list; old exact lossy Q31 and original writer bytes unchanged. Virtual uint32 fact/RIFF boundary header only; no giant input or progress. Tiny independent prior mono/stereo/fractional exact wire and Q31, old batch and matching writer/reader, malformed header/channel/extent and cap/stale refusal. Official Wang1.0.11 Mac ARM64 CWANG=0 strict96/2 and 647/32 zero, standalone5×3 and affected17×3 green. Receipt `scripts/ImaReaderReceipt.json` (prior exact `scripts/ImaStreamReference.py`). No RF64/unknown length/general reader/seek/file/device/audio quality claim. Prior v0.19 immutable; stable pending.
+
+
+## v0.20.0 exact aggregate qualification (source-release candidate)
+
+Canonical known-total IMA ADPCM RIFF60 reader matching current writer, complete caller block and exact epoch/offset/cap before detached logical Q31, all stored nibbles including final padding, commit only complete valid conversion, no reader ACK. Sole shared scalar/header and block decoder; old broader bounded whole parser preserved with bounded additional per-block scratch and copy. Original lossy Q31 and writer bytes exact, tiny independent prior vectors, virtual max header only. No RF64/general reader, unknown length, file/device/seek or quality claim. Official Wang1.0.11 Mac ARM64 CWANG=0 strict647/32 zero,79 files191 each Source/WBC/native (573 actual), exact109 source/test with manifest/toolchain/lock unchanged. Aggregate `88b915a2256671f7d50b4f302e5dbd48f5f1182d7cbe8fb2ce619b6935d22243`; independent exact tag-installed separate, prior v0.19 immutable.

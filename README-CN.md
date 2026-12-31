@@ -282,3 +282,8 @@ v0.18 后开发：显式 `NewImaAdpcmWavWriter(rate,channels,blockAlign,declared
 
 
 v0.19 后开发：显式 `InspectKnownImaAdpcmWavHeader` 与 `NewImaAdpcmWavReader`，仅接受匹配既有 writer 的精确 canonical60 RIFF；共享几何/头重建、检查 uint32 fact/data/RIFF。调用者每次提供完整存储块≤65535B，校验每个声道 index/reserved 和全部 nibble（含末块逻辑裁剪），独立 Q31≤524280B，仅声明逻辑帧。精确 epoch/offset/余量/cap 预检，完整成功后提交进度（reader 不 ACK）；结束精确帧数/偏移，取消终止。旧 whole RIFF 解析保持，复用唯一块解码增加有界单块工作区与复制，旧有损 Q31 与 writer 字节不变。虚拟最大头无读入/进度；微型非音乐 mono/stereo/fractional、坏头及边界拒绝，官方 Wang1.0.11 Mac ARM64 CWANG=0 standalone5×3/affected17×3 实测通过。无 RF64、未知长度、通用解码/seek、文件设备、音质/性能声明。收据 `scripts/ImaReaderReceipt.json`，v0.19 不变。
+
+
+## v0.20.0 精确聚合验收（源代码发布候选）
+
+匹配既有 writer 的 canonical60 IMA ADPCM RIFF 已知总帧数 reader 完整块、精确 epoch/offset/cap、独立逻辑 Q31，含末块填充全部 nibble；完整有效转换后提交，无 reader ACK。唯一共享头/块解码，旧较宽 whole RIFF 解析保持并新增每块有界工作区与复制；旧有损 Q31 与 writer 字节精确。虚拟边界只验头，不做大数据或进度。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict647/32 零诊断、79 文件191×3=573、109源/测试及 manifest/toolchain/lock 不变。聚合 `88b915a2256671f7d50b4f302e5dbd48f5f1182d7cbe8fb2ce619b6935d22243`，独立 tag 安装另验；v0.19 不变。无 RF64、未知长度、通用 reader、文件/设备/seek/质量声明。
