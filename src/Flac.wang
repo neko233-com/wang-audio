@@ -329,6 +329,7 @@ fn BadFlacLease(code:string)->Flac16Lease{return new Flac16Lease{Ok:false,Error:
 pub class Flac16SequentialWriter{
  private rate:int32;private channels:int32;private rateCode:int32;private total:int64;private epoch:int64;private token:int64;private offset:int64;private frames:int64;private frameIndex:int32;
  private active:bool;private done:bool;private headerAcked:bool;private pendingBytes:int32;private pendingFrames:int32;
+ private rice:bool;private workPerFrame:int64;private workCap:int64;private plannedWork:int64;private acceptedWork:int64;private pendingWork:int64;
  pub fn Ready()->bool{return self.active;}
  pub fn Finished()->bool{return self.done;}
  pub fn Epoch()->int64{return self.epoch;}
@@ -338,6 +339,10 @@ pub class Flac16SequentialWriter{
  pub fn FrameIndex()->int32{return self.frameIndex;}
  pub fn NextToken()->int64{return self.token;}
  pub fn Pending()->bool{return self.pendingBytes>0;}
+ // Abstract admitted work only; default writer has zero. No wall-time claim.
+ pub fn PlannedWork()->int64{return self.plannedWork;}
+ pub fn AcceptedWork()->int64{return self.acceptedWork;}
+ pub fn PendingWork()->int64{return self.pendingWork;}
  pub fn PrepareHeader(epoch:int64,maxOutputBytes:int32)->Flac16Lease{
   if(!self.active||epoch!=self.epoch||self.Pending()||self.headerAcked){return BadFlacLease("State");}
   if(maxOutputBytes<42){return BadFlacLease("OutputLimit");}
@@ -352,28 +357,49 @@ pub class Flac16SequentialWriter{
   var block:int32=4096;if(remain<4096){block=remain as int32;}
   if(samples.Len()!=block*self.channels*4){return BadFlacLease("InputExtent");}
   for i in 0..samples.Len()/4{if(Binary.read_signed_le(samples,i*4,4)%65536!=0){return BadFlacLease("PcmAlignment");}}
+  if(self.rice){return self.PrepareRice(epoch,samples,block,maxOutputBytes);}
   const size=frameBytes(samples,0,block,self.frameIndex,self.channels,2);if(size<1||size>16400||size>maxOutputBytes){return BadFlacLease("OutputLimit");}
   const out=makeFixedFrame(samples,0,block,self.frameIndex,self.channels,16,self.rateCode,size);if(out.Len()!=size){return BadFlacLease("FrameInvariant");}
   const result=new Flac16Lease{Ok:true,Error:"",Epoch:self.epoch,Token:self.token,Offset:self.offset,FirstFrame:self.frames,Frames:block,Header:false,Data:out};self.pendingBytes=size;self.pendingFrames=block;return result;
  }
+ fn PrepareRice(epoch:int64,samples:bytes,block:int32,maxOutputBytes:int32)->Flac16Lease{
+  const charge=300000+192*(block as int64)*(self.channels as int64);
+  if(charge>self.workPerFrame||charge>self.workCap-self.acceptedWork){return BadFlacLease("WorkLimit");}
+  const plan=planRiceFrame(samples,0,block,self.frameIndex,self.channels);
+  if(plan.Size<1||plan.Size>16400||plan.Size>maxOutputBytes||plan.Size>frameBytes(samples,0,block,self.frameIndex,self.channels,2)){return BadFlacLease("OutputLimit");}
+  const out=makeRiceFrame(samples,0,block,self.frameIndex,self.channels,self.rateCode,plan);if(out.Len()!=plan.Size){return BadFlacLease("FrameInvariant");}
+  const result=new Flac16Lease{Ok:true,Error:"",Epoch:self.epoch,Token:self.token,Offset:self.offset,FirstFrame:self.frames,Frames:block,Header:false,Data:out};
+  self.pendingBytes=plan.Size;self.pendingFrames=block;self.pendingWork=charge;return result;
+ }
  pub fn Ack(epoch:int64,token:int64,acceptedBytes:int32)->bool{
   if(!self.active||epoch!=self.epoch||!self.Pending()||token!=self.token||acceptedBytes!=self.pendingBytes){return false;}
   if(!self.headerAcked){self.headerAcked=true;}else{self.frameIndex+=1;}
-  self.offset+=self.pendingBytes as int64;self.frames+=self.pendingFrames as int64;self.pendingBytes=0;self.pendingFrames=0;self.token+=1;return true;
+  self.offset+=self.pendingBytes as int64;self.frames+=self.pendingFrames as int64;self.acceptedWork+=self.pendingWork;self.pendingBytes=0;self.pendingFrames=0;self.pendingWork=0;self.token+=1;return true;
  }
  pub fn Finish(epoch:int64)->bool{
-  if(!self.active||epoch!=self.epoch||self.Pending()||!self.headerAcked||self.frames!=self.total||self.frameIndex as int64!=(self.total+4095)/4096){return false;}
+  if(!self.active||epoch!=self.epoch||self.Pending()||!self.headerAcked||self.frames!=self.total||self.frameIndex as int64!=(self.total+4095)/4096||self.acceptedWork!=self.plannedWork){return false;}
   self.active=false;self.done=true;return true;
  }
  pub fn Cancel(epoch:int64)->bool{
-  if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.pendingBytes=0;self.pendingFrames=0;return true;
+  if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.pendingBytes=0;self.pendingFrames=0;self.pendingWork=0;return true;
  }
 }
-pub fn NewFlac16SequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64)->Flac16SequentialWriter{
- const code=commonRateCode(rate);const valid=code!=0&&channels>=1&&channels<=2&&declaredFrames>=1&&declaredFrames<=68719476735&&epoch>0;
+fn newFlac16Writer(rate:int32,channels:int32,declaredFrames:int64,epoch:int64,rice:bool,maxWorkPerFrame:int64,maxTotalWork:int64)->Flac16SequentialWriter{
+ const code=commonRateCode(rate);var valid=code!=0&&channels>=1&&channels<=2&&declaredFrames>=1&&declaredFrames<=68719476735&&epoch>0;
+ var planned:int64=0;var perFrame:int64=0;var allWork:int64=0;
+ if(valid&&rice){
+  var largest:int64=4096;if(declaredFrames<largest){largest=declaredFrames;}
+  const need=300000+192*largest*(channels as int64);
+  const total=((declaredFrames+4095)/4096)*300000+192*declaredFrames*(channels as int64);
+  if(maxWorkPerFrame<need||maxWorkPerFrame>1872864||maxTotalWork<total||maxTotalWork>31421443866240){valid=false;}
+  else{planned=total;perFrame=maxWorkPerFrame;allWork=maxTotalWork;}
+ }
  var n:int64=0;var e:int64=0;var t:int64=0;if(valid){n=declaredFrames;e=epoch;t=1;}
- return new Flac16SequentialWriter{rate:rate,channels:channels,rateCode:code,total:n,epoch:e,token:t,offset:0,frames:0,frameIndex:0,active:valid,done:false,headerAcked:false,pendingBytes:0,pendingFrames:0};
+ return new Flac16SequentialWriter{rate:rate,channels:channels,rateCode:code,total:n,epoch:e,token:t,offset:0,frames:0,frameIndex:0,active:valid,done:false,headerAcked:false,pendingBytes:0,pendingFrames:0,rice:rice,workPerFrame:perFrame,workCap:allWork,plannedWork:planned,acceptedWork:0,pendingWork:0};
 }
+pub fn NewFlac16SequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64)->Flac16SequentialWriter{return newFlac16Writer(rate,channels,declaredFrames,epoch,false,0,0);}
+// Opt-in compressed fixed/Rice4 sequential owner, same explicit lease.
+pub fn NewFlac16RiceSequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64,maxWorkPerFrame:int64,maxTotalWork:int64)->Flac16SequentialWriter{return newFlac16Writer(rate,channels,declaredFrames,epoch,true,maxWorkPerFrame,maxTotalWork);}
 
 // Strict known-total canonical42 STREAMINFO matching the sequential writer.
 // Unknown all-zero MD5 only: known stream checksum requires whole-file

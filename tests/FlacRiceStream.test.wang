@@ -1,0 +1,63 @@
+import "../src/Audio.wang" as F;
+import Binary;
+fn Make(name:string)->bytes{
+ var n:int32=32;var ch:int32=1;if(name=="stereo"){n=29;ch=2;}else if(name=="fallback"){n=31;}else if(name=="multi"){n=4099;}else if(name=="constant"){n=3;}
+ const out=Bytes.New(n*ch*4);for i in 0..n{
+  var value:int32=i*17-101;
+  if(name=="stereo"){value=i*i-100;var second:int32= -32768;if(i%2!=0){second=32767;}Binary.write_signed_le(out,i*ch*4+4,4,second*65536);}
+  else if(name=="fallback"){value= -32768;if(i%2!=0){value=32767;}}
+  else if(name=="multi"){value=i-2048;}else if(name=="constant"){value=7;}
+  Binary.write_signed_le(out,i*ch*4,4,value*65536);
+ }return out;
+}
+fn Check(name:string,rate:int32,ch:int32,total:int32,per:int64,planned:int64,head:string,a:string,b:string){
+ const samples=Make(name);
+ Assert(!F.NewFlac16RiceSequentialWriter(rate,ch,total as int64,17,per-1,planned).Ready());
+ Assert(!F.NewFlac16RiceSequentialWriter(rate,ch,total as int64,17,per,planned-1).Ready());
+ const w=F.NewFlac16RiceSequentialWriter(rate,ch,total as int64,17,per,planned);
+ Assert(w.Ready()&&w.PlannedWork()==planned&&w.AcceptedWork()==0&&w.PendingWork()==0);
+ Assert(!w.PrepareHeader(17,41).Ok&&!w.PrepareHeader(16,42).Ok);
+ const h=w.PrepareHeader(17,42);Assert(h.Ok&&h.Header&&h.Offset==0&&h.Token==1&&w.PendingWork()==0);
+ AssertEq(Crypto.HexEncode(h.Data),head);
+ Assert(!w.Ack(17,1,41)&&w.AcceptedBytes()==0&&w.AcceptedWork()==0);
+ Assert(w.Ack(17,1,42)&&!w.Ack(17,1,42)&&w.AcceptedBytes()==42);
+ const r=F.NewFlac16SequentialReader(h.Data,19);Assert(r.Ready());
+ const plain=F.NewFlac16SequentialWriter(rate,ch,total as int64,18);
+ const ph=plain.PrepareHeader(18,42);Assert(ph.Ok);AssertEq(Crypto.HexEncode(ph.Data),head);Assert(plain.Ack(18,ph.Token,42));
+ var pos:int32=0;var accepted:int64=0;
+ while(pos<total){
+  var block:int32=4096;if(total-pos<4096){block=total-pos;}
+  var expected:string=a;if(pos>0){expected=b;}
+  const chunk=Bytes.New(block*ch*4);Binary.copy(chunk,0,samples,pos*ch*4,chunk.Len());
+  const charge=300000+192*(block as int64)*(ch as int64);const cap=expected.Len()/2;
+  Assert(!w.PrepareQ31(17,chunk,cap-1).Ok&&!w.Pending()&&w.AcceptedWork()==accepted&&w.PendingWork()==0);
+  const lease=w.PrepareQ31(17,chunk,cap);Assert(lease.Ok&&!lease.Header&&lease.FirstFrame==pos as int64&&lease.Frames==block&&w.PendingWork()==charge&&w.AcceptedWork()==accepted);
+  AssertEq(Crypto.HexEncode(lease.Data),expected);
+  Assert(!w.Ack(17,lease.Token,cap-1)&&!w.Ack(17,lease.Token+1,cap)&&!w.Ack(16,lease.Token,cap)&&w.PendingWork()==charge&&w.AcceptedWork()==accepted);
+  const old=plain.PrepareQ31(18,chunk,16400);Assert(old.Ok&&lease.Data.Len()<=old.Data.Len()&&plain.PendingWork()==0&&plain.PlannedWork()==0&&plain.AcceptedWork()==0);Assert(plain.Ack(18,old.Token,old.Data.Len()));
+  const keep=Crypto.HexEncode(chunk);chunk[0]=1;AssertEq(Crypto.HexEncode(lease.Data),expected);
+  Assert(!r.ReadFrame(19,lease.Offset+1,lease.Data,chunk.Len()).Ok&&!r.ReadFrame(19,lease.Offset,lease.Data,chunk.Len()-1).Ok);
+  const decoded=r.ReadFrame(19,lease.Offset,lease.Data,chunk.Len());Assert(decoded.Ok&&decoded.Frames==block);AssertEq(Crypto.HexEncode(decoded.Data),keep);
+  Assert(w.Ack(17,lease.Token,cap)&&!w.Ack(17,lease.Token,cap));accepted+=charge;pos+=block;Assert(w.AcceptedWork()==accepted&&w.PendingWork()==0&&w.AcceptedFrames()==pos as int64);
+ }
+ Assert(w.AcceptedWork()==planned&&w.Finish(17)&&w.Finished()&&r.Finish(19)&&plain.Finish(18)&&plain.AcceptedWork()==0);
+}
+@Test fn MultiFrameWork(){Check("multi",48000,1,4099,1086432,1387008,"664c614380000022100010000000000000000bb800f00000100300000000000000000000000000000000","fff87a08000ffff714f800f801003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe9f0","fff87a08010002a21208000009fe3a");}
+@Test fn StereoWire(){Check("stereo",44100,2,29,311136,311136,"664c614380000022100010000000000000000ac442f00000001d00000000000000000000000000000000","fff8791800001c5216ff9cff9dffa0003ffffff0280007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80000dc2f","");}
+@Test fn VerbatimFallback(){Check("fallback",48000,1,31,305952,305952,"664c614380000022100010000000000000000bb800f00000001f00000000000000000000000000000000","fff87a0800001e9d0280007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff8000cb61","");}
+@Test fn ConstantFallback(){Check("constant",48000,1,3,300576,300576,"664c614380000022100010000000000000000bb800f00000000300000000000000000000000000000000","fff87a08000002c9000007797b","");}
+@Test fn VirtualAndCancel(){
+ const w=F.NewFlac16RiceSequentialWriter(192000,2,68719476735,21,1872864,31421443866240);
+ Assert(w.Ready()&&w.PlannedWork()==31421443866240&&w.AcceptedWork()==0);
+ Assert(!F.NewFlac16RiceSequentialWriter(192000,2,68719476735,21,1872863,31421443866240).Ready());
+ Assert(!F.NewFlac16RiceSequentialWriter(192000,2,68719476735,21,1872864,31421443866239).Ready());
+ Assert(!F.NewFlac16RiceSequentialWriter(192000,2,68719476736,21,1872864,31421443866240).Ready());
+ Assert(!F.NewFlac16RiceSequentialWriter(192000,2,68719476735,21,1872864,31421443866241).Ready());
+ const h=w.PrepareHeader(21,42);Assert(h.Ok);AssertEq(Crypto.HexEncode(h.Data),"664c614380000022100010000000000000002ee002ffffffffff00000000000000000000000000000000");
+ Assert(w.Cancel(21)&&!w.Ready()&&!w.Pending()&&w.AcceptedWork()==0&&w.AcceptedBytes()==0&&!w.Ack(21,h.Token,42));
+ const small=F.NewFlac16RiceSequentialWriter(48000,1,3,22,300576,300576);
+ const sh=small.PrepareHeader(22,42);Assert(sh.Ok&&small.Ack(22,sh.Token,42));
+ const samples=Make("constant");samples[0]=1;Assert(!small.PrepareQ31(22,samples,16400).Ok&&!small.Pending());samples[0]=0;
+ const frame=small.PrepareQ31(22,samples,16400);Assert(frame.Ok&&small.PendingWork()==300576&&small.AcceptedWork()==0);
+ Assert(!small.Finish(22)&&!small.Cancel(21)&&small.Cancel(22)&&small.PendingWork()==0&&small.AcceptedWork()==0&&small.AcceptedFrames()==0&&!small.Ack(22,frame.Token,frame.Data.Len()));
+}

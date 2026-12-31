@@ -354,3 +354,6 @@ pub fn InspectKnownFlac16Header(data:bytes)->FlacCodec.Flac16KnownHeader{return 
 pub fn NewFlac16SequentialReader(header:bytes,epoch:int64)->FlacCodec.Flac16SequentialReader{return FlacCodec.NewFlac16SequentialReader(header,epoch);}
 
 pub fn EncodeFlac16Rice(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,maxWork:int64)->FlacCodec.FlacBuffer{return FlacCodec.EncodeFlac16Rice(samples,rate,channels,maxOutputBytes,maxWork);}
+
+// Explicit opt-in compressed known-total lease; existing default unchanged.
+pub fn NewFlac16RiceSequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64,maxWorkPerFrame:int64,maxTotalWork:int64)->FlacCodec.Flac16SequentialWriter{return FlacCodec.NewFlac16RiceSequentialWriter(rate,channels,declaredFrames,epoch,maxWorkPerFrame,maxTotalWork);}

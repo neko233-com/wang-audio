@@ -263,3 +263,6 @@ RFC6716 §4.2.7.5.5/表26，20ms帧读取一次Q2 0..4权重（重置/未编码�
 ## v0.17.0 全量实际验证（源码发行候选）
 
 显式对齐PCM16批量固定预测0–4/Rice4 partition0精确成本、确定性选择、不超过旧每声道基线，共享预测/帧头/CRC/MD5。旧默认批量和顺序线字节不变，无顺序压缩、LPC编码、通用编码器、压缩率/质量/速度/设备声明。微小合成整数向量及原解码校验。官方Wang1.0.11 Mac ARM64 CWANG=0 strict602/32零诊断，76文件176各Source/WBC/native通过（528实际），106源/测试及清单/工具链/锁不变。回执 `4c5b8278569f18d03878b3ca5928ddd5cc858bbcf21b8acf778d7e8d68a7f142`；独立tag安装另验，旧v0.16不变。
+
+
+v0.17 后开发：显式 `NewFlac16RiceSequentialWriter(rate,channels,declaredFrames,epoch,maxWorkPerFrame,maxTotalWork)` 复用现有已知总数 PCM16 租约所有者和唯一 Rice 规划、帧/CRC 权威；默认顺序与批量旧字节不变。固定4096/末块短，精确对齐 Q31、独立头/帧、完整 epoch/token/字节 ACK 才提交抽象工作量。每块300000+192×帧数×声道，帧上限1872864、累计上限31421443866240；默认与头工作量为零，取消清除待提交工作量。仅虚拟最大头，不 ACK、不传大数据。独立微型非音乐既有帧向量、多帧/双声道/回退/常数、读回精确和拒绝测试；官方 Wang1.0.11 Mac ARM64 CWANG=0 standalone5×3/affected39×3 实测通过。无物理 sink、设备、未知长度、通用 FLAC 或性能承诺。收据 `scripts/FlacRiceStreamReceipt.json`，v0.17 不变。
