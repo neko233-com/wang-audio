@@ -6,6 +6,22 @@ pub fn ValidRawFormat(code:int64,channels:int64,rate:int64,bits:int64)->bool{
  if(channels<1||channels>2||rate<8000||rate>192000){return false;}
  return (code==1&&(bits==8||bits==16||bits==24||bits==32))||(code==3&&bits==32);
 }
+// Explicit integer extensible profile; shared by reader and writer.
+fn SpeakerCount(mask:int64)->int64{var count:int64=0;var bits=mask;for i in 0..18{count+=bits%2;bits/=2;}return count;}
+pub fn ValidExtensiblePcm(channels:int64,rate:int64,bits:int64,validBits:int64,mask:int64)->bool{
+ return channels>=1&&channels<=8&&rate>=8000&&rate<=192000&&(bits==8||bits==16||bits==24||bits==32)&&
+        validBits>=1&&validBits<=bits&&mask>=1&&mask<=262143&&SpeakerCount(mask)==channels;
+}
+// KSDATAFORMAT_SUBTYPE_PCM wire GUID, four checked little-endian scalar words.
+const PcmGuid0:int64=1;const PcmGuid1:int64=0x00100000;const PcmGuid2:int64=0xaa000080;const PcmGuid3:int64=0x719b3800;
+pub fn IsExtensiblePcmGuid(data:bytes,at:int32)->bool{
+ if(at<0||at>data.Len()-16){return false;}
+ return Binary.read_le(data,at,4)==PcmGuid0&&Binary.read_le(data,at+4,4)==PcmGuid1&&
+        Binary.read_le(data,at+8,4)==PcmGuid2&&Binary.read_le(data,at+12,4)==PcmGuid3;
+}
+fn WriteRiffPrefix(out:bytes,total:int64){
+ Binary.write_le(out,0,4,0x46464952);Binary.write_le(out,4,4,total-8);Binary.write_le(out,8,4,0x45564157);
+}
 fn HeaderBytes(code:int32)->int32{if(code==3){return 58;}return 44;}
 fn WriteFmt(out:bytes,at:int32,rate:int32,channels:int32,bits:int32,code:int32){
  const align=channels*(bits/8);
@@ -20,10 +36,22 @@ pub fn WriteClassicHeader(out:bytes,rate:int32,channels:int32,bits:int32,code:in
  if(frames>4294967295/(align as int64)||out.Len()<header){return false;}
  const data=frames*(align as int64);const total=header as int64+data+data%2;
  if(total-8>4294967295){return false;}
- Binary.write_le(out,0,4,0x46464952);Binary.write_le(out,4,4,total-8);Binary.write_le(out,8,4,0x45564157);
+ WriteRiffPrefix(out,total);
  WriteFmt(out,12,rate,channels,bits,code);
  if(code==3){Binary.write_le(out,16,4,18);Binary.write_le(out,36,2,0);Binary.write_le(out,38,4,0x74636166);Binary.write_le(out,42,4,4);Binary.write_le(out,46,4,frames);}
  WriteData(out,header-8,data);return true;
+}
+// Canonical finite RIFF extensible integer PCM fmt40 + data. No fact/ancillary.
+pub fn WriteExtensiblePcmHeader(out:bytes,rate:int32,channels:int32,bits:int32,validBits:int32,mask:int64,frames:int64)->bool{
+ if(!ValidExtensiblePcm(channels as int64,rate as int64,bits as int64,validBits as int64,mask)||frames<0){return false;}
+ const align=channels*(bits/8);
+ if(frames>4294967295/(align as int64)||out.Len()<68){return false;}
+ const data=frames*(align as int64);const total=68+data+data%2;
+ if(total-8>4294967295){return false;}
+ WriteRiffPrefix(out,total);WriteFmt(out,12,rate,channels,bits,65534);Binary.write_le(out,16,4,40);
+ Binary.write_le(out,36,2,22);Binary.write_le(out,38,2,validBits as int64);Binary.write_le(out,40,4,mask);
+ Binary.write_le(out,44,4,PcmGuid0);Binary.write_le(out,48,4,PcmGuid1);Binary.write_le(out,52,4,PcmGuid2);Binary.write_le(out,56,4,PcmGuid3);
+ WriteData(out,60,data);return true;
 }
 // Maximum declared PCM payload is 1 TiB; no data is allocated for the
 // logical extent. RIFF refuses instead of silently switching to RF64.

@@ -1,0 +1,32 @@
+import "../src/Audio.wang" as Audio;
+fn Check(ch:int32,rate:int32,bits:int32,valid:int32,mask:int64,frames:int32,words:string,wire:string){
+    const input=Crypto.HexDecodeBytes(words);const cap=wire.Len()/2;
+    const enc=Audio.EncodeWavExtensiblePcmQ31(input,rate,ch,bits,valid,mask,cap);Assert(enc.Ok);AssertEq(Crypto.HexEncode(enc.Data),wire);
+    const m=Audio.InspectWavExtensiblePcm(enc.Data,cap);Assert(m.Ok&&m.Channels==ch&&m.SampleRate==rate&&m.ContainerBits==bits&&m.ValidBits==valid&&m.SpeakerMask==mask&&m.Frames==frames&&m.DataOffset==68&&m.DataBytes==frames*ch*(bits/8));
+    const whole=Audio.DecodeWavExtensiblePcmQ31(enc.Data,0,frames,cap,input.Len());Assert(whole.Ok);AssertEq(Crypto.HexEncode(whole.Data),words);
+    const bad=Audio.EncodeWavExtensiblePcmQ31(input,rate,ch,bits,valid,mask,cap-1);Assert(!bad.Ok&&bad.Data.Len()==0);
+    if(input.Len()>0){input[0]=(input[0]+1)%256;AssertEq(Crypto.HexEncode(enc.Data),wire);if(valid<32){const reject=Audio.EncodeWavExtensiblePcmQ31(input,rate,ch,bits,valid,mask,cap);Assert(!reject.Ok&&reject.Data.Len()==0);}}
+    Assert(!Audio.InspectWav(enc.Data,cap).Ok);
+}
+@Test fn Unsigned8OddChunksEncode(){Check(1,8000,8,8,4,3,"00000080000000ff0000007f","524946464000000057415645666d742028000000feff0100401f0000401f00000100080016000800040000000100000000001000800000aa00389b716461746103000000007fff00");}
+@Test fn Unsigned8FourValidBitsEncode(){Check(1,48000,8,4,4,3,"000000800000000000000070","524946464000000057415645666d742028000000feff010080bb000080bb00000100080016000400040000000100000000001000800000aa00389b7164617461030000000080f000");}
+@Test fn Stereo16Encode(){Check(2,44100,16,16,3,2,"000000800000ffff000000000000ff7f","524946464400000057415645666d742028000000feff020044ac000010b102000400100016001000030000000100000000001000800000aa00389b7164617461080000000080ffff0000ff7f");}
+@Test fn Surround20In24Encode(){Check(6,48000,24,20,1551,2,"0000008000f0ffff00000000001000000090030300f0ff7f002000000030000000400000005000000060000000700000","524946466000000057415645666d742028000000feff060080bb0000002f0d0012001800160014000f0600000100000000001000800000aa00389b716461746124000000000080f0ffff000000100000900303f0ff7f200000300000400000500000600000700000");}
+@Test fn Surround24In32Encode(){Check(6,96000,32,24,63,2,"0000008000ffffff00000000000100000040e20100ffff7f000900000008000000070000000600000005000000040000","524946466c00000057415645666d742028000000feff0600007701000028230018002000160018003f0000000100000000001000800000aa00389b7164617461300000000000008000ffffff00000000000100000040e20100ffff7f000900000008000000070000000600000005000000040000");}
+@Test fn Wide7Point1Full32Encode(){Check(8,192000,32,32,1599,1,"00000080ffffffff00000000010000000700000040e20100feffff7fffffff7f","524946465c00000057415645666d742028000000feff080000ee020000c05d0020002000160020003f0600000100000000001000800000aa00389b71646174612000000000000080ffffffff00000000010000000700000040e20100feffff7fffffff7f");}
+@Test fn EmptyEncode(){Check(2,48000,16,16,3,0,"","524946463c00000057415645666d742028000000feff020080bb000000ee02000400100016001000030000000100000000001000800000aa00389b716461746100000000");}
+fn Refuse(samples:string,rate:int32,ch:int32,bits:int32,valid:int32,mask:int64,cap:int32){
+    const v=Crypto.HexDecodeBytes(samples);const d=Audio.EncodeWavExtensiblePcmQ31(v,rate,ch,bits,valid,mask,cap);Assert(!d.Ok&&d.Data.Len()==0);AssertEq(Crypto.HexEncode(v),samples);
+}
+@Test fn ExactAlignmentAndProfileRefusalsPreserveClassicQuantization(){
+    Refuse("01000000",48000,1,16,16,4,1024);Refuse("ffffffff",48000,1,32,24,4,1024);
+    Refuse("00000080",48000,2,16,16,3,1024);Refuse("00",48000,1,8,8,4,1024);
+    Refuse("",48000,0,16,16,4,1024);Refuse("",48000,9,16,16,511,1024);
+    Refuse("",7999,1,16,16,4,1024);Refuse("",192001,1,16,16,4,1024);
+    Refuse("",48000,1,20,20,4,1024);Refuse("",48000,1,16,0,4,1024);Refuse("",48000,1,16,17,4,1024);
+    Refuse("",48000,1,16,16,0,1024);Refuse("",48000,1,16,16,3,1024);Refuse("",48000,1,16,16,262144,1024);
+    Refuse("",48000,1,16,16,4,-1);Refuse("",48000,1,16,16,4,67108865);
+    // Existing classic path intentionally keeps toward-zero quantization.
+    const old=Audio.EncodeWavQ31(Crypto.HexDecodeBytes("01000000ffffffff"),8000,1,16,1,48);Assert(old.Ok);
+    AssertEq(Crypto.HexEncode(old.Data),"524946462800000057415645666d74201000000001000100401f0000803e000002001000646174610400000000000000");
+}

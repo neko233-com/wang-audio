@@ -303,3 +303,6 @@ v0.21 后开发：显式 `InspectWavExtensiblePcm` 与 `DecodeWavExtensiblePcmQ3
 ## v0.22.0 精确聚合验证（源码发布候选）
 
 显式原生 WAV extensible 整数 PCM 导入：fmt40/cb22 PCM GUID，1..8声道，非零已知 speaker mask 与精确计数、升序 flags/wire order，8/16/24/32位容器 valid bits 左对齐且所选低 padding 零预校验。共享旧 RIFF cursor 和 Q31 window 标量，旧 PCM/float API 与接受条件不变。无浮点 extensible/重混/downmix/编码/RF64/文件/设备/通用声明。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict661/33 零诊断，81 文件208 各 Source/WBC/native（624 实测），112 source/test 与 manifest/toolchain/lock 精确未变。聚合 `d9a2af88c00a86a50c46bbceb0d14c20ac353829e7ec55a78b2a94b29e03c8b7`；独立精确 tag 安装另验，v0.21 保持不变。
+
+
+v0.22 后开发：显式 `EncodeWavExtensiblePcmQ31`，经典 RIFF/WAVE fmt40/cb22 整数 PCM GUID，68 字节 header、无 fact/附属块、奇数零填充。共有1..8声道、8–192k、8/16/24/32位容器与1..container valid bits，非零已知 speaker mask 严格计数，不重混。显式无损输入规则：调用者完整交错 Q31LE，每个样本必须可被 2^(32−validBits) 整除，在分配输出前验证。共享原 RIFF/fmt/data、GUID/格式及 PCM 标量，旧经典 PCM/float 截断行为和 RIFF/RF64 API/字节保持不变。输入输出≤64MiB、经典 RIFF uint32 检查，允许空数据；无隐式量化/浮点 extensible/RF64 新扩展/stream/file/device/通用声明。独立非音乐 Python struct/UUID 小向量，20-in24/24-in32/5.1/7.1、奇数 pad/空、精确读回及旧截断。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict667/33，affected33×3 实测通过。收据 `scripts/WavExtensibleEncodeReceipt.json`。v0.22 不变。

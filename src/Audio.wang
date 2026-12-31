@@ -137,7 +137,6 @@ class RawWavInfo{
     DataOffset:int32;DataBytes:int32;Frames:int32;ValidBits:int32;SpeakerMask:int64;
 }
 fn BadRawInfo()->RawWavInfo{return new RawWavInfo{Ok:false,FormatCode:0,Channels:0,SampleRate:0,Bits:0,BlockAlign:0,DataOffset:0,DataBytes:0,Frames:0,ValidBits:0,SpeakerMask:0};}
-fn SpeakerCount(mask:int64)->int64{var count:int64=0;var bits=mask;for i in 0..18{count+=bits%2;bits/=2;}return count;}
 // Explicit bounded PCM metadata only; channel samples retain wire order.
 pub class WavExtensiblePcmFormat{
     readonly Ok:bool;readonly Channels:int32;readonly SampleRate:int32;readonly ContainerBits:int32;readonly ValidBits:int32;
@@ -165,8 +164,7 @@ fn ScanRawWav(data:bytes,maxInputBytes:int32,extensible:bool)->RawWavInfo{
             if(code!=0){return BadRawInfo();}
             if(extensible){
                 if(size!=40||Binary.read_le(data,body,2)!=65534||Binary.read_le(data,body+16,2)!=22||
-                   Binary.read_le(data,body+24,4)!=1||Binary.read_le(data,body+28,4)!=0x00100000||
-                   Binary.read_le(data,body+32,4)!=0xaa000080||Binary.read_le(data,body+36,4)!=0x719b3800){return BadRawInfo();}
+                   !WavWireCodec.IsExtensiblePcmGuid(data,body+24)){return BadRawInfo();}
                 code=1;validBits=Binary.read_le(data,body+18,2);mask=Binary.read_le(data,body+20,4);
             }else{
                 if(size!=16&&size!=18){return BadRawInfo();}
@@ -176,9 +174,7 @@ fn ScanRawWav(data:bytes,maxInputBytes:int32,extensible:bool)->RawWavInfo{
             channels=Binary.read_le(data,body+2,2);rate=Binary.read_le(data,body+4,4);
             align=Binary.read_le(data,body+12,2);bits=Binary.read_le(data,body+14,2);
             if(extensible){
-                if(channels<1||channels>8||rate<8000||rate>192000||
-                   !(bits==8||bits==16||bits==24||bits==32)||validBits<1||validBits>bits||
-                   mask<1||mask>262143||SpeakerCount(mask)!=channels){return BadRawInfo();}
+                if(!WavWireCodec.ValidExtensiblePcm(channels,rate,bits,validBits,mask)){return BadRawInfo();}
             }else{
                 if(!validRawFormat(code,channels,rate,bits)){return BadRawInfo();}
                 validBits=bits;
@@ -256,16 +252,27 @@ pub fn DecodeWavExtensiblePcmQ31(data:bytes,firstFrame:int32,frameCount:int32,ma
 
 // Input is interleaved signed Q31 LE. Quantization toward zero; no dither.
 // IEEE binary32 output includes a fact sample-frame count and WAVEFORMATEX.
-pub fn EncodeWavQ31(samples:bytes,rate:int32,channels:int32,bits:int32,formatCode:int32,maxOutputBytes:int32)->WavBuffer{
-    if(!validRawFormat(formatCode as int64,channels as int64,rate as int64,bits as int64)||samples.Len()>67108864||maxOutputBytes<0){return badWavBuffer();}
+fn EncodeRawWav(samples:bytes,rate:int32,channels:int32,bits:int32,formatCode:int32,validBits:int32,speakerMask:int64,maxOutputBytes:int32,extensible:bool)->WavBuffer{
+    if(samples.Len()>67108864||maxOutputBytes<0){return badWavBuffer();}
+    if(extensible){
+        if(maxOutputBytes>67108864||!WavWireCodec.ValidExtensiblePcm(channels as int64,rate as int64,bits as int64,validBits as int64,speakerMask)){return badWavBuffer();}
+    }else if(!validRawFormat(formatCode as int64,channels as int64,rate as int64,bits as int64)){return badWavBuffer();}
     if(samples.Len()%(4*channels)!=0){return badWavBuffer();}
     const count=samples.Len()/4;const frames=count/channels;const width=bits/8;const align=channels*width;
     const dataBytes=(count as int64)*(width as int64);var header:int32=44;
-    if(formatCode==3){header=58;}
+    if(extensible){header=68;}else if(formatCode==3){header=58;}
     const total=header as int64+dataBytes+dataBytes%2;
     if(total>maxOutputBytes as int64||total>67108864){return badWavBuffer();}
+    // New explicit profile never silently quantizes. Existing classic
+    // mode intentionally retains its historical toward-zero conversion.
+    if(extensible&&validBits<32){
+        var divisor:int64=1;for j in 0..(32-validBits){divisor*=2;}
+        for i in 0..count{if(Binary.read_signed_le(samples,i*4,4)%divisor!=0){return badWavBuffer();}}
+    }
     const out=Bytes.New(total as int32);
-    if(!WavWireCodec.WriteClassicHeader(out,rate,channels,bits,formatCode,frames as int64)){return badWavBuffer();}
+    if(extensible){
+        if(!WavWireCodec.WriteExtensiblePcmHeader(out,rate,channels,bits,validBits,speakerMask,frames as int64)){return badWavBuffer();}
+    }else if(!WavWireCodec.WriteClassicHeader(out,rate,channels,bits,formatCode,frames as int64)){return badWavBuffer();}
     for i in 0..count{
         const v=Binary.read_signed_le(samples,i*4,4);const at=header+i*width;
         if(formatCode==3){
@@ -277,6 +284,13 @@ pub fn EncodeWavQ31(samples:bytes,rate:int32,channels:int32,bits:int32,formatCod
         else{Binary.write_signed_le(out,at,4,v);}
     }
     return new WavBuffer{Ok:true,Data:out};
+}
+
+pub fn EncodeWavQ31(samples:bytes,rate:int32,channels:int32,bits:int32,formatCode:int32,maxOutputBytes:int32)->WavBuffer{
+    return EncodeRawWav(samples,rate,channels,bits,formatCode,bits,0,maxOutputBytes,false);
+}
+pub fn EncodeWavExtensiblePcmQ31(samples:bytes,rate:int32,channels:int32,containerBits:int32,validBits:int32,speakerMask:int64,maxOutputBytes:int32)->WavBuffer{
+    return EncodeRawWav(samples,rate,channels,containerBits,1,validBits,speakerMask,maxOutputBytes,true);
 }
 
 // Public entry delegates the independently owned FLAC codec; no copy or process.
