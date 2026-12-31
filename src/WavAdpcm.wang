@@ -77,33 +77,112 @@ fn chooseNibble(old:int32,target:int32,step:int32)->int32{
 // Each block independently records predictor/index; the final block
 // extends its last logical input sample and fact trims its decoded tail.
 // No psychoacoustics, hardware, external encoder, or streaming promise.
+// Sole owned canonical header and block encoder for both batch and leases.
+// The old batch uses one additional bounded block allocation/copy at a time.
+fn MakeImaHeader(rate:int32,channels:int32,align:int32,perBlock:int32,frames:int64,dataBytes:int64)->bytes{
+    const total=60+dataBytes;const avg=(rate as int64)*(align as int64)/(perBlock as int64);
+    if(frames<1||frames>4294967295||dataBytes<1||dataBytes>4294967243||avg<1||avg>4294967295){return Bytes.New(0);}
+    const out=Bytes.New(60);
+    Binary.write_le(out,0,4,0x46464952);Binary.write_le(out,4,4,total-8);Binary.write_le(out,8,4,0x45564157);
+    Binary.write_le(out,12,4,0x20746d66);Binary.write_le(out,16,4,20);Binary.write_le(out,20,2,17);Binary.write_le(out,22,2,channels as int64);Binary.write_le(out,24,4,rate as int64);Binary.write_le(out,28,4,avg);Binary.write_le(out,32,2,align as int64);Binary.write_le(out,34,2,4);Binary.write_le(out,36,2,2);Binary.write_le(out,38,2,perBlock as int64);
+    Binary.write_le(out,40,4,0x74636166);Binary.write_le(out,44,4,4);Binary.write_le(out,48,4,frames);Binary.write_le(out,52,4,0x61746164);Binary.write_le(out,56,4,dataBytes);
+    return out;
+}
+fn MakeImaBlock(samples:bytes,first:int32,logicalEnd:int32,channels:int32,blockAlign:int32,table:bytes)->bytes{
+    const groups=(blockAlign-4*channels)/(4*channels);const perBlock=1+groups*8;
+    if(first<0||logicalEnd<=first||logicalEnd-first>perBlock||logicalEnd>samples.Len()/(4*channels)||table.Len()!=178){return Bytes.New(0);}
+    const out=Bytes.New(blockAlign);
+    for ch in 0..channels{
+        var value=sample16(samples,first,ch,channels);var next=value;if(first+1<logicalEnd){next=sample16(samples,first+1,ch,channels);}var index=initialIndex(table,value,next);
+        const h=ch*4;Binary.write_signed_le(out,h,2,value as int64);out[h+2]=index;var i:int32=1;
+        for group in 0..groups{
+            const at=4*channels+group*4*channels+ch*4;
+            for j in 0..4{var octet:int32=0;
+                for half in 0..2{
+                    var from=first+i;if(from>=logicalEnd){from=logicalEnd-1;}const target=sample16(samples,from,ch,channels);const step=Binary.read_le(table,index*2,2) as int32;
+                    const code=chooseNibble(value,target,step);value=predict(value,step,code);index+=adjust(code);if(index<0){index=0;}if(index>88){index=88;}if(half==0){octet=code;}else{octet+=code*16;}i+=1;
+                }
+                out[at+j]=octet;
+            }
+        }
+        if(i!=perBlock){return Bytes.New(0);}
+    }
+    return out;
+}
 pub fn EncodeImaAdpcmWavQ31(samples:bytes,rate:int32,channels:int32,blockAlign:int32,maxOutputBytes:int32)->ImaEncoded{
     if(channels<1||channels>2||rate<8000||rate>192000||blockAlign<8*channels||blockAlign>65535||(blockAlign-4*channels)%(4*channels)!=0||samples.Len()<4*channels||samples.Len()>67108864||samples.Len()%(4*channels)!=0||maxOutputBytes<60||maxOutputBytes>67108864){return badEncode();}
     const frames=samples.Len()/(4*channels);const groups=(blockAlign-4*channels)/(4*channels);const perBlock=1+groups*8;
     if(perBlock>65535){return badEncode();}const blocks=1+(frames-1)/perBlock;const dataBytes=(blocks as int64)*(blockAlign as int64);const total=60+dataBytes;
     if(total>maxOutputBytes as int64||total>67108864){return badEncode();}
-    const avg=(rate as int64)*(blockAlign as int64)/(perBlock as int64);if(avg<1||avg>4294967295){return badEncode();}
-    const table=steps();if(table.Len()!=178){return badEncode();}const out=Bytes.New(total as int32);
-    Binary.write_le(out,0,4,0x46464952);Binary.write_le(out,4,4,total-8);Binary.write_le(out,8,4,0x45564157);
-    Binary.write_le(out,12,4,0x20746d66);Binary.write_le(out,16,4,20);Binary.write_le(out,20,2,17);Binary.write_le(out,22,2,channels as int64);Binary.write_le(out,24,4,rate as int64);Binary.write_le(out,28,4,avg);Binary.write_le(out,32,2,blockAlign as int64);Binary.write_le(out,34,2,4);Binary.write_le(out,36,2,2);Binary.write_le(out,38,2,perBlock as int64);
-    Binary.write_le(out,40,4,0x74636166);Binary.write_le(out,44,4,4);Binary.write_le(out,48,4,frames as int64);Binary.write_le(out,52,4,0x61746164);Binary.write_le(out,56,4,dataBytes);
+    const header=MakeImaHeader(rate,channels,blockAlign,perBlock,frames as int64,dataBytes);if(header.Len()!=60){return badEncode();}
+    const table=steps();if(table.Len()!=178){return badEncode();}const out=Bytes.New(total as int32);if(!Binary.copy(out,0,header,0,60)){return badEncode();}
     for block in 0..blocks{
         const dest=60+block*blockAlign;const first=block*perBlock;var logicalEnd=first+perBlock;if(logicalEnd>frames){logicalEnd=frames;}
-        for ch in 0..channels{
-            var value=sample16(samples,first,ch,channels);var next=value;if(first+1<logicalEnd){next=sample16(samples,first+1,ch,channels);}var index=initialIndex(table,value,next);
-            const h=dest+ch*4;Binary.write_signed_le(out,h,2,value as int64);out[h+2]=index;var i:int32=1;
-            for group in 0..groups{
-                const at=dest+4*channels+group*4*channels+ch*4;
-                for j in 0..4{var octet:int32=0;
-                    for half in 0..2{
-                        var from=first+i;if(from>=logicalEnd){from=logicalEnd-1;}const target=sample16(samples,from,ch,channels);const step=Binary.read_le(table,index*2,2) as int32;
-                        const code=chooseNibble(value,target,step);value=predict(value,step,code);index+=adjust(code);if(index<0){index=0;}if(index>88){index=88;}if(half==0){octet=code;}else{octet+=code*16;}i+=1;
-                    }
-                    out[at+j]=octet;
-                }
-            }
-            if(i!=perBlock){return badEncode();}
-        }
+        const encoded=MakeImaBlock(samples,first,logicalEnd,channels,blockAlign,table);
+        if(encoded.Len()!=blockAlign||!Binary.copy(out,dest,encoded,0,blockAlign)){return badEncode();}
     }
     return new ImaEncoded{Ok:true,Data:out,Frames:frames,Channels:channels,SampleRate:rate,BlockAlign:blockAlign,SamplesPerBlock:perBlock};
+}
+pub class ImaWavLease{Ok:bool;Error:string;Epoch:int64;Token:int64;Offset:int64;FirstFrame:int64;Frames:int32;Header:bool;Data:bytes;}
+fn BadImaLease(e:string)->ImaWavLease{return new ImaWavLease{Ok:false,Error:e,Epoch:0,Token:0,Offset:0,FirstFrame:0,Frames:0,Header:false,Data:Bytes.New(0)};}
+pub class ImaAdpcmWavWriter{
+    private rate:int32;private channels:int32;private align:int32;private perBlock:int32;private declared:int64;private dataBytes:int64;
+    private epoch:int64;private token:int64;private offset:int64;private frames:int64;
+    private active:bool;private done:bool;private headerAcked:bool;private pendingBytes:int32;private pendingFrames:int32;
+    pub fn Ready()->bool{return self.active;}
+    pub fn Finished()->bool{return self.done;}
+    pub fn Epoch()->int64{return self.epoch;}
+    pub fn DeclaredFrames()->int64{return self.declared;}
+    pub fn SamplesPerBlock()->int32{return self.perBlock;}
+    pub fn BlockAlign()->int32{return self.align;}
+    pub fn AcceptedFrames()->int64{return self.frames;}
+    pub fn AcceptedBytes()->int64{return self.offset;}
+    pub fn NextToken()->int64{return self.token;}
+    pub fn Pending()->bool{return self.pendingBytes>0;}
+    pub fn PrepareHeader(epoch:int64,maxOutputBytes:int32)->ImaWavLease{
+        if(!self.active||epoch!=self.epoch||self.Pending()||self.headerAcked){return BadImaLease("State");}
+        if(maxOutputBytes<60){return BadImaLease("OutputLimit");}
+        const out=MakeImaHeader(self.rate,self.channels,self.align,self.perBlock,self.declared,self.dataBytes);if(out.Len()!=60){return BadImaLease("HeaderInvariant");}
+        const result=new ImaWavLease{Ok:true,Error:"",Epoch:epoch,Token:self.token,Offset:0,FirstFrame:0,Frames:0,Header:true,Data:out};
+        self.pendingBytes=60;return result;
+    }
+    pub fn PrepareQ31(epoch:int64,samples:bytes,maxOutputBytes:int32)->ImaWavLease{
+        if(!self.active||epoch!=self.epoch||self.Pending()||!self.headerAcked||self.frames>=self.declared){return BadImaLease("State");}
+        var rows=self.perBlock;const left=self.declared-self.frames;if(left<rows as int64){rows=left as int32;}
+        if(samples.Len()!=rows*self.channels*4){return BadImaLease("InputExtent");}
+        if(maxOutputBytes<self.align||self.offset-60>self.dataBytes-self.align as int64){return BadImaLease("OutputLimit");}
+        const table=steps();
+        const out=MakeImaBlock(samples,0,rows,self.channels,self.align,table);if(out.Len()!=self.align){return BadImaLease("BlockInvariant");}
+        const result=new ImaWavLease{Ok:true,Error:"",Epoch:epoch,Token:self.token,Offset:self.offset,FirstFrame:self.frames,Frames:rows,Header:false,Data:out};
+        self.pendingBytes=self.align;self.pendingFrames=rows;return result;
+    }
+    pub fn Ack(epoch:int64,token:int64,acceptedBytes:int32)->bool{
+        if(!self.active||epoch!=self.epoch||!self.Pending()||token!=self.token||acceptedBytes!=self.pendingBytes){return false;}
+        if(!self.headerAcked){self.headerAcked=true;}
+        self.offset+=self.pendingBytes as int64;self.frames+=self.pendingFrames as int64;self.pendingBytes=0;self.pendingFrames=0;self.token+=1;return true;
+    }
+    pub fn Finish(epoch:int64)->bool{
+        if(!self.active||epoch!=self.epoch||self.Pending()||!self.headerAcked||self.frames!=self.declared||self.offset!=60+self.dataBytes){return false;}
+        self.active=false;self.done=true;return true;
+    }
+    pub fn Cancel(epoch:int64)->bool{
+        if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.pendingBytes=0;self.pendingFrames=0;return true;
+    }
+}
+// Classic RIFF only. All logical fact/data/RIFF extents preflight in signed64.
+pub fn NewImaAdpcmWavWriter(rate:int32,channels:int32,blockAlign:int32,declaredFrames:int64,epoch:int64)->ImaAdpcmWavWriter{
+    var valid=channels>=1&&channels<=2&&rate>=8000&&rate<=192000&&blockAlign>=8*channels&&blockAlign<=65535&&declaredFrames>=1&&declaredFrames<=4294967295&&epoch>0;
+    var per:int32=0;var data:int64=0;
+    if(valid){
+        if((blockAlign-4*channels)%(4*channels)!=0){valid=false;}else{
+            const p=1+(blockAlign-4*channels)/(4*channels)*8;
+            if(p>65535){valid=false;}else{
+                const blocks=1+(declaredFrames-1)/(p as int64);const size=blocks*(blockAlign as int64);
+                if(size>4294967243){valid=false;}else{per=p;data=size;}
+            }
+        }
+    }
+    var n:int64=0;var e:int64=0;var t:int64=0;var align:int32=0;
+    if(valid){n=declaredFrames;e=epoch;t=1;align=blockAlign;}
+    return new ImaAdpcmWavWriter{rate:rate,channels:channels,align:align,perBlock:per,declared:n,dataBytes:data,epoch:e,token:t,offset:0,frames:0,active:valid,done:false,headerAcked:false,pendingBytes:0,pendingFrames:0};
 }

@@ -1,0 +1,38 @@
+import "../src/Audio.wang" as Ima;
+import Binary;
+fn Check(ch:int32,align:int32,n:int32,input:string,head:string,a:string,b:string,wire:string,decoded:string){
+ const samples=Crypto.HexDecodeBytes(input);const total=wire.Len()/2;
+ const old=Ima.EncodeImaAdpcmWavQ31(samples,8000,ch,align,total);Assert(old.Ok&&old.Frames==n&&old.SamplesPerBlock==9);AssertEq(Crypto.HexEncode(old.Data),wire);
+ const w=Ima.NewImaAdpcmWavWriter(8000,ch,align,n as int64,17);
+ Assert(w.Ready()&&w.SamplesPerBlock()==9&&w.BlockAlign()==align&&w.AcceptedBytes()==0&&w.AcceptedFrames()==0);
+ Assert(!w.PrepareHeader(16,60).Ok&&!w.PrepareHeader(17,59).Ok&&!w.Pending());
+ const h=w.PrepareHeader(17,60);Assert(h.Ok&&h.Header&&h.Token==1&&h.Offset==0&&h.Frames==0&&w.Pending());AssertEq(Crypto.HexEncode(h.Data),head);
+ Assert(!w.PrepareQ31(17,samples,align).Ok&&!w.Ack(17,1,59)&&!w.Ack(16,1,60)&&w.AcceptedBytes()==0);
+ const out=Bytes.New(total);Assert(Binary.copy(out,0,h.Data,0,60));h.Data[0]=0;Assert(w.Ack(17,1,60)&&!w.Ack(17,1,60)&&w.AcceptedBytes()==60);
+ var pos:int32=0;var offset:int32=60;
+ while(pos<n){
+  var rows:int32=9;if(n-pos<9){rows=n-pos;}
+  const chunk=samples.Slice(pos*ch*4,(pos+rows)*ch*4);var expected=a;if(pos>0){expected=b;}
+  Assert(!w.PrepareQ31(17,chunk,align-1).Ok&&!w.PrepareQ31(17,chunk.Slice(0,chunk.Len()-1),align).Ok&&!w.Pending()&&w.AcceptedFrames()==pos as int64);
+  const lease=w.PrepareQ31(17,chunk,align);Assert(lease.Ok&&!lease.Header&&lease.Frames==rows&&lease.Offset==offset as int64&&lease.FirstFrame==pos as int64);
+  AssertEq(Crypto.HexEncode(lease.Data),expected);chunk[0]=(chunk[0]+1)%256;AssertEq(Crypto.HexEncode(lease.Data),expected);
+  Assert(!w.Ack(17,lease.Token,align-1)&&!w.Ack(17,lease.Token+1,align)&&!w.Finish(17)&&w.AcceptedFrames()==pos as int64&&w.AcceptedBytes()==offset as int64);
+  Assert(Binary.copy(out,offset,lease.Data,0,align));Assert(w.Ack(17,lease.Token,align)&&!w.Ack(17,lease.Token,align));pos+=rows;offset+=align;Assert(w.AcceptedFrames()==pos as int64&&w.AcceptedBytes()==offset as int64);
+ }
+ Assert(w.Finish(17)&&w.Finished()&&!w.Ready()&&!w.PrepareQ31(17,samples,align).Ok);
+ AssertEq(Crypto.HexEncode(out),wire);const d=Ima.DecodeImaAdpcmWavQ31(out,total,samples.Len());Assert(d.Ok&&d.Frames==n);AssertEq(Crypto.HexEncode(d.Data),decoded);
+}
+@Test fn MonoTwoBlocks(){Check(1,8,11,"0000000000006400000038ff0000ff7f00000080000002000000fcff00001027000020d1000019000000e2ff","524946464400000057415645666d74201400000011000100401f0000c71b0000080004000200090066616374040000000b0000006461746110000000","00001500f7f782f7","19000f000f080808","524946464400000057415645666d74201400000011000100401f0000c71b0000080004000200090066616374040000000b000000646174611000000000001500f7f782f719000f000f080808","0000000000006500000089ff00006201000066fd00003e000000baff0000c6060000a5f7000019000000e1ff");}
+@Test fn StereoTwoBlocks(){Check(2,16,11,"000000000000ff7f0000640000000080000038ff000000040000ff7f000000f80000008000000700000002000000f8ff0000fcff000000000000102700006400000020d100009cff00001900000030750000e2ff00003175","524946465400000057415645666d74201400000011000200401f00008e370000100004000200090066616374040000000b0000006461746120000000","00001500ff7f5800f7f782f73f088080","19000f00307500000f08080801000000","524946465400000057415645666d74201400000011000200401f00008e370000100004000200090066616374040000000b000000646174612000000000001500ff7f5800f7f782f73f08808019000f00307500000f08080801000000","000000000000ff7f0000650000000390000089ff0000000000006201000074f1000066fd0000adfe00003e000000b20a0000baff0000c4ff0000c6060000b3090000a5f70000ab0000001900000030750000e1ff00003175");}
+@Test fn FractionalTruncation(){Check(1,8,3,"ffff00000100ffff01000080","524946463c00000057415645666d74201400000011000100401f0000c71b000008000400020009006661637404000000030000006461746108000000","00000000f0ffffff","","524946463c00000057415645666d74201400000011000100401f0000c71b00000800040002000900666163740400000003000000646174610800000000000000f0ffffff","00000000000000000000f5ff");}
+@Test fn VirtualHeaderOnly(){
+ const m=Ima.NewImaAdpcmWavWriter(8000,1,8,4294967295,19);Assert(m.Ready()&&m.DeclaredFrames()==4294967295);
+ const h=m.PrepareHeader(19,60);Assert(h.Ok);AssertEq(Crypto.HexEncode(h.Data),"524946461c398ee357415645666d74201400000011000100401f0000c71b000008000400020009006661637404000000ffffffff64617461e8388ee3");Assert(m.Cancel(19)&&m.AcceptedFrames()==0&&m.AcceptedBytes()==0&&!m.Ack(19,h.Token,60));
+ Assert(!Ima.NewImaAdpcmWavWriter(8000,1,8,4294967296,19).Ready());
+ const s=Ima.NewImaAdpcmWavWriter(8000,2,16,2415919068,20);Assert(s.Ready());const sh=s.PrepareHeader(20,60);Assert(sh.Ok);AssertEq(Crypto.HexEncode(sh.Data),"52494646f4ffffff57415645666d74201400000011000200401f00008e37000010000400020009006661637404000000dcffff8f64617461c0ffffff");Assert(s.Cancel(20)&&s.AcceptedBytes()==0&&!s.Pending());
+ Assert(!Ima.NewImaAdpcmWavWriter(8000,2,16,2415919069,20).Ready());
+}
+@Test fn InvalidAndCancelBlock(){
+ Assert(!Ima.NewImaAdpcmWavWriter(7999,1,8,1,1).Ready()&&!Ima.NewImaAdpcmWavWriter(8000,0,8,1,1).Ready()&&!Ima.NewImaAdpcmWavWriter(8000,2,20,1,1).Ready()&&!Ima.NewImaAdpcmWavWriter(8000,1,65532,1,1).Ready()&&!Ima.NewImaAdpcmWavWriter(8000,1,8,0,1).Ready()&&!Ima.NewImaAdpcmWavWriter(8000,1,8,1,0).Ready());
+ const w=Ima.NewImaAdpcmWavWriter(8000,1,8,1,23);const h=w.PrepareHeader(23,60);Assert(h.Ok&&w.Ack(23,h.Token,60));const block=w.PrepareQ31(23,Crypto.HexDecodeBytes("00000080"),8);Assert(block.Ok&&w.Pending()&&w.AcceptedFrames()==0);Assert(!w.Cancel(22)&&w.Cancel(23)&&!w.Pending()&&w.AcceptedBytes()==60&&w.AcceptedFrames()==0&&!w.Ack(23,block.Token,8));
+}

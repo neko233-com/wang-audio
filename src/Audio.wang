@@ -357,3 +357,6 @@ pub fn EncodeFlac16Rice(samples:bytes,rate:int32,channels:int32,maxOutputBytes:i
 
 // Explicit opt-in compressed known-total lease; existing default unchanged.
 pub fn NewFlac16RiceSequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64,maxWorkPerFrame:int64,maxTotalWork:int64)->FlacCodec.Flac16SequentialWriter{return FlacCodec.NewFlac16RiceSequentialWriter(rate,channels,declaredFrames,epoch,maxWorkPerFrame,maxTotalWork);}
+
+// Known-total classic IMA ADPCM RIFF header/block leases.
+pub fn NewImaAdpcmWavWriter(rate:int32,channels:int32,blockAlign:int32,declaredFrames:int64,epoch:int64)->ImaCodec.ImaAdpcmWavWriter{return ImaCodec.NewImaAdpcmWavWriter(rate,channels,blockAlign,declaredFrames,epoch);}

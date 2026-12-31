@@ -271,3 +271,6 @@ v0.17 后开发：显式 `NewFlac16RiceSequentialWriter(rate,channels,declaredFr
 ## v0.18.0 精确聚合验收（源代码发布候选）
 
 已知总数 PCM16 FLAC 显式压缩顺序 writer，复用同一所有者、唯一 fixed/Rice4 帧权威；未知 MD5、抽象按块及累计预算、完整 ACK 才提交。默认与旧字节/API 不变，虚拟最大头不 ACK、不传输。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict609/32 零诊断，77 文件181×3=543 实测，原107源/测试及 manifest/toolchain/lock 不变。聚合 `f16c282ee68990b9dfb5640f24fa26eb19be492231b2ddb0a1faa3d587766ddc`，独立精确 tag 安装另验；v0.17 不变，无物理 sink、设备、未知总数、通用 codec 或吞吐承诺。
+
+
+v0.18 后开发：显式 `NewImaAdpcmWavWriter(rate,channels,blockAlign,declaredFrames,epoch)` 已知总帧数的经典 RIFF60，fact 和 RIFF 长度 uint32 预检；复用唯一 IMA 步长、预测器、量化及块编码，Q31 向零截断、末块复制最后逻辑样本再由 fact 裁剪，旧字节与有损 Q31 样本结果不变。独立头/块租约，仅完整 epoch/token/字节 ACK 后提交；旧批量每块新增有界分配与复制。虚拟 RIFF/fact 边界只生成头，不 ACK 或传输。非音乐整数微型 mono/stereo11 和 fractional3，官方 Wang1.0.11 Mac ARM64 CWANG=0 standalone5×3 与 affected12×3 实测通过。无 RF64、未知总数、物理 sink、文件、设备、画质/音质或通用 codec 声明；v0.18 不变。收据 `scripts/ImaStreamReceipt.json`。
