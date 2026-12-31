@@ -131,40 +131,76 @@ fn badRawWav()->WavFormat{return new WavFormat{Ok:false,FormatCode:0,Channels:0,
 fn badWavBuffer()->WavBuffer{return new WavBuffer{Ok:false,Data:Bytes.New(0)};}
 fn validRawFormat(code:int64,channels:int64,rate:int64,bits:int64)->bool{return WavWireCodec.ValidRawFormat(code,channels,rate,bits);}
 
-pub fn InspectWav(data:bytes,maxInputBytes:int32)->WavFormat{
+// Internal checked extent authority for the old raw WAV and explicit extensible PCM profiles.
+class RawWavInfo{
+    Ok:bool;FormatCode:int32;Channels:int32;SampleRate:int32;Bits:int32;BlockAlign:int32;
+    DataOffset:int32;DataBytes:int32;Frames:int32;ValidBits:int32;SpeakerMask:int64;
+}
+fn BadRawInfo()->RawWavInfo{return new RawWavInfo{Ok:false,FormatCode:0,Channels:0,SampleRate:0,Bits:0,BlockAlign:0,DataOffset:0,DataBytes:0,Frames:0,ValidBits:0,SpeakerMask:0};}
+fn SpeakerCount(mask:int64)->int64{var count:int64=0;var bits=mask;for i in 0..18{count+=bits%2;bits/=2;}return count;}
+// Explicit bounded PCM metadata only; channel samples retain wire order.
+pub class WavExtensiblePcmFormat{
+    readonly Ok:bool;readonly Channels:int32;readonly SampleRate:int32;readonly ContainerBits:int32;readonly ValidBits:int32;
+    readonly BlockAlign:int32;readonly DataOffset:int32;readonly DataBytes:int32;readonly Frames:int32;readonly SpeakerMask:int64;
+    pub fn SpeakerAt(index:int32)->int64{
+        if(!self.Ok||index<0||index>=self.Channels){return 0;}
+        var bit:int64=1;var seen:int32=0;var bits=self.SpeakerMask;
+        for i in 0..18{if(bits%2!=0){if(seen==index){return bit;}seen+=1;}bits/=2;bit*=2;}
+        return 0;
+    }
+}
+fn ScanRawWav(data:bytes,maxInputBytes:int32,extensible:bool)->RawWavInfo{
     const total:int32=data.Len();
-    if(total<12||total>maxInputBytes||total>67108864){return badRawWav();}
-    if(Binary.read_le(data,0,4)!=0x46464952||Binary.read_le(data,4,4)!=total as int64-8||Binary.read_le(data,8,4)!=0x45564157){return badRawWav();}
+    if(total<12||total>maxInputBytes||total>67108864||(extensible&&maxInputBytes>67108864)){return BadRawInfo();}
+    if(Binary.read_le(data,0,4)!=0x46464952||Binary.read_le(data,4,4)!=total as int64-8||Binary.read_le(data,8,4)!=0x45564157){return BadRawInfo();}
     var pos:int32=12;var code:int64=0;var channels:int64=0;var rate:int64=0;var bits:int64=0;var align:int64=0;
-    var dataOff:int32=0;var sizeData:int32=0;var fact:int64=-1;
+    var dataOff:int32=0;var sizeData:int32=0;var fact:int64=-1;var validBits:int64=0;var mask:int64=0;var chunks:int32=0;
     while(pos<total){
-        if(total-pos<8){return badRawWav();}
+        if(extensible){chunks+=1;if(chunks>4096){return BadRawInfo();}}
+        if(total-pos<8){return BadRawInfo();}
         const id=Binary.read_le(data,pos,4);const size=Binary.read_le(data,pos+4,4);const body=pos+8;
-        if(size>total as int64-body as int64||size%2>total as int64-body as int64-size){return badRawWav();}
+        if(size>total as int64-body as int64||size%2>total as int64-body as int64-size){return BadRawInfo();}
+        if(extensible&&size%2!=0&&data[body+size as int32]!=0){return BadRawInfo();}
         if(id==0x20746d66){
-            if(code!=0||(size!=16&&size!=18)){return badRawWav();}
-            if(size==18&&Binary.read_le(data,body+16,2)!=0){return badRawWav();}
-            code=Binary.read_le(data,body,2);channels=Binary.read_le(data,body+2,2);rate=Binary.read_le(data,body+4,4);
+            if(code!=0){return BadRawInfo();}
+            if(extensible){
+                if(size!=40||Binary.read_le(data,body,2)!=65534||Binary.read_le(data,body+16,2)!=22||
+                   Binary.read_le(data,body+24,4)!=1||Binary.read_le(data,body+28,4)!=0x00100000||
+                   Binary.read_le(data,body+32,4)!=0xaa000080||Binary.read_le(data,body+36,4)!=0x719b3800){return BadRawInfo();}
+                code=1;validBits=Binary.read_le(data,body+18,2);mask=Binary.read_le(data,body+20,4);
+            }else{
+                if(size!=16&&size!=18){return BadRawInfo();}
+                if(size==18&&Binary.read_le(data,body+16,2)!=0){return BadRawInfo();}
+                code=Binary.read_le(data,body,2);
+            }
+            channels=Binary.read_le(data,body+2,2);rate=Binary.read_le(data,body+4,4);
             align=Binary.read_le(data,body+12,2);bits=Binary.read_le(data,body+14,2);
-            if(!validRawFormat(code,channels,rate,bits)||align!=channels*(bits/8)||Binary.read_le(data,body+8,4)!=rate*align){return badRawWav();}
+            if(extensible){
+                if(channels<1||channels>8||rate<8000||rate>192000||
+                   !(bits==8||bits==16||bits==24||bits==32)||validBits<1||validBits>bits||
+                   mask<1||mask>262143||SpeakerCount(mask)!=channels){return BadRawInfo();}
+            }else{
+                if(!validRawFormat(code,channels,rate,bits)){return BadRawInfo();}
+                validBits=bits;
+            }
+            if(align!=channels*(bits/8)||Binary.read_le(data,body+8,4)!=rate*align){return BadRawInfo();}
         }else if(id==0x61746164){
-            if(code==0||dataOff!=0){return badRawWav();}dataOff=body;sizeData=size as int32;
+            if(code==0||dataOff!=0){return BadRawInfo();}dataOff=body;sizeData=size as int32;
         }else if(id==0x74636166){
-            if(fact>=0||size!=4){return badRawWav();}fact=Binary.read_le(data,body,4);
+            if(fact>=0||size!=4){return BadRawInfo();}fact=Binary.read_le(data,body,4);
         }
         pos=body+size as int32+(size%2) as int32;
     }
-    if(code==0||dataOff==0||sizeData as int64%align!=0){return badRawWav();}
+    if(code==0||dataOff==0||sizeData as int64%align!=0){return BadRawInfo();}
     const frames=sizeData/ (align as int32);
-    if(fact>=0&&fact!=frames as int64){return badRawWav();}
-    return new WavFormat{Ok:true,FormatCode:code as int32,Channels:channels as int32,SampleRate:rate as int32,Bits:bits as int32,BlockAlign:align as int32,DataOffset:dataOff,DataBytes:sizeData,Frames:frames};
+    if(fact>=0&&fact!=frames as int64){return BadRawInfo();}
+    return new RawWavInfo{Ok:true,FormatCode:code as int32,Channels:channels as int32,SampleRate:rate as int32,Bits:bits as int32,BlockAlign:align as int32,DataOffset:dataOff,DataBytes:sizeData,Frames:frames,ValidBits:validBits as int32,SpeakerMask:mask};
 }
 
 // Float words with exponent 255 (NaN/infinity) refuse. Other values are
 // clipped to [-1,+1], then quantized toward zero to Q31 (positive max 2^31-1).
-pub fn DecodeWavQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->WavBuffer{
-    const h=InspectWav(data,maxInputBytes);
-    if(!h.Ok||firstFrame<0||frameCount<0||firstFrame>h.Frames||frameCount>h.Frames-firstFrame||maxOutputBytes<0){return badWavBuffer();}
+fn DecodeRawWavWindow(data:bytes,h:RawWavInfo,firstFrame:int32,frameCount:int32,maxOutputBytes:int32,extensible:bool)->WavBuffer{
+    if(!h.Ok||firstFrame<0||frameCount<0||firstFrame>h.Frames||frameCount>h.Frames-firstFrame||maxOutputBytes<0||(extensible&&maxOutputBytes>67108864)){return badWavBuffer();}
     const count:int64=(frameCount as int64)*(h.Channels as int64);
     const size=count*4;
     if(size>maxOutputBytes as int64||size>67108864){return badWavBuffer();}
@@ -176,6 +212,12 @@ pub fn DecodeWavQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:i
             const word=Binary.read_le(data,start+i*width,4);
             if(word/8388608%256==255){return badWavBuffer();}
         }
+    }
+    // Extensible PCM valid bits are left aligned. Refuse nonzero unused
+    // low bits in the selected window before any Q31 output allocation.
+    if(extensible&&h.ValidBits<h.Bits){
+        var divisor:int64=1;for j in 0..(h.Bits-h.ValidBits){divisor*=2;}
+        for i in 0..count32{if(Binary.read_le(data,start+i*width,width)%divisor!=0){return badWavBuffer();}}
     }
     const out=Bytes.New(size as int32);
     for i in 0..count32{
@@ -192,6 +234,24 @@ pub fn DecodeWavQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:i
         Binary.write_signed_le(out,i*4,4,value);
     }
     return new WavBuffer{Ok:true,Data:out};
+}
+
+pub fn InspectWav(data:bytes,maxInputBytes:int32)->WavFormat{
+    const h=ScanRawWav(data,maxInputBytes,false);
+    if(!h.Ok){return badRawWav();}
+    return new WavFormat{Ok:true,FormatCode:h.FormatCode,Channels:h.Channels,SampleRate:h.SampleRate,Bits:h.Bits,BlockAlign:h.BlockAlign,DataOffset:h.DataOffset,DataBytes:h.DataBytes,Frames:h.Frames};
+}
+pub fn InspectWavExtensiblePcm(data:bytes,maxInputBytes:int32)->WavExtensiblePcmFormat{
+    const h=ScanRawWav(data,maxInputBytes,true);
+    return new WavExtensiblePcmFormat{Ok:h.Ok,Channels:h.Channels,SampleRate:h.SampleRate,ContainerBits:h.Bits,ValidBits:h.ValidBits,BlockAlign:h.BlockAlign,DataOffset:h.DataOffset,DataBytes:h.DataBytes,Frames:h.Frames,SpeakerMask:h.SpeakerMask};
+}
+pub fn DecodeWavQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->WavBuffer{
+    const h=ScanRawWav(data,maxInputBytes,false);
+    return DecodeRawWavWindow(data,h,firstFrame,frameCount,maxOutputBytes,false);
+}
+pub fn DecodeWavExtensiblePcmQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->WavBuffer{
+    const h=ScanRawWav(data,maxInputBytes,true);
+    return DecodeRawWavWindow(data,h,firstFrame,frameCount,maxOutputBytes,true);
 }
 
 // Input is interleaved signed Q31 LE. Quantization toward zero; no dither.
