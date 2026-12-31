@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.16.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.17.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -154,3 +154,5 @@ Known-final PCM16 sequential RIFF/RF64 writer development via NewWavPcm16Writer:
 - v0.16.0 exact aggregate official Wang1.0.11 Mac ARM64 CWANG=0 strict593/32 zero,75 files170 each Source/WBC/native (510 actual),105 source/test and manifest/toolchain/lock unchanged. Known canonical FLAC16 complete-frame reader zero MD5 only, bounded detached output and virtual header, shared old whole-file verification/copy. Initial load cap44 green steps; verified initial88 raw then missing182 only, no duplicate. Aggregate `f44a44688da4356a8a79f051fed184587a765b45ff072698ff3247ff0527522d`; independent tag-installed separate, prior0.15 immutable. No general codec/file/device/stream provenance.
 
 - Development after v0.16: opt-in `EncodeFlac16Rice` aligned Q31 PCM16 batch only ≤262144 frames, fixed4096/final short, output≤4MiB, explicit abstract work bound; exact per-channel constant/verbatim vs fixed0–4 Rice4 partition0 k0..14 strict-smaller selection, no expansion against old baseline, shared predictor/prefix/CRC/MD5, old default/sequential bytes unchanged (small prefix allocation/copy). Independent tiny synthetic wire and old decoder MD5; actual6×3 standalone and34×3 package strict131/4,602/32 zero; initial E_VAR_OWNER retained. No sequential compressed API, full codec/LPC encoder/performance/device claim. `scripts/FlacRiceEncodeReceipt.json`.
+
+- v0.17.0 exact aggregate official Wang1.0.11 Mac ARM64 CWANG=0 strict602/32 zero,76 files176 each Source/WBC/native (528 actual),106 source/test and manifest/toolchain/lock unchanged. Opt-in PCM16 batch fixed0–4 Rice4 partition0 exact cost/non-expansion, shared predictor/wire/CRC/MD5, unchanged old default and sequential. Synthetic wire only; no full encoder/sequential compressed/device/quality promise. Aggregate `4c5b8278569f18d03878b3ca5928ddd5cc858bbcf21b8acf778d7e8d68a7f142`, independent exact tag-installed separate; old0.16 immutable.
