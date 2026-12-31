@@ -322,3 +322,8 @@ v0.23 后开发：显式 `InspectCafPcm` / `DecodeCafPcmQ31`，仅已完成 CAF 
 
 
 v0.24 后开发：显式 `DecodeMsAdpcmWavQ31` 仅标准 Microsoft ADPCM WAVE tag2（不同于 IMA0x11），4-bit residual、fmt50/cb32、标准七组 Q8 系数，单/双声道8–192k，完整块与精确 fact，末块逻辑范围允许缩短但仍检查所有存储 nibble。共享既有 IMA RIFF 安全范围规则，旧 IMA 行为不变，avgBytes 只作元数据。初始 delta16..32767/predictor0..6，带符号除法朝零、PCM16 饱和后 Q31×65536，delta 超有符号32位拒绝，无静默绕回；高 nibble 优先。输入/输出≤64MiB、≤4096 chunks、先检查块头和逻辑范围、每块独立有界工作区与复制，无部分输出。旧 PCM/IMA/Detect 不变，无不完整物理块/自定义系数/Xbox 特有变体/编码/通用 codec/文件/设备/音质承诺。独立原始非音乐 struct 和整数 oracle，开发验证 FFmpeg mono112/stereo64 PCM 字节完全一致，短 fact 外部64存储64 vs Wang 逻辑52，明确记录长度差异；无外部运行依赖。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict681/35 零诊断、新6+旧20×3实测78。`scripts/MsAdpcmReceipt.json` 与向量，v0.24 保持不变。
+
+
+## v0.25.0 精确聚合验证（源码发布候选）
+
+显式有界标准七系数 Microsoft ADPCM WAVE tag2 解码，共享旧 IMA RIFF 范围、单/双声道完整块与精确 fact 末块逻辑帧、checked predictor/delta，带符号 Q31。独立原始非音乐向量，外部 PCM16 mono112/stereo64 存储字节精确，短 fact 存储64 vs Wang 逻辑52；无通用相等/自定义系数/编码/文件/设备/Detect变更。官方 Wang1.0.11 Mac ARM64 CWANG=0 strict681/35 零诊断，84 文件232 各 Source/WBC/native（696实测），117 source/test 与 manifest/toolchain/lock 精确未变。聚合 `d85dd0619d2f37d2dbf19f5d2bedc097b305258fc18936965afa2f5402026dcc`；独立精确 tag 安装另验，v0.24 不变。

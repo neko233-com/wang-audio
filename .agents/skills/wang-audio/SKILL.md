@@ -8,7 +8,7 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 
 Use the exact package API, not a guessed standard-library equivalent.
 
-- Package: `wang-audio`, manifest version `0.24.0`, entry `src/Audio.wang`.
+- Package: `wang-audio`, manifest version `0.25.0`, entry `src/Audio.wang`.
 - Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
 - Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
@@ -215,3 +215,8 @@ Bounded finalized CAF v1 packed signed BE/LE PCM import, mono/stereo8/16/24/32 f
 
 
 Development after v0.24: explicit `DecodeMsAdpcmWavQ31(raw,maxInputBytes,maxOutputBytes)` for standard Microsoft ADPCM WAVE tag2 (not IMA0x11), 4-bit residuals, fmt50/cb32 and exact standard seven Q8 coefficient pairs. Mono/stereo 8–192k, complete blocks, samples/block=2+(align−7ch)×2/ch ≤65535; unique exact fact counts, only final logical rows may be shorter, all stored nibbles still checked. Positive avgBytes metadata only; not a timing assertion. Shared existing bounded IMA RIFF extent/chunk/fact geometry, old IMA acceptance unchanged. Per-block initial delta16..32767/predictor0..6, signed truncate /256, exact PCM16 saturation then Q31 ×65536, checked adapted delta≤signed32 (refuses instead of arbitrary wrap), high-nibble first (mono time or stereo L/R). Input/output≤64MiB with caller caps and ≤4096 chunks; all block headers and geometry checked before output allocation, one bounded detached block scratch/copy, no partial output on invalid stored tail. Existing WAV PCM/IMA/Detect unchanged. No partial physical blocks, custom coefficients, Xbox-specific profile, encoder, full codec, file/device/physical or fidelity claim. Microsoft RIFF1994 pp22–25 https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/RIFFNEW.pdf and published numerical adaptation values https://ffmpeg.org/doxygen/trunk/adpcm__data_8c.html . Original nonmusical hand-written struct wire and independent integer arithmetic `scripts/MsAdpcmReference.py`; pinned developer-only FFmpeg exact full corresponding PCM16 bytes mono112, stereo64, short fact external64 stored64 vs logical52, Wang honors fact and exact logical Q31. Exact external output difference retained (extent only), not universal decoder equivalence. No external runtime. Actual official Wang1.0.11 Mac ARM64 CWANG=0 strict681/35 zero, new6 + prior20 each Source/WBC/native (78 actual). `scripts/MsAdpcmReceipt.json`, `scripts/MsAdpcmVectors.json`. Prior v0.24 immutable; stable pending.
+
+
+## v0.25.0 exact aggregate qualification (source-release candidate)
+
+Explicit bounded standard seven-coefficient Microsoft ADPCM WAVE tag2 decoding, shared prior IMA RIFF geometry, mono/stereo complete blocks and exact logical fact final rows, checked predictor/adapted delta and signed Q31. Tiny independent original wire external PCM16 stored bytes exact mono112/stereo64 and short stored64 vs logical52, Wang honors fact; no general equivalence, custom coefficients, encoder, file/device, or Detect change. Official Wang1.0.11 Mac ARM64 CWANG=0 strict681/35 zero,84 files232 each Source/WBC/native (696 actual),117 source/test exact and unchanged manifest/toolchain/lock. Aggregate `d85dd0619d2f37d2dbf19f5d2bedc097b305258fc18936965afa2f5402026dcc`; independent exact tag-installed separate, prior v0.24 immutable.

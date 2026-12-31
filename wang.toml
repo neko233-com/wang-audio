@@ -1,6 +1,6 @@
 [package]
 name = "wang-audio"
-version = "0.24.0"
+version = "0.25.0"
 entry = "src/Audio.wang"
 description = "WAV parser and audio container detection, built on wang-bytes"
 authors = ["Neko"]
