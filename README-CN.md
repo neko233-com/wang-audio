@@ -338,3 +338,8 @@ v0.25 后开发：显式 `DecodeFlacMultichannelQ31(data,bits,maxInputBytes,maxD
 
 
 v0.26 后开发：显式 `EncodeFlac24Rice(samples,rate,channels,maxOutputBytes,maxWork)`，精确交错有符号 Q31 PCM24（低8位必须零）、单/双声道、既有 FLAC 常用采样率含96/192k、固定4096与短末块、1..262144帧、输出≤4MiB。复用原 PCM16 唯一 Rice 规划/预测/帧写入/CRC8/16/STREAMINFO MD5，constant/verbatim 或 fixed0–4/partition0 Rice4 k0..14、Rice5 k15..30，严格更小代价、相较原 PCM24 不扩张。分配前检查抽象工作上界 `300000+384*frames*channels`（最大201626592），不代表耗时。共享优化的下界/饱和代价保持确定性平局规则与旧 PCM16 工作及字节契约。原 PCM24 默认和 PCM16 批量/顺序 API 保持。无 LPC 编码、任意 FLAC、PCM24 流式、物理设备、吞吐或音质承诺。独立原始非音乐位流/CRC/MD5 与仅开发验证 FFmpeg 精确 PCM24，96/192k Rice4/5、立体声混合、fallback、constant、短末块。保留初次非恒定4099 Source超时、修正运行旧16 Source超时；不可变0.26旧16基线45s亦超时且可能有并发，不归因回归。优化后原非恒定4099与旧16 Source6同一45s上限均通过；最终七例改为恒定4096+短3斜坡。最终优化 Linux x64 官方 Wang1.0.11 CWANG=0 strict686/35零诊断，受影响13文件各57 Source/WBC/native（171实测）；旧v0.26完整Mac聚合720独立。尚无v0.27全量聚合；旧稳定tag不变。收据与向量 `scripts/FlacRice24Receipt.json`、`scripts/FlacRice24Vectors.json`。
+
+
+## v0.27.0 精确受影响验证（源码发布候选）
+
+显式低位对齐 Q31 PCM24 原生 FLAC Rice4/5 批量编码、单/双声道、96/192k 原始非音乐精确向量、固定0–4 严格确定性选择及 constant/verbatim fallback 与抽象工作上界。共享优化 PCM16/24 规划保持旧字节/平局/工作契约；无吞吐/设备/LPC/PCM24流式/通用 codec 声明。官方 Wang1.0.11 Linux x64 CWANG=0 strict686/35零诊断，受影响13文件各57 Source/WBC/native（171实测），旧50与新7。收据 `92289ebaf3468156cb639b82f62ce7024f0d078f54e6ddafc152f49ed237939b`。旧v0.26完整Mac ARM64聚合240×3（720实测）独立，旧118 source/test中116精确不变加一新测试，非受影响73文件190例只作未变清单、未重跑或计入新聚合。依赖lock/toolchain相同，v0.27清单86文件247例非全通过计数。不可变tag独立Linux marker另验，v0.26 refs保留；早期超时及优化聚焦证据保留。
