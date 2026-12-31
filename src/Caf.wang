@@ -1,0 +1,68 @@
+// Bounded finalized Core Audio Format v1 packed signed integer PCM import.
+// Apple CAF file specification: fixed one frame per LPCM packet, flags 0/2.
+// No unknown-length data, pakt trim, compression, float, unpacked samples,
+// speaker layout or ancillary metadata interpretation.
+import Binary;
+import "PcmIntegerQ31.wang" as PcmInteger;
+pub class CafPcmInfo{
+    Ok:bool;Error:string;Channels:int32;SampleRate:int32;Bits:int32;LittleEndian:bool;
+    BlockAlign:int32;Frames:int32;DataOffset:int32;DataBytes:int32;EditCount:int64;
+}
+fn BadInfo(e:string)->CafPcmInfo{return new CafPcmInfo{Ok:false,Error:e,Channels:0,SampleRate:0,Bits:0,LittleEndian:false,BlockAlign:0,Frames:0,DataOffset:0,DataBytes:0,EditCount:0};}
+pub class CafPcmBuffer{Ok:bool;Error:string;Data:bytes;Channels:int32;SampleRate:int32;Frames:int32;}
+fn BadBuffer(e:string)->CafPcmBuffer{return new CafPcmBuffer{Ok:false,Error:e,Data:Bytes.New(0),Channels:0,SampleRate:0,Frames:0};}
+// Positive normalized finite binary64 exactly integer 8k..192k. No float
+// conversion or rounding: exponent p=12..17, low32 mantissa bits all zero.
+fn IntegerRate(data:bytes,at:int32)->int32{
+    const hi=Binary.read_be(data,at,4);const lo=Binary.read_be(data,at+4,4);
+    if(hi>=2147483648||lo!=0){return 0;}
+    const exp=hi/1048576;if(exp<1035||exp>1040){return 0;}
+    const mantissa=1048576+hi%1048576;var divisor:int64=1;
+    const shift=20-(exp as int32-1023);for i in 0..shift{divisor*=2;}
+    if(mantissa%divisor!=0){return 0;}
+    const rate=mantissa/divisor;if(rate<8000||rate>192000){return 0;}
+    return rate as int32;
+}
+pub fn InspectCafPcm(data:bytes,maxInputBytes:int32)->CafPcmInfo{
+    const n=data.Len();
+    if(maxInputBytes<68||maxInputBytes>67108864||n<68||n>maxInputBytes){return BadInfo("InputExtent");}
+    if(Binary.read_be(data,0,4)!=0x63616666||Binary.read_be(data,4,2)!=1||Binary.read_be(data,6,2)!=0){return BadInfo("FileHeader");}
+    // Exact first desc32 chunk, signed64 size bounded before low-word use.
+    if(Binary.read_be(data,8,4)!=0x64657363||Binary.read_be(data,12,4)!=0||Binary.read_be(data,16,4)!=32){return BadInfo("Description");}
+    const rate=IntegerRate(data,20);const flags=Binary.read_be(data,32,4);
+    const channels=Binary.read_be(data,44,4);const bits=Binary.read_be(data,48,4);
+    if(rate==0||Binary.read_be(data,28,4)!=0x6c70636d||(flags!=0&&flags!=2)||channels<1||channels>2||
+       (bits!=8&&bits!=16&&bits!=24&&bits!=32)||Binary.read_be(data,40,4)!=1){return BadInfo("PcmProfile");}
+    const align=(channels*(bits/8)) as int32;
+    if(Binary.read_be(data,36,4)!=align as int64){return BadInfo("PacketExtent");}
+    var pos:int32=52;var chunks:int32=1;var sawData=false;
+    var dataOffset:int32=0;var dataBytes:int32=0;var edit:int64=0;
+    while(pos<n){
+        if(pos>n-12||chunks>=4096){return BadInfo("ChunkExtent");}chunks+=1;
+        const id=Binary.read_be(data,pos,4);const high=Binary.read_be(data,pos+4,4);
+        if(high!=0){return BadInfo("ChunkExtent");}
+        const size=Binary.read_be(data,pos+8,4);const body=pos+12;
+        if(size>n as int64-body as int64){return BadInfo("ChunkExtent");}
+        if(id==0x64657363){return BadInfo("Description");}
+        if(id==0x70616b74){return BadInfo("PacketTableUnsupported");}
+        if(id==0x64617461){
+            if(sawData||size<4){return BadInfo("DataChunk");}
+            edit=Binary.read_be(data,body,4);dataOffset=body+4;dataBytes=(size-4) as int32;sawData=true;
+        }
+        // CAF does not implicitly round to even chunk extents.
+        pos=body+size as int32;
+    }
+    if(!sawData||pos!=n||dataBytes%align!=0){return BadInfo("FrameExtent");}
+    return new CafPcmInfo{Ok:true,Error:"",Channels:channels as int32,SampleRate:rate,Bits:bits as int32,LittleEndian:flags==2,
+        BlockAlign:align,Frames:dataBytes/align,DataOffset:dataOffset,DataBytes:dataBytes,EditCount:edit};
+}
+pub fn DecodeCafPcmQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->CafPcmBuffer{
+    const m=InspectCafPcm(data,maxInputBytes);
+    if(!m.Ok){return BadBuffer(m.Error);}
+    if(firstFrame<0||frameCount<0||firstFrame>m.Frames||frameCount>m.Frames-firstFrame||maxOutputBytes<0||maxOutputBytes>67108864){return BadBuffer("Window");}
+    const count=(frameCount as int64)*(m.Channels as int64);const size=count*4;
+    if(size>maxOutputBytes as int64||size>67108864){return BadBuffer("OutputLimit");}
+    const width=m.Bits/8;const start=m.DataOffset+firstFrame*m.BlockAlign;const out=Bytes.New(size as int32);
+    for i in 0..count as int32{Binary.write_signed_le(out,i*4,4,PcmInteger.ReadIntegerQ31(data,start+i*width,width,m.LittleEndian,false));}
+    return new CafPcmBuffer{Ok:true,Error:"",Data:out,Channels:m.Channels,SampleRate:m.SampleRate,Frames:frameCount};
+}

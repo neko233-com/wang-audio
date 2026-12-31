@@ -1,0 +1,19 @@
+// Sole integer PCM scalar read for bounded WAV/AIFF/CAF windows.
+// Caller has already validated the exact byte extent and width 1..4.
+import Binary;
+pub fn ReadIntegerQ31(data:bytes,at:int32,width:int32,littleEndian:bool,unsigned8:bool)->int64{
+    if(littleEndian){
+        if(width==1){
+            var v=Binary.read_le(data,at,1);
+            if(unsigned8){return (v-128)*16777216;}
+            if(v>=128){v-=256;}return v*16777216;
+        }
+        if(width==2){return Binary.read_signed_le(data,at,2)*65536;}
+        if(width==3){return Binary.read_signed_le(data,at,3)*256;}
+        return Binary.read_signed_le(data,at,4);
+    }
+    var modulus:int64=4294967296;
+    if(width==1){modulus=256;}else if(width==2){modulus=65536;}else if(width==3){modulus=16777216;}
+    var v=Binary.read_be(data,at,width);if(v>=modulus/2){v-=modulus;}
+    return v*(4294967296/modulus);
+}

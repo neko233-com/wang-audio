@@ -3,6 +3,7 @@
 // normalized positive integer rate, unblocked zero-offset SSND. Unknown
 // ancillary chunks are extent-checked and skipped, not interpreted.
 import Binary;
+import "PcmIntegerQ31.wang" as PcmInteger;
 pub class AiffInfo{Ok:bool;Error:string;Channels:int32;SampleRate:int32;Bits:int32;BlockAlign:int32;Frames:int32;DataOffset:int32;DataBytes:int32;}
 pub class AiffBuffer{Ok:bool;Error:string;Data:bytes;Channels:int32;SampleRate:int32;Frames:int32;}
 fn BadInfo(e:string)->AiffInfo{return new AiffInfo{Ok:false,Error:e,Channels:0,SampleRate:0,Bits:0,BlockAlign:0,Frames:0,DataOffset:0,DataBytes:0};}
@@ -53,12 +54,7 @@ pub fn DecodeAiffQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:
     const count=(frameCount as int64)*(m.Channels as int64);const size=count*4;
     if(size>maxOutputBytes as int64||size>67108864){return BadBuffer("OutputLimit");}
     const width=m.Bits/8;const start=m.DataOffset+firstFrame*m.BlockAlign;
-    const moduli:[int64]=[256,65536,16777216,4294967296];
-    const modulus=moduli.Get(width-1);const scale=4294967296/modulus;
     const out=Bytes.New(size as int32);
-    for i in 0..count as int32{
-        var v=Binary.read_be(data,start+i*width,width);if(v>=modulus/2){v-=modulus;}
-        Binary.write_signed_le(out,i*4,4,v*scale);
-    }
+    for i in 0..count as int32{Binary.write_signed_le(out,i*4,4,PcmInteger.ReadIntegerQ31(data,start+i*width,width,false,false));}
     return new AiffBuffer{Ok:true,Error:"",Data:out,Channels:m.Channels,SampleRate:m.SampleRate,Frames:frameCount};
 }

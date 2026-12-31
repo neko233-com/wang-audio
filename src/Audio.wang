@@ -9,6 +9,8 @@ import "SilkUnvoiced.wang" as SilkUnvoicedCodec;
 import "PcmConvert.wang" as PcmCodec;
 import "WavWire.wang" as WavWireCodec;
 import "Aiff.wang" as AiffCodec;
+import "Caf.wang" as CafCodec;
+import "PcmIntegerQ31.wang" as PcmInteger;
 import "WavPcm16Writer.wang" as WavWriterCodec;
 import "WavPcm16Reader.wang" as WavReaderCodec;
 import "CaptureMixer.wang" as CaptureCodec;
@@ -223,10 +225,7 @@ fn DecodeRawWavWindow(data:bytes,h:RawWavInfo,firstFrame:int32,frameCount:int32,
             const word=Binary.read_le(data,at,4);
             const f=Math.Float32FromBits(word as uint32) as float64;
             if(f<= -1.0){value=-2147483648;}else if(f>=1.0){value=2147483647;}else{value=(f*2147483648.0) as int64;}
-        }else if(width==1){value=(Binary.read_le(data,at,1)-128)*16777216;}
-        else if(width==2){value=Binary.read_signed_le(data,at,2)*65536;}
-        else if(width==3){value=Binary.read_signed_le(data,at,3)*256;}
-        else{value=Binary.read_signed_le(data,at,4);}
+        }else{value=PcmInteger.ReadIntegerQ31(data,at,width,true,true);}
         Binary.write_signed_le(out,i*4,4,value);
     }
     return new WavBuffer{Ok:true,Data:out};
@@ -445,3 +444,7 @@ pub fn NewImaAdpcmWavReader(header:bytes,epoch:int64)->ImaCodec.ImaAdpcmWavReade
 // Explicit native uncompressed signed big-endian AIFF import.
 pub fn InspectAiff(data:bytes,maxInputBytes:int32)->AiffCodec.AiffInfo{return AiffCodec.InspectAiff(data,maxInputBytes);}
 pub fn DecodeAiffQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->AiffCodec.AiffBuffer{return AiffCodec.DecodeAiffQ31(data,firstFrame,frameCount,maxInputBytes,maxOutputBytes);}
+
+// Finalized packed signed CAF PCM import; no platform provider.
+pub fn InspectCafPcm(data:bytes,maxInputBytes:int32)->CafCodec.CafPcmInfo{return CafCodec.InspectCafPcm(data,maxInputBytes);}
+pub fn DecodeCafPcmQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->CafCodec.CafPcmBuffer{return CafCodec.DecodeCafPcmQ31(data,firstFrame,frameCount,maxInputBytes,maxOutputBytes);}
