@@ -1,0 +1,32 @@
+import "../src/Audio.wang" as F;
+import Binary;
+fn Make(name:string)->bytes{
+ var n:int32=32;var ch:int32=1;if(name=="stereo"){n=29;ch=2;}else if(name=="fallback"){n=31;}else if(name=="multi"){n=4099;}else if(name=="constant"){n=3;}
+ const out=Bytes.New(n*ch*4);for i in 0..n{
+  var value:int32=i*17-101;
+  if(name=="stereo"){value=i*i-100;var second:int32= -32768;if(i%2!=0){second=32767;}Binary.write_signed_le(out,i*ch*4+4,4,second*65536);}
+  else if(name=="fallback"){value= -32768;if(i%2!=0){value=32767;}}
+  else if(name=="multi"){value=i-2048;}else if(name=="constant"){value=7;}
+  Binary.write_signed_le(out,i*ch*4,4,value*65536);
+ }return out;
+}
+fn Check(name:string,rate:int32,ch:int32,wire:string,fallback:bool){
+ const samples=Make(name);const frames=samples.Len()/(ch*4);const budget=300000+192*(frames as int64)*(ch as int64);const cap=wire.Len()/2;
+ Assert(!F.EncodeFlac16Rice(samples,rate,ch,cap,budget-1).Ok&&!F.EncodeFlac16Rice(samples,rate,ch,cap-1,budget).Ok);
+ const actual=F.EncodeFlac16Rice(samples,rate,ch,cap,budget);Assert(actual.Ok&&actual.SampleRate==rate&&actual.Channels==ch&&actual.Frames==frames&&actual.Md5Present&&!actual.Md5Verified);AssertEq(Crypto.HexEncode(actual.Data),wire);
+ const old=F.EncodeFlac16(samples,rate,ch,65536);Assert(old.Ok&&actual.Data.Len()<=old.Data.Len());if(fallback){AssertEq(Crypto.HexEncode(old.Data),wire);}else{Assert(actual.Data.Len()<old.Data.Len());}
+ const decoded=F.DecodeFlac16(actual.Data,actual.Data.Len(),samples.Len());Assert(decoded.Ok&&decoded.Md5Present&&decoded.Md5Verified&&decoded.Frames==frames);AssertEq(Crypto.HexEncode(decoded.Data),Crypto.HexEncode(samples));
+ const oldDecoded=F.DecodeFlac16(old.Data,old.Data.Len(),samples.Len());Assert(oldDecoded.Ok&&oldDecoded.Md5Verified);AssertEq(Crypto.HexEncode(oldDecoded.Data),Crypto.HexEncode(samples));
+ actual.Data[actual.Data.Len()-1]=(actual.Data[actual.Data.Len()-1]+1)%256;Assert(!F.DecodeFlac16(actual.Data,actual.Data.Len(),samples.Len()).Ok);
+}
+@Test fn RampFixedOrderTwo(){Check("ramp",48000,1,"664c614380000022100010000000140000140bb800f0000000203e32aece671d33b7674b868bd09fabbffff87a0800001f9a14ff9bffac003fffffff78bc",false);}
+@Test fn StereoCrossChannelBitPadding(){Check("stereo",44100,2,"664c614380000022100010000000510000510ac442f00000001d45468b11b9bf4d919400962307250a43fff8791800001c5216ff9cff9dffa0003ffffff0280007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80000dc2f",false);}
+@Test fn VerbatimFallback(){Check("fallback",48000,1,"664c614380000022100010000000490000490bb800f00000001fd5cd71a3aa9ce657576b3f6ee6c26dc5fff87a0800001e9d0280007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff80007fff8000cb61",true);}
+@Test fn MultiFrameFinalShort(){Check("multi",48000,1,"664c6143800000221000100000000f0002100bb800f000001003b96f614e537f3f47ae61c81d288007e6fff87a08000ffff714f800f801003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe9f0fff87a08010002a21208000009fe3a",false);}
+@Test fn ConstantFallback(){Check("constant",48000,1,"664c6143800000221000100000000d00000d0bb800f0000000030a69d1696289d845e12f3f06273b484bfff87a08000002c9000007797b",true);}
+@Test fn InvalidProfileAndExactWorkBounds(){
+ const s=Make("ramp");const budget=300000+192*32;
+ Assert(!F.EncodeFlac16Rice(Bytes.New(0),48000,1,65536,budget).Ok&&!F.EncodeFlac16Rice(s,44101,1,65536,budget).Ok&&!F.EncodeFlac16Rice(s,48000,3,65536,budget).Ok&&!F.EncodeFlac16Rice(Bytes.New(3),48000,1,65536,budget).Ok);
+ Assert(!F.EncodeFlac16Rice(s,48000,1,4194305,budget).Ok&&!F.EncodeFlac16Rice(s,48000,1,65536,101000001).Ok);
+ s[0]=1;Assert(!F.EncodeFlac16Rice(s,48000,1,65536,budget).Ok);
+}

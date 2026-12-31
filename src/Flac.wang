@@ -75,17 +75,22 @@ fn frameBytes(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,s
     for ch in 0..channels{if(constantChannel(samples,start,block,ch,channels)){total+=1+sampleWidth;}else{total+=1+block*sampleWidth;}}
     return total;
 }
+// Shared fixed-block header owner, including its CRC8.
+fn makeFixedPrefix(block:int32,frame:int32,channels:int32,bits:int32,rateCode:int32)->bytes{
+    const width=numberWidth(frame);if(width<1||block<1||block>4096||channels<1||channels>2||(bits!=16&&bits!=24)||rateCode<1||rateCode>11){return Bytes.New(0);}
+    const out=Bytes.New(7+width);var depthCode:int32=8;if(bits==24){depthCode=12;}var pos:int32=0;
+    out[pos]=255;out[pos+1]=248;out[pos+2]=112+rateCode;out[pos+3]=(channels-1)*16+depthCode;
+    Binary.write_be(out,pos+4,width,encodedNumber(frame));pos+=4+width;
+    Binary.write_be(out,pos,2,block as int64-1);pos+=2;out[pos]=crc(out,0,pos,8);return out;
+}
 // Sole owned fixed-block frame builder. Caller prevalidates exact sample,
 // frame, block and computed size; no borrowed output escapes. Batch copies
 // one bounded block into its final buffer; sequential returns it directly.
 fn makeFixedFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,bits:int32,rateCode:int32,size:int32)->bytes{
     if(size<1||size>24592){return Bytes.New(0);}
     const out=Bytes.New(size);
-    const sampleWidth=bits/8;const scale=power2(32-bits);var depthCode:int32=8;if(bits==24){depthCode=12;}
-    var pos:int32=0;const begin=pos;
-    out[pos]=255;out[pos+1]=248;out[pos+2]=112+rateCode;out[pos+3]=(channels-1)*16+depthCode;
-    const width=numberWidth(frame);Binary.write_be(out,pos+4,width,encodedNumber(frame));pos+=4+width;
-    Binary.write_be(out,pos,2,block as int64-1);pos+=2;out[pos]=crc(out,begin,pos,8);pos+=1;
+    const sampleWidth=bits/8;const scale=power2(32-bits);const prefix=makeFixedPrefix(block,frame,channels,bits,rateCode);if(prefix.Len()<1||!Binary.copy(out,0,prefix,0,prefix.Len())){return Bytes.New(0);}
+    var pos=prefix.Len();const begin:int32=0;
     for ch in 0..channels{
         if(constantChannel(samples,start,block,ch,channels)){
             out[pos]=0;Binary.write_signed_be(out,pos+1,sampleWidth,Binary.read_signed_le(samples,(start*channels+ch)*4,4)/scale);pos+=1+sampleWidth;
@@ -188,6 +193,14 @@ fn metadata(data:bytes,maxInputBytes:int32,maxDecodedBytes:int32,sampleBits:int3
 // is verified before exposing any data; unknown all-zero checksum is explicit.
 fn power2(bits:int32)->int64{var result:int64=1;for i in 0..bits{result*=2;}return result;}
 fn floorDiv(x:int64,positive:int64)->int64{var result=x/positive;if(x<0&&x%positive!=0){result-=1;}return result;}
+// Shared exact fixed predictor scalar. Decoder holds coded signed words
+// (scale1); encoder supplies aligned Q31 (scale65536).
+fn fixedPredictor(samples:bytes,at:int32,step:int32,order:int32,scale:int64)->int64{
+    if(order==0){return 0;}const p1=Binary.read_signed_le(samples,at-step,4)/scale;if(order==1){return p1;}
+    const p2=Binary.read_signed_le(samples,at-2*step,4)/scale;if(order==2){return 2*p1-p2;}
+    const p3=Binary.read_signed_le(samples,at-3*step,4)/scale;if(order==3){return 3*p1-3*p2+p3;}
+    const p4=Binary.read_signed_le(samples,at-4*step,4)/scale;return 4*p1-6*p2+4*p3-p4;
+}
 class FlacFrameResult{Ok:bool;End:int32;Data:bytes;}
 fn badFrame()->FlacFrameResult{return new FlacFrameResult{Ok:false,End:0,Data:Bytes.New(0)};}
 // Sole owning decoded-frame workspace. All callers validate header/block
@@ -239,13 +252,7 @@ fn decodeFrame(data:bytes,begin:int32,h:FlacHeader,channels:int32,sampleBits:int
                         if(lpc){
                             for q in 0..order{predictor+=Binary.read_signed_le(coefficients,q*4,4)*Binary.read_signed_le(out,at-(q+1)*step,4);}
                             predictor=floorDiv(predictor,divisor);
-                        }else if(order>=1){const p1=Binary.read_signed_le(out,at-step,4);predictor=p1;
-                            if(order>=2){const p2=Binary.read_signed_le(out,at-2*step,4);predictor=2*p1-p2;
-                                if(order>=3){const p3=Binary.read_signed_le(out,at-3*step,4);predictor=3*p1-3*p2+p3;
-                                    if(order>=4){const p4=Binary.read_signed_le(out,at-4*step,4);predictor=4*p1-6*p2+4*p3-p4;}
-                                }
-                            }
-                        }
+                        }else{predictor=fixedPredictor(out,at,step,order,1);}
                         const value=predictor+residual;if(value< -bound||value>=bound){return badFrame();}
                         Binary.write_signed_le(out,at,4,value);index+=1;
                     }
@@ -414,4 +421,102 @@ pub class Flac16SequentialReader{
 pub fn NewFlac16SequentialReader(header:bytes,epoch:int64)->Flac16SequentialReader{
  const m=InspectKnownFlac16Header(header);const valid=m.Ok&&epoch>0;var t:int64=0;var e:int64=0;var off:int64=0;if(valid){t=m.Frames;e=epoch;off=42;}
  return new Flac16SequentialReader{rate:m.SampleRate,channels:m.Channels,total:t,epoch:e,offset:off,frames:0,frameIndex:0,active:valid,done:false};
+}
+
+// Explicit fixed predictor/Rice4 partition0 batch profile. Cost selection
+// is deterministic and never exceeds the original per-channel baseline.
+class RiceChannelPlan{Mode:int32;Order:int32;K:int32;Bits:int32;}
+fn planRiceChannel(samples:bytes,start:int32,block:int32,ch:int32,channels:int32)->RiceChannelPlan{
+    if(constantChannel(samples,start,block,ch,channels)){return new RiceChannelPlan{Mode:0,Order:0,K:0,Bits:24};}
+    var mode:int32=1;var bestOrder:int32=0;var bestK:int32=0;var best:int64=8+16*block;
+    const step=channels*4;
+    for order in 0..5{
+        if(order<block){
+            const costs=Bytes.New(120);const base:int64=18+16*order;
+            for k in 0..15{Binary.write_le(costs,k*8,8,base);}
+            for i in order..block{
+                const at=((start+i)*channels+ch)*4;const actual=Binary.read_signed_le(samples,at,4)/65536;
+                const residual=actual-fixedPredictor(samples,at,step,order,65536);
+                if(residual< -524288||residual>524288){return new RiceChannelPlan{Mode:1,Order:0,K:0,Bits:8+16*block};}
+                var folded=residual*2;if(residual<0){folded= -residual*2-1;}
+                var divisor:int64=1;
+                for k in 0..15{
+                    const current=Binary.read_le(costs,k*8,8);
+                    if(current<best){var next=current+folded/divisor+1+k as int64;if(next>best){next=best;}Binary.write_le(costs,k*8,8,next);}
+                    divisor*=2;
+                }
+            }
+            for k in 0..15{const cost=Binary.read_le(costs,k*8,8);if(cost<best){best=cost;mode=2;bestOrder=order;bestK=k;}}
+        }
+    }
+    return new RiceChannelPlan{Mode:mode,Order:bestOrder,K:bestK,Bits:best as int32};
+}
+class RiceFramePlan{Size:int32;PayloadBits:int32;Mode0:int32;Order0:int32;K0:int32;Mode1:int32;Order1:int32;K1:int32;}
+fn planRiceFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int32)->RiceFramePlan{
+    const a=planRiceChannel(samples,start,block,0,channels);var bits=a.Bits;var mode1:int32=0;var order1:int32=0;var k1:int32=0;
+    if(channels==2){const b=planRiceChannel(samples,start,block,1,channels);bits+=b.Bits;mode1=b.Mode;order1=b.Order;k1=b.K;}
+    const size=9+numberWidth(frame)+(bits+7)/8;
+    return new RiceFramePlan{Size:size,PayloadBits:bits,Mode0:a.Mode,Order0:a.Order,K0:a.K,Mode1:mode1,Order1:order1,K1:k1};
+}
+// Direct bounded owner-local bit writes. Zero-initialized frame allows
+// unary quotient zero bits to be skipped; only the terminating one is set.
+fn putRiceBits(var out:bytes,at:int32,value:int64,width:int32)->int32{
+    if(at<0||width<0||width>16||at>out.Len()*8-width||value<0||value>=power2(width)){return -1;}
+    for i in 0..width{
+        const p=at+i;const v=value/power2(width-1-i)%2;
+        if(v!=0){out[p/8]=(out[p/8] as int32)+(power2(7-p%8) as int32);}
+    }
+    return at+width;
+}
+fn signed16Bits(value:int64)->int64{if(value<0){return value+65536;}return value;}
+fn makeRiceFrame(samples:bytes,start:int32,block:int32,frame:int32,channels:int32,rateCode:int32,plan:RiceFramePlan)->bytes{
+    if(plan.Size<1||plan.Size>16400||plan.Size>frameBytes(samples,start,block,frame,channels,2)){return Bytes.New(0);}
+    const prefix=makeFixedPrefix(block,frame,channels,16,rateCode);if(prefix.Len()<1){return Bytes.New(0);}
+    var out=Bytes.New(plan.Size);
+    var pos=prefix.Len()*8;const payloadEnd=pos+plan.PayloadBits;const step=channels*4;
+    if((payloadEnd+7)/8+2!=out.Len()){return Bytes.New(0);}
+    for ch in 0..channels{
+        var mode=plan.Mode0;var order=plan.Order0;var k=plan.K0;if(ch==1){mode=plan.Mode1;order=plan.Order1;k=plan.K1;}
+        if(mode==0){pos=putRiceBits(out,pos,0,8);pos=putRiceBits(out,pos,signed16Bits(Binary.read_signed_le(samples,(start*channels+ch)*4,4)/65536),16);}
+        else if(mode==1){pos=putRiceBits(out,pos,2,8);for i in 0..block{pos=putRiceBits(out,pos,signed16Bits(Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/65536),16);}}
+        else if(mode==2&&order>=0&&order<5&&order<block&&k>=0&&k<=14){
+            pos=putRiceBits(out,pos,(8+order)*2,8);
+            for i in 0..order{pos=putRiceBits(out,pos,signed16Bits(Binary.read_signed_le(samples,((start+i)*channels+ch)*4,4)/65536),16);}
+            pos=putRiceBits(out,pos,0,2);pos=putRiceBits(out,pos,0,4);pos=putRiceBits(out,pos,k,4);
+            const divisor=power2(k);
+            for i in order..block{
+                if(pos<0){return Bytes.New(0);}const at=((start+i)*channels+ch)*4;
+                const residual=Binary.read_signed_le(samples,at,4)/65536-fixedPredictor(samples,at,step,order,65536);
+                if(residual< -524288||residual>524288){return Bytes.New(0);}var folded=residual*2;if(residual<0){folded= -residual*2-1;}
+                const q=folded/divisor;const remaining=payloadEnd-pos;
+                if(q>remaining as int64-1-k as int64){return Bytes.New(0);}
+                pos=putRiceBits(out,pos+q as int32,1,1);pos=putRiceBits(out,pos,folded%divisor,k);
+            }
+        }else{return Bytes.New(0);}
+        if(pos<0||pos>payloadEnd){return Bytes.New(0);}
+    }
+    if(pos!=payloadEnd||!Binary.copy(out,0,prefix,0,prefix.Len())){return Bytes.New(0);}const footer=(pos+7)/8;
+    Binary.write_be(out,footer,2,crc(out,0,footer,16) as int64);return out;
+}
+// Opt-in only: existing PCM16/24 batch and sequential writer are unchanged.
+pub fn EncodeFlac16Rice(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,maxWork:int64)->FlacBuffer{
+    const rateCode=commonRateCode(rate);if(rateCode==0||channels<1||channels>2||samples.Len()<1||samples.Len()%(channels*4)!=0||maxOutputBytes<1||maxOutputBytes>4194304){return rejected();}
+    const frames=samples.Len()/(channels*4);if(frames<1||frames>262144||maxWork<300000+192*(frames as int64)*(channels as int64)||maxWork>101000000){return rejected();}
+    for i in 0..samples.Len()/4{if(Binary.read_signed_le(samples,i*4,4)%65536!=0){return rejected();}}
+    var total:int64=42;var start:int32=0;var frame:int32=0;var minFrame:int32=16777215;var maxFrame:int32=0;
+    while(start<frames){
+        var block=frames-start;if(block>4096){block=4096;}const plan=planRiceFrame(samples,start,block,frame,channels);
+        if(plan.Size<1||plan.Size>16400||plan.Size>frameBytes(samples,start,block,frame,channels,2)){return rejected();}
+        total+=plan.Size as int64;if(total>maxOutputBytes as int64){return rejected();}
+        if(plan.Size<minFrame){minFrame=plan.Size;}if(plan.Size>maxFrame){maxFrame=plan.Size;}start+=block;frame+=1;
+    }
+    const out=Bytes.New(total as int32);const digest=FlacMd5.DigestQ31Pcm(samples,2);const header=makeFixedStreamInfo(rate,channels,16,frames as int64,minFrame,maxFrame,digest);
+    if(header.Len()!=42||!Binary.copy(out,0,header,0,42)){return rejected();}
+    var pos:int32=42;start=0;frame=0;
+    while(start<frames){
+        var block=frames-start;if(block>4096){block=4096;}const plan=planRiceFrame(samples,start,block,frame,channels);const encoded=makeRiceFrame(samples,start,block,frame,channels,rateCode,plan);
+        if(encoded.Len()!=plan.Size||!Binary.copy(out,pos,encoded,0,plan.Size)){return rejected();}pos+=plan.Size;start+=block;frame+=1;
+    }
+    if(pos!=out.Len()){return rejected();}
+    return new FlacBuffer{Md5Present:true,Md5Verified:false,Ok:true,Data:out,Channels:channels,SampleRate:rate,Frames:frames};
 }

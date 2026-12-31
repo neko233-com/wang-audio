@@ -1,0 +1,449 @@
+{
+  "independent_reference_sha256": "b2ec90c75bd548ba4606397a334292423defadf23df0651572c1d936851d54bf",
+  "initialRefusal": "Initial strict E_VAR_OWNER 11 bitwriter calls before any tests; exact owner-local var and deferred prefix copy only, no math/profile/test changes.",
+  "public": {
+    "compiler_sha256": "da1e03b7ec26f5a51114ba8cb23aaad987791f16a361fcdc2c4cd2a0422f9f9b",
+    "records": [
+      {
+        "exit": 0,
+        "label": "locked",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "a5a9d4ae27e794dd789fd952a1b10308abad7ee2c6aff17d269be741b731f199"
+      },
+      {
+        "exit": 0,
+        "label": "strict",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "515e88aaa1a26d9b37e01edb1f105a7a38eaf56b9b396f9d8da3b7d2a5dab163"
+      },
+      {
+        "exit": 0,
+        "label": "FlacRiceEncode-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "4924e7beca500471feda139f231aeb7ddf91729ffaba1679dea4df1eebb51f5c"
+      },
+      {
+        "exit": 0,
+        "label": "FlacRiceEncode-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "d638d60d01f8a07948310857ebd38356a34f86c071918280cca5db40b92eec6f"
+      },
+      {
+        "exit": 0,
+        "label": "FlacRiceEncode-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "b5d9680293629cc7b01f4d5092020e0144c64e9bd8ecb9047cc4053b73911510"
+      },
+      {
+        "exit": 0,
+        "label": "FlacSequentialReader-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "8452187e16aad202e274a5e22877d688fa5a0ad52a247d6dd040b82e39cf4012"
+      },
+      {
+        "exit": 0,
+        "label": "FlacSequentialReader-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "4238382aa160e21c13e00136035744532d549af3680788717681c66bcdb5fc8b"
+      },
+      {
+        "exit": 0,
+        "label": "FlacSequentialReader-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "bd8ddbfe58a69cc4f5cc93d582dd647b8d3a000300d00dbb93444638b22a8758"
+      },
+      {
+        "exit": 0,
+        "label": "FlacSequential-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "0df2f26cb30ef7222e0f9edd1cf3ae07767b06318504ee6dcc3aae72ad2dc310"
+      },
+      {
+        "exit": 0,
+        "label": "FlacSequential-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "70a1d0dcff1d23ee02499e65a66770db06641e6a92b6a90f5facb2d082aaa835"
+      },
+      {
+        "exit": 0,
+        "label": "FlacSequential-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "e5bc6722de3ee12c9946dd0329622c46fd7a1f4322f71f017dda308c1a8105a4"
+      },
+      {
+        "exit": 0,
+        "label": "Flac-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "188405becbf4072e8c8c1f8903018171ab6633b429c61a5485f6418b17e012d7"
+      },
+      {
+        "exit": 0,
+        "label": "Flac-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "865a1a8ad4bdb2543ac06ecaadaac44dec222794cb6c42f35be613d1f9baa330"
+      },
+      {
+        "exit": 0,
+        "label": "Flac-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "06531e65262a41f235df727dee3be2f143be03dbb73718292cc18bf9cbaaf254"
+      },
+      {
+        "exit": 0,
+        "label": "FlacEncode24-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "cfd4a787652b2ff792968ee6b4832ca98d0ec925ad4e4fe47ec1d2f5b2c3ad9b"
+      },
+      {
+        "exit": 0,
+        "label": "FlacEncode24-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "f53c65cfa2224e595fef657f271cd8cba9080562292ec202192643dd8a712cfb"
+      },
+      {
+        "exit": 0,
+        "label": "FlacEncode24-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "3bfd190727c134e63b7f7e13d16a7ae01a110c4bf678235f5fd8dc109ec4d1ab"
+      },
+      {
+        "exit": 0,
+        "label": "FlacLpc-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "7736b6c6d251d868f85ef0f2f47d6b626ab59d97f27659f5881d60edc64fb9d1"
+      },
+      {
+        "exit": 0,
+        "label": "FlacLpc-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "045b2493ae5977b414695efcd2c85f6e2cd5914f2c538791cbf3480940b80080"
+      },
+      {
+        "exit": 0,
+        "label": "FlacLpc-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "5250dad756848ae933ed490ec4ca4c96451f7b977bec15ed31cfdf9e6cfb7914"
+      },
+      {
+        "exit": 0,
+        "label": "FlacPublic-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "deac4ed5e251128cf9ae3d3574cae5a6ed8e3a81a9c996d98e0174c5970ae823"
+      },
+      {
+        "exit": 0,
+        "label": "FlacPublic-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "5520c12c8a7766af500faa63ccdf6da7561e5a7b709365f539c4c97ca41b6a27"
+      },
+      {
+        "exit": 0,
+        "label": "FlacPublic-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "32c68d55d8346f74f326e56b4faed80f66c1b86beaad5f71cb531920097c517d"
+      },
+      {
+        "exit": 0,
+        "label": "FlacRice-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "28fdd68e9d394fbdd908f1cdf7ca7e70ee7cd74642e7afe779e6b0e5b7075c8d"
+      },
+      {
+        "exit": 0,
+        "label": "FlacRice-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "6efa72a333ceba1bb3872ea09fbc4624b56af785780c963ad107a2f69179dc4c"
+      },
+      {
+        "exit": 0,
+        "label": "FlacRice-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "056f2ac7e8e1df2455933b3f9e9cb65c1d7d53446acbc420b13eeb95bed635e8"
+      },
+      {
+        "exit": 0,
+        "label": "FlacWide-source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "9de14ad4f2c4f416daa51b3cdc6e2e310266dfc6968818bdf9e860cacaea5159"
+      },
+      {
+        "exit": 0,
+        "label": "FlacWide-wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "bff1ea3b8fe6479b48d611590190a312baf8b4e1c2339324b0999d6ae68c9d42"
+      },
+      {
+        "exit": 0,
+        "label": "FlacWide-native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "d61e3a4380b7c401af66a7373ce23558051afcd6d882ec83a2912839e7777310"
+      }
+    ],
+    "scope": "Direct public opt-in PCM16 FLAC fixed/Rice4 encoder6 plus unchanged prior28 FLAC writer/reader/batch/decoder/public cases; synthetic wire only no device/general codec",
+    "source": {
+      "scripts/FlacRiceEncodeReference.py": "35966fa816ad624d4171cc2ffb4009a29f9eb730a1a744e100cdcc9992d37fa4",
+      "src/Audio.wang": "92872991feac4fa8dbeb31a9742b2633853c214fefd4914dcbcf428e521a3c80",
+      "src/CaptureMixer.wang": "4442b9ed532ffdce83dc0560c8b364ab2c374bb526d403cf1169b94c76eacd75",
+      "src/CeltMath.wang": "daf2234c45b82251fed6ab10dc01c09ddf0e3a9502b961790cce2613a054a470",
+      "src/Flac.wang": "4a808b920d132d2c63eed1514cce69bf674ffaa7c47b2c51d39582f5601c19c1",
+      "src/FlacBits.wang": "ffc9de0c36816d0fefa05047a5b21f1d6797ba8bb767fe3ef791256724c18cb6",
+      "src/FlacMd5.wang": "b30fc0920ebea64f6346446d420074cf6c2ed9ba9e015d55ae864b13663a7a78",
+      "src/G711.wang": "4a6afca26f2c33037645b7b32c2f10a1f9ddb762ee71f4d235edc89bbc2fcac0",
+      "src/Ogg.wang": "148e470f268f4ab31dd8a740099fed8316cf1614540c2dbb5fc747534f8d8e2d",
+      "src/OpusEntropy.wang": "f07acf10a013fa7908c9b1263ca73a786e815478dd9b59258ad80c5d08234667",
+      "src/OpusPvq.wang": "91f5e801d20dd8432f7b5c0fcb422be178a2c871784d2340064d0ab3e7b20f92",
+      "src/PcmConvert.wang": "100cd1d8366ddcaf2d453d55a7c1852054a2ad2382bf3fca13436b5d30d5b27b",
+      "src/SilkFrameReference.wang": "9527106cf06a41dc0473985c5501064cf29956a0527fd588494390d099bd66c2",
+      "src/SilkFrameType.wang": "6839f7ddd71d336e76cf78057ec514332a667556729260667977ce7fdaeb7910",
+      "src/SilkGain.wang": "31a41e05faebaa568bb46b3ad48a554dbe00e4b7d904579c93a142508b970b1c",
+      "src/SilkLsfIndex.wang": "39d4a2807fe74ff3c13002992af11d8f62ae483fe402cb74bc8daf2fceff6a57",
+      "src/SilkLsfLpc.wang": "6cbd4aa18bcb31d1d84bfb1c7a641ffa5f65e25192af5876a24de237b84ee37f",
+      "src/SilkLsfResidual.wang": "93a687a91dc4be3a4d7c71df127ae1b5933db35309dac81ea13018766b86165e",
+      "src/SilkLtp.wang": "e8404fe790b6c2d9ff384e6ba9647f6fda34999f4a17c21e78b660dafac8a0da",
+      "src/SilkMonoPacket.wang": "f87035ccccd49529e95d205b2a490e17a722e3b44dc4047fc4aabaffd47f0db9",
+      "src/SilkPitch.wang": "af2aa34b1a1adadef2cd11c80b8e541e26f0f4eab2c91c575e018a108c5afb42",
+      "src/SilkPlayback48k.wang": "b7363150414aa8c80b4bc59edcf2bd2bb31c1c3c1acf2d0ec4ee9c8d3c71dafc",
+      "src/SilkPulse.wang": "6b17bbaf5e07caade493aae04617a9e56bc166e659930ae138d2e63e8be399d9",
+      "src/SilkSampleMath.wang": "3fef5abe491e4fe3dc30d378109b4ae497b4041274443a6655ce8a937930e6e6",
+      "src/SilkUnvoiced.wang": "2aac7f743ae0733f8960a1e4a2a69cfb1ff03a7defe85ddd2628018efb993c3a",
+      "src/SilkVoicedResidual.wang": "5eff5802271694c04709abf449137e9d4e0ba9901fe7874abb9d8367aaa926fe",
+      "src/WavAdpcm.wang": "9510629539bf5e01d67b6fee581533b0ca4fb92bc12818b8296d1fdc4a45a70d",
+      "src/WavPcm16Reader.wang": "55d1999a2c07ba9f8e45dee6d737c0032b2670a9c8365b6fc273b2b893488d75",
+      "src/WavPcm16Writer.wang": "3bff276e69a2cec3dfefd680071581b6ee11588d483b53aff3f200a47f6def0a",
+      "src/WavWire.wang": "e9bca13bf2378411a0cbc9e520952adff5287d05bde3a4e37d7b972a451978ec",
+      "tests/Audio.test.wang": "78ad13f91d7671e52095773e63da2d8b93d16a819e2f4b22da75b9cace194619",
+      "tests/BandlimitedPublic.test.wang": "3ef8c519f67baa8c7d43d2bf2b6e48880b50b9f9697b31baec4a06a3d288beda",
+      "tests/BandlimitedStream.test.wang": "17001e035e8b3623125305a1ddf70e9cd0f9b0dbd11c38c841ac10fc218f2ff3",
+      "tests/CaptureMixer.test.wang": "a1acb674cd70358972ddbc7ba3b431128110b26fc943c5d37fa0fdcff8e3489f",
+      "tests/CapturePublic.test.wang": "b2a76a86f5ebe9979db94d961e1cc04c4fcb274ba450c3d7f15e1f54b0207703",
+      "tests/CeltFft.test.wang": "1880d06b8c74f3e563937c3113f6c64d400fcdfbc73e821a772349583aa14918",
+      "tests/CeltFftPublic.test.wang": "b6d67ca1a177471e56316222a2c0d4b670cf27de90932dac2fcad6931b2d374e",
+      "tests/CeltFftVectors.wang": "7ad627e59816bcc44ce7ea4af2ffdfdfa6989c71e7c525a4920dc24c3a2393d0",
+      "tests/CeltMath.test.wang": "844ec7435d56853f5512c2f4c5e0009a83d1de2816d8e58c28794ffc472f61b5",
+      "tests/CeltMathPublic.test.wang": "c7431069af05aef344cbe6cb61bee732b110f5be910e2d628333d96e261ad620",
+      "tests/Flac.test.wang": "5d6a37791aa9039b05af5443c6e024bf7a09d888d47ada64210c0b740cd3c5c7",
+      "tests/FlacEncode24.test.wang": "60511b6e793df24e7399fc0fe2e978f2943101dce547ab158688f4e89805574f",
+      "tests/FlacLpc.test.wang": "146ee48714708a35d76c2ecd75357191d0ce8685575001826e82f867fe26cecd",
+      "tests/FlacPublic.test.wang": "f21ef682d8ae9982cf423a760255365fcd6316f74be6cb1453c379561d5f7486",
+      "tests/FlacRice.test.wang": "df6cd9033dbba5d72e4a798d279ffa84e2cd679b85520cbe462061155a994444",
+      "tests/FlacRiceEncode.test.wang": "875e2fcc821154cbd9befa501d1c922a74da5f89ffc1791b5e5a106e59510936",
+      "tests/FlacSequential.test.wang": "dc3ad90cf3665a799b66714965d78867d7d0ac93e5c56adc31ace76c1e09cd6b",
+      "tests/FlacSequentialReader.test.wang": "3440c274cd60126d413ea318fc924d3e89dd0e15d4520ce30bd26419938fab71",
+      "tests/FlacWide.test.wang": "8a0f0886aa39a378a548a1084e568e69fa509ff41326217e75c8de455e6b4aea",
+      "tests/G711.test.wang": "f9cd19570b8805af913d8303cf64164249f7b1b59b9d007def7533830b1bfddc",
+      "tests/ImaEncode.test.wang": "fbc06f30fd6e13bbbd7db8b06b82f5d462e183fffa6f9d92a5bf76a9cde14d2b",
+      "tests/Ogg.test.wang": "48036e66aa28d1ab2ef586d85247c00ba568132bfae31ba0d3b3d6e43f463922",
+      "tests/OggIncrementalMux.test.wang": "e557fb1de282baca49241eb65dcdbca8e82895e0de126c40f5ab602922eb2d93",
+      "tests/OggMux.test.wang": "c90aa14cb599ee30e4f3164f48a5775c99b5a412e43fc41e1a8f6111262fcf11",
+      "tests/OggPublic.test.wang": "0ff8ba56cf189ab8a624e37ec250841e1e17c13c1df1de48cd6baeaae11222f2",
+      "tests/OggStream.test.wang": "79a2d36adf905f19ad747b25a8591ebcbdc5b0ad7c9ddff0820de63e9df8266e",
+      "tests/OpusEntropy.test.wang": "1ff5753cd9443b8c224d7397871bc49977c6408482b3bce3e5e5205021b6731b",
+      "tests/OpusEntropyPublic.test.wang": "b72c011df33c35657114ecc7a468a018a8241e5abd3eaf1aaa792e0bda3f0602",
+      "tests/OpusPvq.test.wang": "178552fcb2b622644c9153ee35c50d4ef9b26678690c2ba2a4dd8d5d64044107",
+      "tests/OpusPvqPublic.test.wang": "3292c8e2dfb8bb5ebbb0a3f82ed8c832c6377a73e76852904dbf198e5c999690",
+      "tests/Pcm16Raw.test.wang": "9049ac2c5955cb74d066f2da1ef04536410da7115b13f3ad9b01e39f41c189dd",
+      "tests/PcmConvert.test.wang": "be856df2c6536b43b2db78c4a235eb26ea5a8b7b4e209e5b4bb98df8b60eeb50",
+      "tests/PcmPublic.test.wang": "4700d0e71c132b8b59100ca8587de833b24b94d01599eb96868cca935ec30ca0",
+      "tests/SilkFrameReference.test.wang": "3e29a1713b35ecf2d0e85eed119487e1fddcfde1d915c23853acca3e6f7eff81",
+      "tests/SilkFrameReferencePublic.test.wang": "00d719c86e4c12fcedd06d4d845d17c659b0e86657492253c9575acf41269cb6",
+      "tests/SilkFrameType.test.wang": "66938f53acdc39a6c90221d0bc0de0892140ebaa1598408984dfe9f321667541",
+      "tests/SilkFrameTypePublic.test.wang": "174ff552f0ff564e44158416126c836a89bea53778e1b613495094c0f30fd30e",
+      "tests/SilkGain.test.wang": "31e41eb8cd907b82681dcfcc46cdfa08547fb456562712bddec422562065ff8c",
+      "tests/SilkGainPublic.test.wang": "deca520cad200f60eb79ad97500cb0d1897b7fca79a5a7a2c7cec087e9449a57",
+      "tests/SilkLsfIndex.test.wang": "32c7f33d08c69b33b674a9623519065cb15ae77a3c5938c9d4449b0ce8e8fa10",
+      "tests/SilkLsfIndexPublic.test.wang": "f427d8480a7919a769adbb20b8136ddb8f6c519c392525268afc85f3e63203ee",
+      "tests/SilkLsfInterpolation.test.wang": "a552811e56e9dc3ac400c8506f6fbc45ebe5c0fb0f51a50809d1e026ff471b3a",
+      "tests/SilkLsfInterpolationPublic.test.wang": "ed23bf1c135459179c79050008d4d310d92454a167279beaa6d87d33683616e6",
+      "tests/SilkLsfLpc.test.wang": "9b9460958c66ff752bea2ed1aeb38def2ad068907be022161f296ed19daa1d49",
+      "tests/SilkLsfLpcPublic.test.wang": "4b99a04dccecbb6b1075ca15a53c052074223d8c87aa0b0ad9802ea69bfc2fe9",
+      "tests/SilkLsfResidual.test.wang": "485f1abfc2dd7162eec9212be769258d6155d3d02213327af78849baf8e88884",
+      "tests/SilkLsfResidualPublic.test.wang": "88d17902eae2908275e0b10e7983763c4b1bd3fd6f6881f76417eab71a77f42d",
+      "tests/SilkLtp.test.wang": "fabca643acf7cf1875c895f72636bad2b059518c7fcfa1d68722796dca03aeea",
+      "tests/SilkLtpPublic.test.wang": "12e6bd2b60ade5e842676fa7ace3a8013afdd351941bbe3c3f58a05edc0b0f37",
+      "tests/SilkMonoPacket.test.wang": "dee5329a1101d4b9ded30327bd3b0f828baea9fdd23e8b63dcababb83755c680",
+      "tests/SilkMonoPacketPublic.test.wang": "661bf0fc9541d2c6c265d2dd7043fae5c69950f15941d42dfa448c2db856ec66",
+      "tests/SilkMonoVoicedPacket.test.wang": "52c6cc0fb07dd8e688eeb4b6bb592b8f2688eb5dd56853d469ea97b6553fb00a",
+      "tests/SilkMonoVoicedPacketPublic.test.wang": "187fc88b5fd3bbda45a01f3e81c85bcb582ba205793371298152ebea46dddb00",
+      "tests/SilkPitch.test.wang": "dab7c8a7f8f9a45df34f8856e7909f15d0cdc430f613f683415a5ee9d15fc904",
+      "tests/SilkPitchPublic.test.wang": "50ffaf6f57adec05e08183ac4680aab415ad292d0bb6dc7388882c0b8df79806",
+      "tests/SilkPlayback48k.test.wang": "8540c459bc4788b981fa15dc96f822aedb9ce94f1536537b255fb2094d0403de",
+      "tests/SilkPlayback48kPublic.test.wang": "5291dbf8560083cd286a16bac5a0874a5e8b479a860c87d2396df79ea9698a55",
+      "tests/SilkPulse.test.wang": "a0005a8ffcf5096f126b614454cefadc5e1ae20c477df69d7d23c713d75b248d",
+      "tests/SilkPulsePublic.test.wang": "036cea03b871f5bb7aef82f1d091e602df2f055e6b56913db5f37542bbd7784f",
+      "tests/SilkQ23.test.wang": "e544a5d278c07804fc920aff45512dd741750abf1f111ba0e9c1ec75dd76e276",
+      "tests/SilkQ23Public.test.wang": "0cdeeb3e46f716157da210d95c44d8c9153178f9836350229053eeca6d526253",
+      "tests/SilkShell.test.wang": "fd3e2ba97c53a2938e892d4ff0cee222c9a3fdad6cb67ce0c00bfc2d91d445cb",
+      "tests/SilkShellPublic.test.wang": "42ba424928baf84a2943066c34283220ef9808678c3daddb78ec06dfde42f656",
+      "tests/SilkSign.test.wang": "f1176f48163b78f0e5ee2708411378ca4d8be3894754d6ecdf6097e119d50ca9",
+      "tests/SilkSignPublic.test.wang": "d7841bdfbdd187435eda68fff2210e911a8e72ffe4b0ace687a4b2af7791c44b",
+      "tests/SilkUnvoiced.test.wang": "386c0baf81a78e60ee02d2326d0ab69d2b11bf0a390f40c2369513c4ab98aa48",
+      "tests/SilkUnvoicedPublic.test.wang": "9a705d6818636ce4a0591b329f9b6371b3e38f7ae2b2fdf93c11a42bedca3f24",
+      "tests/SilkUpsample.test.wang": "1857794ec6ca76b74df54b751f68d288efb7487565be740090b3e7f767fd0d92",
+      "tests/SilkUpsamplePublic.test.wang": "5979ba4974e47f163a6e12e3f437e5e0d0fb187f2cb11b5213e3178455f2eda5",
+      "tests/SilkVoicedResidual.test.wang": "5c0ea58666cd7e09ad667cccf6c1c04859b64319f2a681b40409a34797e8324b",
+      "tests/SilkVoicedResidualPublic.test.wang": "3d6cf1c86df28207cce36885332fc25f2b06e66a4937dae9adfd8d0b3185bed7",
+      "tests/VoicePublic.test.wang": "e81d9a3a3725cec78b6ba391928c610334e68c826f2e4823c0857943641af016",
+      "tests/WavAdpcm.test.wang": "74ec8268e1fb39283a284313c2e9c330a1a459cf59101924a2063ab27306a859",
+      "tests/WavPcm.test.wang": "a468a97df282a91e760c3f21cd28fc54b85719a9b01fe4b5d9ca8267fa82eb21",
+      "tests/WavPcm16Reader.test.wang": "ff7c94df8913fc11afe824d249feaae11180ed52a1f549a00092336c9ce20f5c",
+      "tests/WavPcm16Writer.test.wang": "6a11e6a4ad9af2f5a469fac72d6568de7ad802de9d7c96b1e2ef7f078dc45b9d",
+      "tests/WavPcm16WriterPublic.test.wang": "6531ca693dd67296c3b401da3551796d4d923ed242170579eeea9cc00792109e",
+      "wang-toolchain.toml": "393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3",
+      "wang.lock": "94fe4c30a81dac6bc4d8e22e3858f6cc3855a55abf1149d4724d519a9eeb36c3",
+      "wang.toml": "e08e6ed3c6d12174a996179da5bb20be778ec41b4d14f05488d38b68c3122635"
+    },
+    "strict": {
+      "diagnostics": [],
+      "format": "wang-check/1",
+      "functions": 602,
+      "modules": 32,
+      "ok": true,
+      "ownership": "strict"
+    },
+    "totals": {
+      "native": 34,
+      "source": 34,
+      "wbc": 34
+    }
+  },
+  "raw": {
+    "initial-owner-refusal": {
+      "reference.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reference.out": "b2ec90c75bd548ba4606397a334292423defadf23df0651572c1d936851d54bf",
+      "strict.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "strict.out": "20fa201a0cc39230749b87f536050a9395a2c719023df184bf239501688f3b42"
+    },
+    "public": {
+      "Flac-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "Flac-native.out": "06531e65262a41f235df727dee3be2f143be03dbb73718292cc18bf9cbaaf254",
+      "Flac-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "Flac-source.out": "188405becbf4072e8c8c1f8903018171ab6633b429c61a5485f6418b17e012d7",
+      "Flac-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "Flac-wbc.out": "865a1a8ad4bdb2543ac06ecaadaac44dec222794cb6c42f35be613d1f9baa330",
+      "FlacEncode24-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacEncode24-native.out": "3bfd190727c134e63b7f7e13d16a7ae01a110c4bf678235f5fd8dc109ec4d1ab",
+      "FlacEncode24-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacEncode24-source.out": "cfd4a787652b2ff792968ee6b4832ca98d0ec925ad4e4fe47ec1d2f5b2c3ad9b",
+      "FlacEncode24-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacEncode24-wbc.out": "f53c65cfa2224e595fef657f271cd8cba9080562292ec202192643dd8a712cfb",
+      "FlacLpc-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacLpc-native.out": "5250dad756848ae933ed490ec4ca4c96451f7b977bec15ed31cfdf9e6cfb7914",
+      "FlacLpc-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacLpc-source.out": "7736b6c6d251d868f85ef0f2f47d6b626ab59d97f27659f5881d60edc64fb9d1",
+      "FlacLpc-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacLpc-wbc.out": "045b2493ae5977b414695efcd2c85f6e2cd5914f2c538791cbf3480940b80080",
+      "FlacPublic-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacPublic-native.out": "32c68d55d8346f74f326e56b4faed80f66c1b86beaad5f71cb531920097c517d",
+      "FlacPublic-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacPublic-source.out": "deac4ed5e251128cf9ae3d3574cae5a6ed8e3a81a9c996d98e0174c5970ae823",
+      "FlacPublic-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacPublic-wbc.out": "5520c12c8a7766af500faa63ccdf6da7561e5a7b709365f539c4c97ca41b6a27",
+      "FlacRice-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacRice-native.out": "056f2ac7e8e1df2455933b3f9e9cb65c1d7d53446acbc420b13eeb95bed635e8",
+      "FlacRice-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacRice-source.out": "28fdd68e9d394fbdd908f1cdf7ca7e70ee7cd74642e7afe779e6b0e5b7075c8d",
+      "FlacRice-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacRice-wbc.out": "6efa72a333ceba1bb3872ea09fbc4624b56af785780c963ad107a2f69179dc4c",
+      "FlacRiceEncode-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacRiceEncode-native.out": "b5d9680293629cc7b01f4d5092020e0144c64e9bd8ecb9047cc4053b73911510",
+      "FlacRiceEncode-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacRiceEncode-source.out": "4924e7beca500471feda139f231aeb7ddf91729ffaba1679dea4df1eebb51f5c",
+      "FlacRiceEncode-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacRiceEncode-wbc.out": "d638d60d01f8a07948310857ebd38356a34f86c071918280cca5db40b92eec6f",
+      "FlacSequential-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacSequential-native.out": "e5bc6722de3ee12c9946dd0329622c46fd7a1f4322f71f017dda308c1a8105a4",
+      "FlacSequential-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacSequential-source.out": "0df2f26cb30ef7222e0f9edd1cf3ae07767b06318504ee6dcc3aae72ad2dc310",
+      "FlacSequential-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacSequential-wbc.out": "70a1d0dcff1d23ee02499e65a66770db06641e6a92b6a90f5facb2d082aaa835",
+      "FlacSequentialReader-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacSequentialReader-native.out": "bd8ddbfe58a69cc4f5cc93d582dd647b8d3a000300d00dbb93444638b22a8758",
+      "FlacSequentialReader-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacSequentialReader-source.out": "8452187e16aad202e274a5e22877d688fa5a0ad52a247d6dd040b82e39cf4012",
+      "FlacSequentialReader-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacSequentialReader-wbc.out": "4238382aa160e21c13e00136035744532d549af3680788717681c66bcdb5fc8b",
+      "FlacWide-native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacWide-native.out": "d61e3a4380b7c401af66a7373ce23558051afcd6d882ec83a2912839e7777310",
+      "FlacWide-source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacWide-source.out": "9de14ad4f2c4f416daa51b3cdc6e2e310266dfc6968818bdf9e860cacaea5159",
+      "FlacWide-wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "FlacWide-wbc.out": "bff1ea3b8fe6479b48d611590190a312baf8b4e1c2339324b0999d6ae68c9d42",
+      "locked.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "locked.out": "a5a9d4ae27e794dd789fd952a1b10308abad7ee2c6aff17d269be741b731f199",
+      "receipt.json": "1b8d467c5934724e310ab5d0baa5e11c50a6bb0817206818224c6df2618115f0",
+      "strict.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "strict.out": "515e88aaa1a26d9b37e01edb1f105a7a38eaf56b9b396f9d8da3b7d2a5dab163"
+    },
+    "standalone-corrected": {
+      "native.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "native.out": "b5d9680293629cc7b01f4d5092020e0144c64e9bd8ecb9047cc4053b73911510",
+      "receipt.json": "6dfa75c4ebbce0bb78524cc9e9d4077f3a6db722e7daafc213f16d3a4c2c5ac5",
+      "reference.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reference.out": "b2ec90c75bd548ba4606397a334292423defadf23df0651572c1d936851d54bf",
+      "source.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source.out": "8a023a568df3b30073de74221de7db54d16bdf912530aba3c6d568b94ed4b34b",
+      "strict.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "strict.out": "2b3b97d6c1c3772604f8c241c477d539c497483e63b25ab3c7044d9bee0afd8f",
+      "wbc.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wbc.out": "a8b86e9da9d350e0c4e915b04e1d17798e8d953c3a254ea3d18232cbc78ee1be"
+    }
+  },
+  "scope": "Opt-in bounded aligned PCM16 FLAC fixed predictor0\u20134 Rice4 partition0 deterministic exact cost with constant/verbatim baseline and non-expansion; no sequential change, no device/general codec",
+  "standalone": {
+    "compiler_sha256": "da1e03b7ec26f5a51114ba8cb23aaad987791f16a361fcdc2c4cd2a0422f9f9b",
+    "manifest_sha256": "401e8c2b640f12d082a5c4a2d259f277b45f47af590a736bc191856e740f58b5",
+    "records": [
+      {
+        "exit": 0,
+        "label": "reference",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "b2ec90c75bd548ba4606397a334292423defadf23df0651572c1d936851d54bf"
+      },
+      {
+        "exit": 0,
+        "label": "strict",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "2b3b97d6c1c3772604f8c241c477d539c497483e63b25ab3c7044d9bee0afd8f"
+      },
+      {
+        "exit": 0,
+        "label": "source",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "8a023a568df3b30073de74221de7db54d16bdf912530aba3c6d568b94ed4b34b"
+      },
+      {
+        "exit": 0,
+        "label": "wbc",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "a8b86e9da9d350e0c4e915b04e1d17798e8d953c3a254ea3d18232cbc78ee1be"
+      },
+      {
+        "exit": 0,
+        "label": "native",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout_sha256": "b5d9680293629cc7b01f4d5092020e0144c64e9bd8ecb9047cc4053b73911510"
+      }
+    ],
+    "scope": "Opt-in bounded FLAC16 fixed predictor0-4 Rice4 partition0 exact bit cost and non-expansion, shared frame/predictor authority; synthetic only no file/device/full encoder",
+    "source": {
+      "scripts/FlacRiceEncodeReference.py": "35966fa816ad624d4171cc2ffb4009a29f9eb730a1a744e100cdcc9992d37fa4",
+      "src/Flac.wang": "4a808b920d132d2c63eed1514cce69bf674ffaa7c47b2c51d39582f5601c19c1",
+      "src/FlacBits.wang": "ffc9de0c36816d0fefa05047a5b21f1d6797ba8bb767fe3ef791256724c18cb6",
+      "src/FlacMd5.wang": "b30fc0920ebea64f6346446d420074cf6c2ed9ba9e015d55ae864b13663a7a78",
+      "tests/FlacRiceEncode.test.wang": "880056bd77931559620c63f4f72a5c31403cc1363d5b1a0edd1cdac6ca56be4e"
+    },
+    "strict": {
+      "diagnostics": [],
+      "format": "wang-check/1",
+      "functions": 131,
+      "modules": 4,
+      "ok": true,
+      "ownership": "strict"
+    },
+    "totals": {
+      "native": 6,
+      "source": 6,
+      "wbc": 6
+    }
+  }
+}

@@ -352,3 +352,5 @@ pub fn NewFlac16SequentialWriter(rate:int32,channels:int32,declaredFrames:int64,
 
 pub fn InspectKnownFlac16Header(data:bytes)->FlacCodec.Flac16KnownHeader{return FlacCodec.InspectKnownFlac16Header(data);}
 pub fn NewFlac16SequentialReader(header:bytes,epoch:int64)->FlacCodec.Flac16SequentialReader{return FlacCodec.NewFlac16SequentialReader(header,epoch);}
+
+pub fn EncodeFlac16Rice(samples:bytes,rate:int32,channels:int32,maxOutputBytes:int32,maxWork:int64)->FlacCodec.FlacBuffer{return FlacCodec.EncodeFlac16Rice(samples,rate,channels,maxOutputBytes,maxWork);}
