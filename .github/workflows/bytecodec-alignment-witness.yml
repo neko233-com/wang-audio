@@ -1,0 +1,892 @@
+name: Wang Audio exact ByteCodec alignment witness
+on:
+  workflow_dispatch:
+    inputs:
+      base: {description: Exact reviewed workflow main commit, required: true, type: string}
+      base_tree: {description: Exact reviewed workflow main tree, required: true, type: string}
+      candidate: {description: Exact reviewed two-path transient commit, required: true, type: string}
+      tree: {description: Exact reviewed transient source tree, required: true, type: string}
+      workflow_sha256: {description: Exact reviewed workflow SHA256, required: true, type: string}
+permissions:
+  contents: read
+concurrency:
+  group: wang-audio-bytecodec-alignment
+  cancel-in-progress: false
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      CWANG: '0'
+      GIT_CONFIG_COUNT: '2'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      GIT_CONFIG_KEY_1: core.eol
+      GIT_CONFIG_VALUE_1: lf
+      BASE: ${{ inputs.base }}
+      BASE_TREE: ${{ inputs.base_tree }}
+      CANDIDATE: ${{ inputs.candidate }}
+      EXPECTED_TREE: ${{ inputs.tree }}
+      EXPECTED_WORKFLOW: ${{ inputs.workflow_sha256 }}
+    steps:
+      - name: Admit exact public workflow and immutable validation reference
+        id: authority
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REPOSITORY" = neko233-com/wang-audio
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_SHA" = "$BASE"
+          test "$GITHUB_WORKFLOW_SHA" = "$BASE"
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = x86_64
+          test -f /usr/bin/python3.12 && test ! -L /usr/bin/python3.12
+          /usr/bin/python3.12 -I -B - "$GITHUB_EVENT_PATH" <<'PY'
+          import json,sys,pathlib
+          p=pathlib.Path(sys.argv[1])
+          assert p.is_file() and not p.is_symlink() and 0<p.stat().st_size<=1048576
+          r=json.loads(p.read_bytes())["repository"]
+          assert r["id"]==1505127734 and r["full_name"]=="neko233-com/wang-audio" and r["private"] is False and r["default_branch"]=="main"
+          PY
+          [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE_TREE" =~ ^[0-9a-f]{40}$ && "$CANDIDATE" =~ ^[0-9a-f]{40}$ && "$EXPECTED_TREE" =~ ^[0-9a-f]{40}$ && "$EXPECTED_WORKFLOW" =~ ^[0-9a-f]{64}$ ]]
+          test "$BASE" != "$CANDIDATE"
+          remote=https://github.com/neko233-com/wang-audio.git
+          ref="refs/tags/validation-audio-bytecodec-alignment-${CANDIDATE:0:8}"
+          test "$(git ls-remote --heads "$remote" refs/heads/main)" = "$(printf '%s\trefs/heads/main' "$BASE")"
+          test "$(git ls-remote --tags --refs "$remote" "$ref")" = "$(printf '%s\t%s' "$CANDIDATE" "$ref")"
+          original_tags=$(git ls-remote --tags --refs "$remote" | awk -F '\t' -v ref="$ref" '$2 != ref' | LC_ALL=C sort)
+          test "$original_tags" = "$(printf '%b' '03f90adb9eae4a584f7a7d9a8ee8d3d07b1d92f7\trefs/tags/v0.3.0\n0fc6b7ef3e3dc1ae15f88b28062502cd414aa9d8\trefs/tags/v0.14.0\n2c41e4e3a46b247af55250647aa0b5438bd3de2a\trefs/tags/v0.19.0\n2e41181367fe4b5f0b30bcf74b4275902c8336f9\trefs/tags/v0.1.0\n3221bb44e82dd697458b585c7cef2706e32c88ff\trefs/tags/v0.18.0\n3fbf89879f621ccb472c17532f0030100422f667\trefs/tags/v0.8.0\n45f27d54162abbd2d9acbe2401dd73161f3ee19a\trefs/tags/v0.20.0\n53e9b8d1eaedc27021c8e07b21275223dd213f17\trefs/tags/v0.4.0\n6981798a2a7d9dfd0c6ae8bf452fdaa454408d34\trefs/tags/v0.23.0\n6d8056f27d561bfa12bb54d469f6e081761d217f\trefs/tags/v0.17.0\n7e7cdb2ef19f31583783414f0b57111b53b3e9e1\trefs/tags/v0.12.0\n7fc3a77455ab092b654a9fae4e2477c0dff666d9\trefs/tags/v0.2.0\n84ab697b566fe5562f43c3c22d01b6f7cd2f883b\trefs/tags/v0.27.0\n8b59ae2635d6e52b8d1a8df444e069145b626790\trefs/tags/v0.10.0\n92bd76b9d02b1fce817e0c741acc6b845c9b78c6\trefs/tags/v0.11.0\n93e16d7a8a373f93d8ea894851ce218fe80cb07d\trefs/tags/v0.24.0\n97c2391e53e7fc0cb9120c573bf7ebfde569b380\trefs/tags/v0.13.0\n98afe7cce17070ba1a4b95685aef4e046917d9af\trefs/tags/v0.21.0\na3327bdfc48ec1573e2f4c4c2012ef74e81eb6ec\trefs/tags/v0.6.0\na73f60777bf62087786c6c07d7add76ff4f221e2\trefs/tags/v0.15.0\naf68873ce038377dba8815ac65ba194733e530ba\trefs/tags/v0.22.0\nc44942d4a7082cd851c54ade921b3242e4b39b70\trefs/tags/v0.25.0\nc4b03896364027bc87d5727d4bac5918bfe95202\trefs/tags/v0.9.0\ncb66f75b23b5c182a82de267ba1d7a4ccaaabc2d\trefs/tags/v0.7.0\ndc57e273e38544885efe1143a6a3a6dc345e0fba\trefs/tags/v0.16.0\nece1c00add834154a7465ca8d2a8febd6d354e9b\trefs/tags/v0.5.0\nfcfb3e189bb39d9b122b0f429b6abf015999aa38\trefs/tags/v0.26.0')"
+          printf 'validation_ref=%s\n' "$ref" >> "$GITHUB_OUTPUT"
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          test -n "$RUNNER_TEMP"
+          root="$RUNNER_TEMP/wang-audio-bytecodec-alignment-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          test ! -e "$root" && test ! -L "$root"
+          mkdir -m 700 -- "$root"
+          printf 'WITNESS_ROOT=%s\n' "$root" >> "$GITHUB_ENV"
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 2097152
+      - name: Checkout exact advertised validation reference
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ steps.authority.outputs.validation_ref }}
+          fetch-depth: 3
+          sparse-checkout: |
+            /src/
+            /wang.toml
+            /wang.lock
+            /wang-toolchain.toml
+            /.github/workflows/bytecodec-alignment-witness.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - name: Freeze exact metadata-only candidate and source closure
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test "$(git rev-parse "$BASE^{tree}")" = "$BASE_TREE"
+          test "$(git rev-list --parents -n1 HEAD)" = "$CANDIDATE $BASE"
+          test "$(git rev-list --parents -n1 "$BASE")" = "$BASE 0f82d445935b86660e9cb54062990512e71ecc96"
+          test "$(git rev-parse '0f82d445935b86660e9cb54062990512e71ecc96^{tree}')" = 368ce981ee6c8a16b66b0beee34a652fe6e3f3d5
+          test -z "$(git status --porcelain)"
+          workflow=.github/workflows/bytecodec-alignment-witness.yml
+          test "$(git diff --no-renames --name-status 0f82d445935b86660e9cb54062990512e71ecc96 "$BASE")" = "$(printf 'A\t%s' "$workflow")"
+          test "$(git diff --no-renames --name-status "$BASE" HEAD)" = "$(printf 'M\twang-toolchain.toml\nM\twang.lock')"
+          test "$(sha256sum "$workflow" | cut -d' ' -f1)" = "$EXPECTED_WORKFLOW"
+          test "$(git ls-tree -r --name-only 0f82d445935b86660e9cb54062990512e71ecc96 | wc -l | tr -d '[:space:]')" = 212
+          test "$(git ls-tree -r --name-only HEAD | wc -l | tr -d '[:space:]')" = 213
+          test "$(git ls-tree -r HEAD | awk '$1!="100644"{n++} END{print n+0}')" = 0
+          test ! -e 'tests/AudioByteCodecAlignment.test.wang'
+          ! git cat-file -e "HEAD:tests/AudioByteCodecAlignment.test.wang" 2>/dev/null
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:.agents/skills/wang-audio/SKILL.md")" = 4b9250b1e0273a7ddc741066aa40b53c0e8c6f31
+          test "$(git rev-parse "$BASE:.agents/skills/wang-audio/SKILL.md")" = 4b9250b1e0273a7ddc741066aa40b53c0e8c6f31
+          test "$(git rev-parse "HEAD:.agents/skills/wang-audio/SKILL.md")" = 4b9250b1e0273a7ddc741066aa40b53c0e8c6f31
+          test "$(git show "HEAD:.agents/skills/wang-audio/SKILL.md" | wc -c | tr -d '[:space:]')" = 55317
+          test "$(git show "HEAD:.agents/skills/wang-audio/SKILL.md" | sha256sum | cut -d' ' -f1)" = 5e200e1fe05428fdda7cdbe4b298260ec0877f295b87f9149b6844a5b1fa4664
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:AGENTS.md")" = 831b01610e24237e3db2e9d8531642afca2a0de5
+          test "$(git rev-parse "$BASE:AGENTS.md")" = 831b01610e24237e3db2e9d8531642afca2a0de5
+          test "$(git rev-parse "HEAD:AGENTS.md")" = 831b01610e24237e3db2e9d8531642afca2a0de5
+          test "$(git show "HEAD:AGENTS.md" | wc -c | tr -d '[:space:]')" = 10868
+          test "$(git show "HEAD:AGENTS.md" | sha256sum | cut -d' ' -f1)" = 779771c29bcf8c720a11f3a72f85a5526023fda2971fbfdbf88df8b735ab6ebd
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/Aiff.wang")" = 1b139110f1584e1916ff35ea8d7a55afc13afb9b
+          test "$(git rev-parse "$BASE:src/Aiff.wang")" = 1b139110f1584e1916ff35ea8d7a55afc13afb9b
+          test "$(git rev-parse "HEAD:src/Aiff.wang")" = 1b139110f1584e1916ff35ea8d7a55afc13afb9b
+          test "$(wc -c < 'src/Aiff.wang' | tr -d '[:space:]')" = 11282
+          test "$(sha256sum 'src/Aiff.wang' | cut -d' ' -f1)" = ec5fedfdc4f670c1713af1819695b9a929aa37288f8d914c89874344bedc9cce
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/Audio.wang")" = adfa81ca60634984152fc2f7cb60ea5d0d0260ae
+          test "$(git rev-parse "$BASE:src/Audio.wang")" = adfa81ca60634984152fc2f7cb60ea5d0d0260ae
+          test "$(git rev-parse "HEAD:src/Audio.wang")" = adfa81ca60634984152fc2f7cb60ea5d0d0260ae
+          test "$(wc -c < 'src/Audio.wang' | tr -d '[:space:]')" = 35361
+          test "$(sha256sum 'src/Audio.wang' | cut -d' ' -f1)" = f9bfe9ec201f1d047d84fa9208f1510d24e1301fe9ee61cb00b5ad3c58cc1a47
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/Caf.wang")" = ac1ae526ab44c195d56061ce5a9366a133face54
+          test "$(git rev-parse "$BASE:src/Caf.wang")" = ac1ae526ab44c195d56061ce5a9366a133face54
+          test "$(git rev-parse "HEAD:src/Caf.wang")" = ac1ae526ab44c195d56061ce5a9366a133face54
+          test "$(wc -c < 'src/Caf.wang' | tr -d '[:space:]')" = 7184
+          test "$(sha256sum 'src/Caf.wang' | cut -d' ' -f1)" = 9a1c6501ba14c92cffbb3b18f156a112307e6800f12af23515c07bf0415710ae
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/CaptureMixer.wang")" = 756a161bfd0b7d41e2f2fb2046ac67bccd3109a7
+          test "$(git rev-parse "$BASE:src/CaptureMixer.wang")" = 756a161bfd0b7d41e2f2fb2046ac67bccd3109a7
+          test "$(git rev-parse "HEAD:src/CaptureMixer.wang")" = 756a161bfd0b7d41e2f2fb2046ac67bccd3109a7
+          test "$(wc -c < 'src/CaptureMixer.wang' | tr -d '[:space:]')" = 9597
+          test "$(sha256sum 'src/CaptureMixer.wang' | cut -d' ' -f1)" = 4442b9ed532ffdce83dc0560c8b364ab2c374bb526d403cf1169b94c76eacd75
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/CeltMath.wang")" = 5d8a92f64c4f7239fb86c1c49d64bbfcd7a898ad
+          test "$(git rev-parse "$BASE:src/CeltMath.wang")" = 5d8a92f64c4f7239fb86c1c49d64bbfcd7a898ad
+          test "$(git rev-parse "HEAD:src/CeltMath.wang")" = 5d8a92f64c4f7239fb86c1c49d64bbfcd7a898ad
+          test "$(wc -c < 'src/CeltMath.wang' | tr -d '[:space:]')" = 6534
+          test "$(sha256sum 'src/CeltMath.wang' | cut -d' ' -f1)" = daf2234c45b82251fed6ab10dc01c09ddf0e3a9502b961790cce2613a054a470
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/Flac.wang")" = 5015d27a986340ab15d7d86fb38d2a6e29c20a42
+          test "$(git rev-parse "$BASE:src/Flac.wang")" = 5015d27a986340ab15d7d86fb38d2a6e29c20a42
+          test "$(git rev-parse "HEAD:src/Flac.wang")" = 5015d27a986340ab15d7d86fb38d2a6e29c20a42
+          test "$(wc -c < 'src/Flac.wang' | tr -d '[:space:]')" = 45342
+          test "$(sha256sum 'src/Flac.wang' | cut -d' ' -f1)" = 7efc90fe4f6bb1b05bb7ebf7cf020086f90cab169ebf126a84864179a6c3a9c4
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/FlacBits.wang")" = 62e2bbda8b850cbc9ce35d0547d294d34f991003
+          test "$(git rev-parse "$BASE:src/FlacBits.wang")" = 62e2bbda8b850cbc9ce35d0547d294d34f991003
+          test "$(git rev-parse "HEAD:src/FlacBits.wang")" = 62e2bbda8b850cbc9ce35d0547d294d34f991003
+          test "$(wc -c < 'src/FlacBits.wang' | tr -d '[:space:]')" = 2255
+          test "$(sha256sum 'src/FlacBits.wang' | cut -d' ' -f1)" = ffc9de0c36816d0fefa05047a5b21f1d6797ba8bb767fe3ef791256724c18cb6
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/FlacMd5.wang")" = 72740c2629443c9a1ad802ed2d36d8efbae28f48
+          test "$(git rev-parse "$BASE:src/FlacMd5.wang")" = 72740c2629443c9a1ad802ed2d36d8efbae28f48
+          test "$(git rev-parse "HEAD:src/FlacMd5.wang")" = 72740c2629443c9a1ad802ed2d36d8efbae28f48
+          test "$(wc -c < 'src/FlacMd5.wang' | tr -d '[:space:]')" = 3741
+          test "$(sha256sum 'src/FlacMd5.wang' | cut -d' ' -f1)" = b30fc0920ebea64f6346446d420074cf6c2ed9ba9e015d55ae864b13663a7a78
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/G711.wang")" = b3eb889d9cf2f7898cd6c5ea9c3a6ace84620a8b
+          test "$(git rev-parse "$BASE:src/G711.wang")" = b3eb889d9cf2f7898cd6c5ea9c3a6ace84620a8b
+          test "$(git rev-parse "HEAD:src/G711.wang")" = b3eb889d9cf2f7898cd6c5ea9c3a6ace84620a8b
+          test "$(wc -c < 'src/G711.wang' | tr -d '[:space:]')" = 2568
+          test "$(sha256sum 'src/G711.wang' | cut -d' ' -f1)" = 4a6afca26f2c33037645b7b32c2f10a1f9ddb762ee71f4d235edc89bbc2fcac0
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/Ogg.wang")" = 458c0c834e9a971a0ee0f6eca84dbd3228ab86b3
+          test "$(git rev-parse "$BASE:src/Ogg.wang")" = 458c0c834e9a971a0ee0f6eca84dbd3228ab86b3
+          test "$(git rev-parse "HEAD:src/Ogg.wang")" = 458c0c834e9a971a0ee0f6eca84dbd3228ab86b3
+          test "$(wc -c < 'src/Ogg.wang' | tr -d '[:space:]')" = 31316
+          test "$(sha256sum 'src/Ogg.wang' | cut -d' ' -f1)" = 148e470f268f4ab31dd8a740099fed8316cf1614540c2dbb5fc747534f8d8e2d
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/OpusEntropy.wang")" = 506aeeb23a67574ae9010fea4e797e3f4c60f7c2
+          test "$(git rev-parse "$BASE:src/OpusEntropy.wang")" = 506aeeb23a67574ae9010fea4e797e3f4c60f7c2
+          test "$(git rev-parse "HEAD:src/OpusEntropy.wang")" = 506aeeb23a67574ae9010fea4e797e3f4c60f7c2
+          test "$(wc -c < 'src/OpusEntropy.wang' | tr -d '[:space:]')" = 6369
+          test "$(sha256sum 'src/OpusEntropy.wang' | cut -d' ' -f1)" = f07acf10a013fa7908c9b1263ca73a786e815478dd9b59258ad80c5d08234667
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/OpusPvq.wang")" = 30f967fdb572ccde4e0401964db00db86137d65b
+          test "$(git rev-parse "$BASE:src/OpusPvq.wang")" = 30f967fdb572ccde4e0401964db00db86137d65b
+          test "$(git rev-parse "HEAD:src/OpusPvq.wang")" = 30f967fdb572ccde4e0401964db00db86137d65b
+          test "$(wc -c < 'src/OpusPvq.wang' | tr -d '[:space:]')" = 3798
+          test "$(sha256sum 'src/OpusPvq.wang' | cut -d' ' -f1)" = 91f5e801d20dd8432f7b5c0fcb422be178a2c871784d2340064d0ab3e7b20f92
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/PcmConvert.wang")" = e8ae0f09b0dc6e7f15a42a708b9a17e9757a88a4
+          test "$(git rev-parse "$BASE:src/PcmConvert.wang")" = e8ae0f09b0dc6e7f15a42a708b9a17e9757a88a4
+          test "$(git rev-parse "HEAD:src/PcmConvert.wang")" = e8ae0f09b0dc6e7f15a42a708b9a17e9757a88a4
+          test "$(wc -c < 'src/PcmConvert.wang' | tr -d '[:space:]')" = 146985
+          test "$(sha256sum 'src/PcmConvert.wang' | cut -d' ' -f1)" = f32b4cf7ab759d5eb3b227f907521c9406c6c513a72b86f21666156117788997
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/PcmIntegerQ31.wang")" = b27760e9678cdd12a3b77dce94a98bd730c4064b
+          test "$(git rev-parse "$BASE:src/PcmIntegerQ31.wang")" = b27760e9678cdd12a3b77dce94a98bd730c4064b
+          test "$(git rev-parse "HEAD:src/PcmIntegerQ31.wang")" = b27760e9678cdd12a3b77dce94a98bd730c4064b
+          test "$(wc -c < 'src/PcmIntegerQ31.wang' | tr -d '[:space:]')" = 880
+          test "$(sha256sum 'src/PcmIntegerQ31.wang' | cut -d' ' -f1)" = d3a16f7d49e1706c1057e7793a0860745b68356a1945f325688346fe2a5756d8
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/Q31PlayoutQueue.wang")" = cff3c6ba031baa14d0723f294be5e91267c4f6db
+          test "$(git rev-parse "$BASE:src/Q31PlayoutQueue.wang")" = cff3c6ba031baa14d0723f294be5e91267c4f6db
+          test "$(git rev-parse "HEAD:src/Q31PlayoutQueue.wang")" = cff3c6ba031baa14d0723f294be5e91267c4f6db
+          test "$(wc -c < 'src/Q31PlayoutQueue.wang' | tr -d '[:space:]')" = 5909
+          test "$(sha256sum 'src/Q31PlayoutQueue.wang' | cut -d' ' -f1)" = cf96df097f16ad01d885c14831c4cc4780c4bcc823134df36c8e7e1a4ca71459
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/Q31RollingMeter.wang")" = 3d3c0db5cda0d752968d0433b05e2b2b16e1c739
+          test "$(git rev-parse "$BASE:src/Q31RollingMeter.wang")" = 3d3c0db5cda0d752968d0433b05e2b2b16e1c739
+          test "$(git rev-parse "HEAD:src/Q31RollingMeter.wang")" = 3d3c0db5cda0d752968d0433b05e2b2b16e1c739
+          test "$(wc -c < 'src/Q31RollingMeter.wang' | tr -d '[:space:]')" = 7617
+          test "$(sha256sum 'src/Q31RollingMeter.wang' | cut -d' ' -f1)" = 5bb4f306133dc99f1efd9365bd640f08f361d7191db12e124398e08fcf953814
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkFrameReference.wang")" = 17f4c21400196d820a0835c3a3c55b87c67ca0b7
+          test "$(git rev-parse "$BASE:src/SilkFrameReference.wang")" = 17f4c21400196d820a0835c3a3c55b87c67ca0b7
+          test "$(git rev-parse "HEAD:src/SilkFrameReference.wang")" = 17f4c21400196d820a0835c3a3c55b87c67ca0b7
+          test "$(wc -c < 'src/SilkFrameReference.wang' | tr -d '[:space:]')" = 7209
+          test "$(sha256sum 'src/SilkFrameReference.wang' | cut -d' ' -f1)" = 9527106cf06a41dc0473985c5501064cf29956a0527fd588494390d099bd66c2
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkFrameType.wang")" = e6f6e20856ac9efb9533c5f188b277330fca66e4
+          test "$(git rev-parse "$BASE:src/SilkFrameType.wang")" = e6f6e20856ac9efb9533c5f188b277330fca66e4
+          test "$(git rev-parse "HEAD:src/SilkFrameType.wang")" = e6f6e20856ac9efb9533c5f188b277330fca66e4
+          test "$(wc -c < 'src/SilkFrameType.wang' | tr -d '[:space:]')" = 1744
+          test "$(sha256sum 'src/SilkFrameType.wang' | cut -d' ' -f1)" = 6839f7ddd71d336e76cf78057ec514332a667556729260667977ce7fdaeb7910
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkGain.wang")" = 15ff1e4526c97db24421f9a05ef36cb7825556e9
+          test "$(git rev-parse "$BASE:src/SilkGain.wang")" = 15ff1e4526c97db24421f9a05ef36cb7825556e9
+          test "$(git rev-parse "HEAD:src/SilkGain.wang")" = 15ff1e4526c97db24421f9a05ef36cb7825556e9
+          test "$(wc -c < 'src/SilkGain.wang' | tr -d '[:space:]')" = 2953
+          test "$(sha256sum 'src/SilkGain.wang' | cut -d' ' -f1)" = 31a41e05faebaa568bb46b3ad48a554dbe00e4b7d904579c93a142508b970b1c
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkLsfIndex.wang")" = 6783dfe70c250bc13876e18a674dd7d42b273738
+          test "$(git rev-parse "$BASE:src/SilkLsfIndex.wang")" = 6783dfe70c250bc13876e18a674dd7d42b273738
+          test "$(git rev-parse "HEAD:src/SilkLsfIndex.wang")" = 6783dfe70c250bc13876e18a674dd7d42b273738
+          test "$(wc -c < 'src/SilkLsfIndex.wang' | tr -d '[:space:]')" = 4370
+          test "$(sha256sum 'src/SilkLsfIndex.wang' | cut -d' ' -f1)" = 39d4a2807fe74ff3c13002992af11d8f62ae483fe402cb74bc8daf2fceff6a57
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkLsfLpc.wang")" = 1a04ca9daa8bbc89a58a77e95821b926bb822edb
+          test "$(git rev-parse "$BASE:src/SilkLsfLpc.wang")" = 1a04ca9daa8bbc89a58a77e95821b926bb822edb
+          test "$(git rev-parse "HEAD:src/SilkLsfLpc.wang")" = 1a04ca9daa8bbc89a58a77e95821b926bb822edb
+          test "$(wc -c < 'src/SilkLsfLpc.wang' | tr -d '[:space:]')" = 12701
+          test "$(sha256sum 'src/SilkLsfLpc.wang' | cut -d' ' -f1)" = 6cbd4aa18bcb31d1d84bfb1c7a641ffa5f65e25192af5876a24de237b84ee37f
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkLsfResidual.wang")" = ac8c6382e380965d5c8b49c2c6a9647ba4985c39
+          test "$(git rev-parse "$BASE:src/SilkLsfResidual.wang")" = ac8c6382e380965d5c8b49c2c6a9647ba4985c39
+          test "$(git rev-parse "HEAD:src/SilkLsfResidual.wang")" = ac8c6382e380965d5c8b49c2c6a9647ba4985c39
+          test "$(wc -c < 'src/SilkLsfResidual.wang' | tr -d '[:space:]')" = 3672
+          test "$(sha256sum 'src/SilkLsfResidual.wang' | cut -d' ' -f1)" = 93a687a91dc4be3a4d7c71df127ae1b5933db35309dac81ea13018766b86165e
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkLtp.wang")" = 217403196f7eccb6fb91144324a34a3575761aaa
+          test "$(git rev-parse "$BASE:src/SilkLtp.wang")" = 217403196f7eccb6fb91144324a34a3575761aaa
+          test "$(git rev-parse "HEAD:src/SilkLtp.wang")" = 217403196f7eccb6fb91144324a34a3575761aaa
+          test "$(wc -c < 'src/SilkLtp.wang' | tr -d '[:space:]')" = 3812
+          test "$(sha256sum 'src/SilkLtp.wang' | cut -d' ' -f1)" = e8404fe790b6c2d9ff384e6ba9647f6fda34999f4a17c21e78b660dafac8a0da
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkMonoPacket.wang")" = 2c1c86bf64f29972377733b7bb3ed99c536665ca
+          test "$(git rev-parse "$BASE:src/SilkMonoPacket.wang")" = 2c1c86bf64f29972377733b7bb3ed99c536665ca
+          test "$(git rev-parse "HEAD:src/SilkMonoPacket.wang")" = 2c1c86bf64f29972377733b7bb3ed99c536665ca
+          test "$(wc -c < 'src/SilkMonoPacket.wang' | tr -d '[:space:]')" = 7930
+          test "$(sha256sum 'src/SilkMonoPacket.wang' | cut -d' ' -f1)" = f87035ccccd49529e95d205b2a490e17a722e3b44dc4047fc4aabaffd47f0db9
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkPitch.wang")" = 53411f49ab4c95d84d4f832f531acf5b3b1dda54
+          test "$(git rev-parse "$BASE:src/SilkPitch.wang")" = 53411f49ab4c95d84d4f832f531acf5b3b1dda54
+          test "$(git rev-parse "HEAD:src/SilkPitch.wang")" = 53411f49ab4c95d84d4f832f531acf5b3b1dda54
+          test "$(wc -c < 'src/SilkPitch.wang' | tr -d '[:space:]')" = 3646
+          test "$(sha256sum 'src/SilkPitch.wang' | cut -d' ' -f1)" = af2aa34b1a1adadef2cd11c80b8e541e26f0f4eab2c91c575e018a108c5afb42
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkPlayback48k.wang")" = cb4637157fe616368bd243d2c7f921605ffd9bfb
+          test "$(git rev-parse "$BASE:src/SilkPlayback48k.wang")" = cb4637157fe616368bd243d2c7f921605ffd9bfb
+          test "$(git rev-parse "HEAD:src/SilkPlayback48k.wang")" = cb4637157fe616368bd243d2c7f921605ffd9bfb
+          test "$(wc -c < 'src/SilkPlayback48k.wang' | tr -d '[:space:]')" = 3995
+          test "$(sha256sum 'src/SilkPlayback48k.wang' | cut -d' ' -f1)" = b7363150414aa8c80b4bc59edcf2bd2bb31c1c3c1acf2d0ec4ee9c8d3c71dafc
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkPulse.wang")" = 1a27b22b02dc0da20ecd85e74f086a9fdc6a5280
+          test "$(git rev-parse "$BASE:src/SilkPulse.wang")" = 1a27b22b02dc0da20ecd85e74f086a9fdc6a5280
+          test "$(git rev-parse "HEAD:src/SilkPulse.wang")" = 1a27b22b02dc0da20ecd85e74f086a9fdc6a5280
+          test "$(wc -c < 'src/SilkPulse.wang' | tr -d '[:space:]')" = 13156
+          test "$(sha256sum 'src/SilkPulse.wang' | cut -d' ' -f1)" = 6b17bbaf5e07caade493aae04617a9e56bc166e659930ae138d2e63e8be399d9
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkSampleMath.wang")" = 205788b8c167bc9089d5704bf8b0fc902bfaec3e
+          test "$(git rev-parse "$BASE:src/SilkSampleMath.wang")" = 205788b8c167bc9089d5704bf8b0fc902bfaec3e
+          test "$(git rev-parse "HEAD:src/SilkSampleMath.wang")" = 205788b8c167bc9089d5704bf8b0fc902bfaec3e
+          test "$(wc -c < 'src/SilkSampleMath.wang' | tr -d '[:space:]')" = 2908
+          test "$(sha256sum 'src/SilkSampleMath.wang' | cut -d' ' -f1)" = 3fef5abe491e4fe3dc30d378109b4ae497b4041274443a6655ce8a937930e6e6
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkUnvoiced.wang")" = fa4cea027368552514cae1957fd514d1d72752b2
+          test "$(git rev-parse "$BASE:src/SilkUnvoiced.wang")" = fa4cea027368552514cae1957fd514d1d72752b2
+          test "$(git rev-parse "HEAD:src/SilkUnvoiced.wang")" = fa4cea027368552514cae1957fd514d1d72752b2
+          test "$(wc -c < 'src/SilkUnvoiced.wang' | tr -d '[:space:]')" = 4071
+          test "$(sha256sum 'src/SilkUnvoiced.wang' | cut -d' ' -f1)" = 2aac7f743ae0733f8960a1e4a2a69cfb1ff03a7defe85ddd2628018efb993c3a
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/SilkVoicedResidual.wang")" = 2ae143a066ce0f661c639348f417e394ee1786e1
+          test "$(git rev-parse "$BASE:src/SilkVoicedResidual.wang")" = 2ae143a066ce0f661c639348f417e394ee1786e1
+          test "$(git rev-parse "HEAD:src/SilkVoicedResidual.wang")" = 2ae143a066ce0f661c639348f417e394ee1786e1
+          test "$(wc -c < 'src/SilkVoicedResidual.wang' | tr -d '[:space:]')" = 5588
+          test "$(sha256sum 'src/SilkVoicedResidual.wang' | cut -d' ' -f1)" = 5eff5802271694c04709abf449137e9d4e0ba9901fe7874abb9d8367aaa926fe
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/WavAdpcm.wang")" = 86b9d5040bb56e17bff38607abc516cf00d23b14
+          test "$(git rev-parse "$BASE:src/WavAdpcm.wang")" = 86b9d5040bb56e17bff38607abc516cf00d23b14
+          test "$(git rev-parse "HEAD:src/WavAdpcm.wang")" = 86b9d5040bb56e17bff38607abc516cf00d23b14
+          test "$(wc -c < 'src/WavAdpcm.wang' | tr -d '[:space:]')" = 24861
+          test "$(sha256sum 'src/WavAdpcm.wang' | cut -d' ' -f1)" = e5e32f454a7f1e493c4d0e558f66de177adac07650607795ea8bb0159e8ff202
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/WavPcm16Reader.wang")" = 894ce58a897d9a768ce86b365f9991cd782c8aa6
+          test "$(git rev-parse "$BASE:src/WavPcm16Reader.wang")" = 894ce58a897d9a768ce86b365f9991cd782c8aa6
+          test "$(git rev-parse "HEAD:src/WavPcm16Reader.wang")" = 894ce58a897d9a768ce86b365f9991cd782c8aa6
+          test "$(wc -c < 'src/WavPcm16Reader.wang' | tr -d '[:space:]')" = 3557
+          test "$(sha256sum 'src/WavPcm16Reader.wang' | cut -d' ' -f1)" = 55d1999a2c07ba9f8e45dee6d737c0032b2670a9c8365b6fc273b2b893488d75
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/WavPcm16Writer.wang")" = 54aca2a88e41a1b3342f1c769dc2374fb21f759b
+          test "$(git rev-parse "$BASE:src/WavPcm16Writer.wang")" = 54aca2a88e41a1b3342f1c769dc2374fb21f759b
+          test "$(git rev-parse "HEAD:src/WavPcm16Writer.wang")" = 54aca2a88e41a1b3342f1c769dc2374fb21f759b
+          test "$(wc -c < 'src/WavPcm16Writer.wang' | tr -d '[:space:]')" = 4512
+          test "$(sha256sum 'src/WavPcm16Writer.wang' | cut -d' ' -f1)" = 3bff276e69a2cec3dfefd680071581b6ee11588d483b53aff3f200a47f6def0a
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:src/WavWire.wang")" = c20c927bfca913ba28998a0e9881f05d08320356
+          test "$(git rev-parse "$BASE:src/WavWire.wang")" = c20c927bfca913ba28998a0e9881f05d08320356
+          test "$(git rev-parse "HEAD:src/WavWire.wang")" = c20c927bfca913ba28998a0e9881f05d08320356
+          test "$(wc -c < 'src/WavWire.wang' | tr -d '[:space:]')" = 7089
+          test "$(sha256sum 'src/WavWire.wang' | cut -d' ' -f1)" = bb281e83c4984d7a78b69075bf469dc0dd9dbab0dcd3d6ae0fcc670be2e3ca92
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:wang.toml")" = 1a67c5becc3ca29cbda02ba7fcdd2fb865f3f271
+          test "$(git rev-parse "$BASE:wang.toml")" = 1a67c5becc3ca29cbda02ba7fcdd2fb865f3f271
+          test "$(git rev-parse "HEAD:wang.toml")" = 1a67c5becc3ca29cbda02ba7fcdd2fb865f3f271
+          test "$(wc -c < 'wang.toml' | tr -d '[:space:]')" = 270
+          test "$(sha256sum 'wang.toml' | cut -d' ' -f1)" = 7fc5646a8428146a547f8be1458ac8eb4fa49d999a04f47246a6c647d9ff07aa
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:wang-toolchain.toml")" = 0ebdae6506f16768d7849e60335f19732746b447
+          test "$(git rev-parse "$BASE:wang-toolchain.toml")" = 0ebdae6506f16768d7849e60335f19732746b447
+          test "$(git show "$BASE:wang-toolchain.toml" | wc -c | tr -d '[:space:]')" = 71
+          test "$(git show "$BASE:wang-toolchain.toml" | sha256sum | cut -d' ' -f1)" = 393ee1301547e9c5fb952f9daa9531eef91db7ae57c2796e5238b7bf45282af3
+          test "$(git rev-parse "HEAD:wang-toolchain.toml")" = 42e60fe1ff8f7412450c3cf25bab730120b02ed0
+          test "$(wc -c < 'wang-toolchain.toml' | tr -d '[:space:]')" = 69
+          test "$(sha256sum 'wang-toolchain.toml' | cut -d' ' -f1)" = a50c462ffb9126220dc8268d5d863dddbd9afd9adb2e07b9bb7efe0cc057027e
+          test "$(git rev-parse "0f82d445935b86660e9cb54062990512e71ecc96:wang.lock")" = 43e80259a5220ebbcbbfee39069fb81a72d27e32
+          test "$(git rev-parse "$BASE:wang.lock")" = 43e80259a5220ebbcbbfee39069fb81a72d27e32
+          test "$(git show "$BASE:wang.lock" | wc -c | tr -d '[:space:]')" = 180
+          test "$(git show "$BASE:wang.lock" | sha256sum | cut -d' ' -f1)" = 94fe4c30a81dac6bc4d8e22e3858f6cc3855a55abf1149d4724d519a9eeb36c3
+          test "$(git rev-parse "HEAD:wang.lock")" = f8746fb0ad1484dac07e5034a09c3ff5820278a7
+          test "$(wc -c < 'wang.lock' | tr -d '[:space:]')" = 180
+          test "$(sha256sum 'wang.lock' | cut -d' ' -f1)" = 3be9de4755cf6bbd036f176d65dd1d692a31c4fdd8d0224333cfbb7ae5b458f3
+      - name: Run stock exact public dependency and offline Audio header witness
+        run: |
+          set -euo pipefail
+          cat > "$WITNESS_ROOT/worker.py" <<'WANG_AUDIO_BYTECODEC_ALIGNMENT_WORKER'
+          import hashlib,json,os,pathlib,platform,re,selectors,shutil,signal,stat,struct,subprocess,sys,tarfile,time,tomllib,urllib.parse,urllib.request
+          STAGED={
+            ".agents/skills/wang-bytes/SKILL.md": {
+              "bytes": 2150,
+              "git": "6599ff46f081e446c720283bbcaa9b529adeb93f",
+              "sha256": "dec25ca1e5dd88097dacdd8d4cd7869caeaa8539801d418117e1b965c08d93c9"
+            },
+            ".github/workflows/declared-toolchain-witness.yml": {
+              "bytes": 30774,
+              "git": "3d8b562d16587cb93c5a50afceb3f65d318cec0a",
+              "sha256": "00264755d333803add57e1b0454b9d61465601fc8ec8b52258fc56cfc157b71c"
+            },
+            "AGENTS.md": {
+              "bytes": 2815,
+              "git": "92a2bb79edf97a49c4305ec66319cf6fd4450ab8",
+              "sha256": "081d40ac352b7279e39754ae51273396c104696ebc7b53792d7898f2224b5ae4"
+            },
+            "LICENSE": {
+              "bytes": 1061,
+              "git": "4ee4b52198dfcf599ca1e23fdd944f6c564854c4",
+              "sha256": "bf37952d329b48cee37b42d90b96d30dc049940902e42d69338a19cf72003543"
+            },
+            "README-CN.md": {
+              "bytes": 941,
+              "git": "ce03a344628270ad39a455998bc0cf470e6fc1b1",
+              "sha256": "0e649dc17dc455fb77e7022becfeae8ed68fda11c7e87985a53b4159f3eee378"
+            },
+            "README.md": {
+              "bytes": 1039,
+              "git": "010037481944f7b1505a613449cf260d08add81f",
+              "sha256": "6e04d75bbfc3a643319788895d6790fa9d3a4bc67c9b2da2bb562938f78a3e3d"
+            },
+            "src/ByteCodec.wang": {
+              "bytes": 3882,
+              "git": "2fc2f8436a3650ad04c08e5c2ff714d63f11c4e0",
+              "sha256": "a9fd9cfc0065974d551148d4b0cb0d38fb4fbb657fd8efb5f7359f6da0aeae38"
+            },
+            "tests/Bytes.test.wang": {
+              "bytes": 1917,
+              "git": "9b276604d446f2ea25ac0e23f24c246eec739cbe",
+              "sha256": "101e4328a734314c5a2a7ab36abad83c40892d8e9881aa1fd4416ad45094443d"
+            },
+            "tools/VerifyWangToolchain.py": {
+              "bytes": 7604,
+              "git": "2e3c96742e57d9739786c1ac89c406db9cf6ef39",
+              "sha256": "84e47e7f571adc17849b1902cffc89d02382109d709e870055f20dce66010515"
+            },
+            "wang-toolchain.toml": {
+              "bytes": 69,
+              "git": "42e60fe1ff8f7412450c3cf25bab730120b02ed0",
+              "sha256": "a50c462ffb9126220dc8268d5d863dddbd9afd9adb2e07b9bb7efe0cc057027e"
+            },
+            "wang.toml": {
+              "bytes": 261,
+              "git": "374d1dd89b69029465b5ed4faf1942dc6ef31d4c",
+              "sha256": "9a2f88109ef0d7003850881fef5892feccb168bf18d5c789400c05e09a11d620"
+            },
+            ".github/workflows/installed-consumer-witness.yml": {
+              "bytes": 46911,
+              "git": "6a3ad1b3ca502f727fd712074e1e239c5fad45d8",
+              "sha256": "0aaa685e1da8b3bdaf29d15648f68a3f92b77da35a32d8de0ec64dd54bc89084"
+            }
+          }
+          AUDIO={
+            "src/Aiff.wang": {
+              "bytes": 11282,
+              "git": "1b139110f1584e1916ff35ea8d7a55afc13afb9b",
+              "sha256": "ec5fedfdc4f670c1713af1819695b9a929aa37288f8d914c89874344bedc9cce"
+            },
+            "src/Audio.wang": {
+              "bytes": 35361,
+              "git": "adfa81ca60634984152fc2f7cb60ea5d0d0260ae",
+              "sha256": "f9bfe9ec201f1d047d84fa9208f1510d24e1301fe9ee61cb00b5ad3c58cc1a47"
+            },
+            "src/Caf.wang": {
+              "bytes": 7184,
+              "git": "ac1ae526ab44c195d56061ce5a9366a133face54",
+              "sha256": "9a1c6501ba14c92cffbb3b18f156a112307e6800f12af23515c07bf0415710ae"
+            },
+            "src/CaptureMixer.wang": {
+              "bytes": 9597,
+              "git": "756a161bfd0b7d41e2f2fb2046ac67bccd3109a7",
+              "sha256": "4442b9ed532ffdce83dc0560c8b364ab2c374bb526d403cf1169b94c76eacd75"
+            },
+            "src/CeltMath.wang": {
+              "bytes": 6534,
+              "git": "5d8a92f64c4f7239fb86c1c49d64bbfcd7a898ad",
+              "sha256": "daf2234c45b82251fed6ab10dc01c09ddf0e3a9502b961790cce2613a054a470"
+            },
+            "src/Flac.wang": {
+              "bytes": 45342,
+              "git": "5015d27a986340ab15d7d86fb38d2a6e29c20a42",
+              "sha256": "7efc90fe4f6bb1b05bb7ebf7cf020086f90cab169ebf126a84864179a6c3a9c4"
+            },
+            "src/FlacBits.wang": {
+              "bytes": 2255,
+              "git": "62e2bbda8b850cbc9ce35d0547d294d34f991003",
+              "sha256": "ffc9de0c36816d0fefa05047a5b21f1d6797ba8bb767fe3ef791256724c18cb6"
+            },
+            "src/FlacMd5.wang": {
+              "bytes": 3741,
+              "git": "72740c2629443c9a1ad802ed2d36d8efbae28f48",
+              "sha256": "b30fc0920ebea64f6346446d420074cf6c2ed9ba9e015d55ae864b13663a7a78"
+            },
+            "src/G711.wang": {
+              "bytes": 2568,
+              "git": "b3eb889d9cf2f7898cd6c5ea9c3a6ace84620a8b",
+              "sha256": "4a6afca26f2c33037645b7b32c2f10a1f9ddb762ee71f4d235edc89bbc2fcac0"
+            },
+            "src/Ogg.wang": {
+              "bytes": 31316,
+              "git": "458c0c834e9a971a0ee0f6eca84dbd3228ab86b3",
+              "sha256": "148e470f268f4ab31dd8a740099fed8316cf1614540c2dbb5fc747534f8d8e2d"
+            },
+            "src/OpusEntropy.wang": {
+              "bytes": 6369,
+              "git": "506aeeb23a67574ae9010fea4e797e3f4c60f7c2",
+              "sha256": "f07acf10a013fa7908c9b1263ca73a786e815478dd9b59258ad80c5d08234667"
+            },
+            "src/OpusPvq.wang": {
+              "bytes": 3798,
+              "git": "30f967fdb572ccde4e0401964db00db86137d65b",
+              "sha256": "91f5e801d20dd8432f7b5c0fcb422be178a2c871784d2340064d0ab3e7b20f92"
+            },
+            "src/PcmConvert.wang": {
+              "bytes": 146985,
+              "git": "e8ae0f09b0dc6e7f15a42a708b9a17e9757a88a4",
+              "sha256": "f32b4cf7ab759d5eb3b227f907521c9406c6c513a72b86f21666156117788997"
+            },
+            "src/PcmIntegerQ31.wang": {
+              "bytes": 880,
+              "git": "b27760e9678cdd12a3b77dce94a98bd730c4064b",
+              "sha256": "d3a16f7d49e1706c1057e7793a0860745b68356a1945f325688346fe2a5756d8"
+            },
+            "src/Q31PlayoutQueue.wang": {
+              "bytes": 5909,
+              "git": "cff3c6ba031baa14d0723f294be5e91267c4f6db",
+              "sha256": "cf96df097f16ad01d885c14831c4cc4780c4bcc823134df36c8e7e1a4ca71459"
+            },
+            "src/Q31RollingMeter.wang": {
+              "bytes": 7617,
+              "git": "3d3c0db5cda0d752968d0433b05e2b2b16e1c739",
+              "sha256": "5bb4f306133dc99f1efd9365bd640f08f361d7191db12e124398e08fcf953814"
+            },
+            "src/SilkFrameReference.wang": {
+              "bytes": 7209,
+              "git": "17f4c21400196d820a0835c3a3c55b87c67ca0b7",
+              "sha256": "9527106cf06a41dc0473985c5501064cf29956a0527fd588494390d099bd66c2"
+            },
+            "src/SilkFrameType.wang": {
+              "bytes": 1744,
+              "git": "e6f6e20856ac9efb9533c5f188b277330fca66e4",
+              "sha256": "6839f7ddd71d336e76cf78057ec514332a667556729260667977ce7fdaeb7910"
+            },
+            "src/SilkGain.wang": {
+              "bytes": 2953,
+              "git": "15ff1e4526c97db24421f9a05ef36cb7825556e9",
+              "sha256": "31a41e05faebaa568bb46b3ad48a554dbe00e4b7d904579c93a142508b970b1c"
+            },
+            "src/SilkLsfIndex.wang": {
+              "bytes": 4370,
+              "git": "6783dfe70c250bc13876e18a674dd7d42b273738",
+              "sha256": "39d4a2807fe74ff3c13002992af11d8f62ae483fe402cb74bc8daf2fceff6a57"
+            },
+            "src/SilkLsfLpc.wang": {
+              "bytes": 12701,
+              "git": "1a04ca9daa8bbc89a58a77e95821b926bb822edb",
+              "sha256": "6cbd4aa18bcb31d1d84bfb1c7a641ffa5f65e25192af5876a24de237b84ee37f"
+            },
+            "src/SilkLsfResidual.wang": {
+              "bytes": 3672,
+              "git": "ac8c6382e380965d5c8b49c2c6a9647ba4985c39",
+              "sha256": "93a687a91dc4be3a4d7c71df127ae1b5933db35309dac81ea13018766b86165e"
+            },
+            "src/SilkLtp.wang": {
+              "bytes": 3812,
+              "git": "217403196f7eccb6fb91144324a34a3575761aaa",
+              "sha256": "e8404fe790b6c2d9ff384e6ba9647f6fda34999f4a17c21e78b660dafac8a0da"
+            },
+            "src/SilkMonoPacket.wang": {
+              "bytes": 7930,
+              "git": "2c1c86bf64f29972377733b7bb3ed99c536665ca",
+              "sha256": "f87035ccccd49529e95d205b2a490e17a722e3b44dc4047fc4aabaffd47f0db9"
+            },
+            "src/SilkPitch.wang": {
+              "bytes": 3646,
+              "git": "53411f49ab4c95d84d4f832f531acf5b3b1dda54",
+              "sha256": "af2aa34b1a1adadef2cd11c80b8e541e26f0f4eab2c91c575e018a108c5afb42"
+            },
+            "src/SilkPlayback48k.wang": {
+              "bytes": 3995,
+              "git": "cb4637157fe616368bd243d2c7f921605ffd9bfb",
+              "sha256": "b7363150414aa8c80b4bc59edcf2bd2bb31c1c3c1acf2d0ec4ee9c8d3c71dafc"
+            },
+            "src/SilkPulse.wang": {
+              "bytes": 13156,
+              "git": "1a27b22b02dc0da20ecd85e74f086a9fdc6a5280",
+              "sha256": "6b17bbaf5e07caade493aae04617a9e56bc166e659930ae138d2e63e8be399d9"
+            },
+            "src/SilkSampleMath.wang": {
+              "bytes": 2908,
+              "git": "205788b8c167bc9089d5704bf8b0fc902bfaec3e",
+              "sha256": "3fef5abe491e4fe3dc30d378109b4ae497b4041274443a6655ce8a937930e6e6"
+            },
+            "src/SilkUnvoiced.wang": {
+              "bytes": 4071,
+              "git": "fa4cea027368552514cae1957fd514d1d72752b2",
+              "sha256": "2aac7f743ae0733f8960a1e4a2a69cfb1ff03a7defe85ddd2628018efb993c3a"
+            },
+            "src/SilkVoicedResidual.wang": {
+              "bytes": 5588,
+              "git": "2ae143a066ce0f661c639348f417e394ee1786e1",
+              "sha256": "5eff5802271694c04709abf449137e9d4e0ba9901fe7874abb9d8367aaa926fe"
+            },
+            "src/WavAdpcm.wang": {
+              "bytes": 24861,
+              "git": "86b9d5040bb56e17bff38607abc516cf00d23b14",
+              "sha256": "e5e32f454a7f1e493c4d0e558f66de177adac07650607795ea8bb0159e8ff202"
+            },
+            "src/WavPcm16Reader.wang": {
+              "bytes": 3557,
+              "git": "894ce58a897d9a768ce86b365f9991cd782c8aa6",
+              "sha256": "55d1999a2c07ba9f8e45dee6d737c0032b2670a9c8365b6fc273b2b893488d75"
+            },
+            "src/WavPcm16Writer.wang": {
+              "bytes": 4512,
+              "git": "54aca2a88e41a1b3342f1c769dc2374fb21f759b",
+              "sha256": "3bff276e69a2cec3dfefd680071581b6ee11588d483b53aff3f200a47f6def0a"
+            },
+            "src/WavWire.wang": {
+              "bytes": 7089,
+              "git": "c20c927bfca913ba28998a0e9881f05d08320356",
+              "sha256": "bb281e83c4984d7a78b69075bf469dc0dd9dbab0dcd3d6ae0fcc670be2e3ca92"
+            },
+            "wang.toml": {
+              "bytes": 270,
+              "git": "1a67c5becc3ca29cbda02ba7fcdd2fb865f3f271",
+              "sha256": "7fc5646a8428146a547f8be1458ac8eb4fa49d999a04f47246a6c647d9ff07aa"
+            },
+            "wang.lock": {
+              "bytes": 180,
+              "git": "f8746fb0ad1484dac07e5034a09c3ff5820278a7",
+              "sha256": "3be9de4755cf6bbd036f176d65dd1d692a31c4fdd8d0224333cfbb7ae5b458f3"
+            },
+            "wang-toolchain.toml": {
+              "bytes": 69,
+              "git": "42e60fe1ff8f7412450c3cf25bab730120b02ed0",
+              "sha256": "a50c462ffb9126220dc8268d5d863dddbd9afd9adb2e07b9bb7efe0cc057027e"
+            }
+          }
+          RELEASE="https://github.com/neko233-com/wang-lang/releases/download/v1.1.0/"
+          ARCHIVE="wang-1.1.0-x86_64-unknown-linux-musl.tar.gz"
+          ARCHIVE_BYTES=38791382
+          ARCHIVE_SHA="9d6465bb8af37459560ba5262f45f182c521a9d719ee0f45b4269beb6cc83888"
+          ARCHIVE_TERMINAL="/github-production-release-asset/1485867597/ca795d37-1043-40b7-9e35-e00923f9d99c"
+          PACKAGE_RECEIPT="wang-1.1.0-x86_64-unknown-linux-musl.receipt.json"
+          PACKAGE_RECEIPT_SHA="5862ec4f9d94a44c624ca5d9bac12f7539be65533e5c6816ddeb6168ba85920b"
+          PACKAGE_RECEIPT_TERMINAL="/github-production-release-asset/1485867597/ecf4b26d-ae16-453c-ac6b-eaad1aa48b28"
+          BINARY_SHA="63412b8b59ceaf38681620231b38f37ca93f5346ed38fa10aa49f06042dce6fc"
+          BINARY_BYTES=110468080
+          GIB=1024**3
+          DISK_CAP=512*1024**2
+          class Refusal(Exception):pass
+          def need(ok,code):
+              if not ok:raise Refusal(code)
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def gitid(b):return hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()
+          event=json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+          r=event["repository"]
+          need(os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch" and os.environ["GITHUB_REPOSITORY"]=="neko233-com/wang-audio" and os.environ["GITHUB_REF"]=="refs/heads/main" and r["id"]==1505127734 and r["private"] is False and r["default_branch"]=="main","trusted-authority")
+          need(re.fullmatch("[0-9a-f]{40}",os.environ["BASE"]) and os.environ["GITHUB_SHA"]==os.environ["BASE"] and os.environ["GITHUB_WORKFLOW_SHA"]==os.environ["BASE"],"exact-head")
+          need(platform.system()=="Linux" and platform.machine()=="x86_64" and os.environ["RUNNER_OS"]=="Linux" and os.environ["RUNNER_ARCH"]=="X64" and sys.version_info[:2]==(3,12),"native-linux-x64-py312")
+          runner_temp=pathlib.Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+          root=pathlib.Path(os.environ["WITNESS_ROOT"])
+          need(root.resolve(strict=True)==root and root.parent==runner_temp and root.name=="wang-audio-bytecodec-alignment-"+os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"] and root.is_dir() and not root.is_symlink() and stat.S_IMODE(root.stat().st_mode)==0o700,"owned-scratch")
+          repo=pathlib.Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+          project=root/"consumer"
+          receipt={"format":"wang-audio-bytecodec-alignment-witness/1","status":"Failed","stage":"setup","run_id":os.environ["GITHUB_RUN_ID"],"attempt":os.environ["GITHUB_RUN_ATTEMPT"],"workflow_sha":os.environ["BASE"],"public_source_sha":"0f82d445935b86660e9cb54062990512e71ecc96","public_source_tree":"368ce981ee6c8a16b66b0beee34a652fe6e3f3d5","candidate_sha":os.environ["CANDIDATE"],"candidate_tree":os.environ["EXPECTED_TREE"],"toolchain":"official Wang 1.1.0 stock CWANG=0 Linux x64","scope":"Audio package root with exact public HTTPS-installed ByteCodec commit; frozen offline get/root strict plus one synthetic 54-byte empty RIFF PCM header and bad byte rate case in Source/WBC/native. No PCM samples, real audio, music, voice, installed Audio consumer, other platform or native declaration enforcement.","commands":[],"modes":{},"cleanup":False,"peak_observed_logical_scratch":0}
+          env={"HOME":str(root),"TMPDIR":str(root),"PATH":"","LANG":"C.UTF-8","LC_ALL":"C.UTF-8","CWANG":"0","XDG_CACHE_HOME":str(root/"cache"),"XDG_CONFIG_HOME":str(root/"config")}
+          def disk():
+              n=0
+              for base,dirs,files in os.walk(root,followlinks=False):
+                  for name in files:
+                      try:s=(pathlib.Path(base)/name).lstat()
+                      except FileNotFoundError:continue
+                      if stat.S_ISREG(s.st_mode):n+=s.st_size
+              receipt["peak_observed_logical_scratch"]=max(receipt["peak_observed_logical_scratch"],n)
+              need(n<=DISK_CAP,"scratch-bound")
+          def cancel(signum,frame):raise Refusal("cancelled")
+          signal.signal(signal.SIGTERM,cancel);signal.signal(signal.SIGINT,cancel)
+          def observed_exit(p):
+              # WNOWAIT observes our direct child without reaping its PID; the owned
+              # session leader remains an unrecycled identity until group retirement.
+              info=os.waitid(os.P_PID,p.pid,os.WEXITED|os.WNOHANG|os.WNOWAIT)
+              return info is not None and info.si_pid==p.pid
+          def retire_group(p):
+              try:os.killpg(p.pid,signal.SIGKILL)
+              except ProcessLookupError:
+                  if not observed_exit(p):
+                      # Unexpected loss of the owned group while its unreaped leader
+                      # still exists: retire only that known direct PID and refuse.
+                      os.kill(p.pid,signal.SIGKILL)
+                      p.wait(timeout=5)
+                      raise Refusal("owned-group-missing")
+          def run(label,argv,seconds,cap=1048576,accept_nonzero=False):
+              receipt["stage"]=label;deadline=time.monotonic()+seconds
+              p=None;sel=selectors.DefaultSelector();buf=[bytearray(),bytearray()];row={"label":label,"timeout_seconds":seconds};start=time.monotonic()
+              identity_known=True
+              try:
+                  p=subprocess.Popen([os.fspath(x) for x in argv],cwd=project,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)
+                  for i,f in enumerate((p.stdout,p.stderr)):
+                      os.set_blocking(f.fileno(),False);sel.register(f,selectors.EVENT_READ,i)
+                  next_disk=time.monotonic()
+                  while True:
+                      try:exited=observed_exit(p)
+                      except ChildProcessError:
+                          identity_known=False;raise Refusal("child-identity-lost")
+                      if exited and not sel.get_map():break
+                      now=time.monotonic();need(now<deadline,"child-deadline")
+                      if now>=next_disk:disk();next_disk=now+0.5
+                      for key,_ in sel.select(0.1):
+                          try:b=os.read(key.fileobj.fileno(),65536)
+                          except BlockingIOError:continue
+                          if not b:sel.unregister(key.fileobj);continue
+                          store=buf[key.data];need(len(store)+len(b)<=cap,"child-output-bound");store.extend(b)
+                  # Retire the owned session before the only successful reap. Never
+                  # signal a process group after Popen has reaped the direct child.
+                  try:retire_group(p)
+                  except ChildProcessError:
+                      identity_known=False;raise Refusal("child-identity-lost")
+                  row["exit"]=p.wait(timeout=5)
+                  need(accept_nonzero or row["exit"]==0,"child-exit");disk()
+                  return bytes(buf[0]),row["exit"]
+              finally:
+                  try:
+                      if p is not None and identity_known and p.returncode is None:
+                          try:observed_exit(p)
+                          except ChildProcessError:identity_known=False
+                          if identity_known:
+                              try:retire_group(p)
+                              except ChildProcessError:identity_known=False
+                              if identity_known:
+                                  try:p.wait(timeout=5)
+                                  except subprocess.TimeoutExpired:raise Refusal("child-retirement")
+                  finally:
+                      if p is not None:
+                          for f in (p.stdout,p.stderr):
+                              if f is not None:f.close()
+                      sel.close()
+                      row.update({"stdout_bytes":len(buf[0]),"stdout_sha256":sha(buf[0]),"stderr_bytes":len(buf[1]),"stderr_sha256":sha(buf[1]),"elapsed_ms":int((time.monotonic()-start)*1000),"stdout_excerpt":bytes(buf[0][:4096]).decode("utf-8","replace").replace(str(root),"<owned>"),"stderr_excerpt":bytes(buf[1][:4096]).decode("utf-8","replace").replace(str(root),"<owned>")})
+                      receipt["commands"].append(row)
+                  need(identity_known,"child-identity-lost")
+          
+          class Redirect(urllib.request.HTTPRedirectHandler):
+              def __init__(self,path):self.path=path;self.count=0
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  self.count+=1;u=urllib.parse.urlsplit(newurl)
+                  need(self.count==1 and code==302 and urllib.parse.urlsplit(req.full_url).hostname=="github.com" and u.scheme=="https" and u.hostname=="release-assets.githubusercontent.com" and u.path==self.path and not u.username and not u.password and u.port in (None,443),"release-redirect")
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          def acquire(name,n,digest,terminal):
+              receipt["stage"]="acquire-"+name
+              redirect=Redirect(terminal);opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),redirect)
+              dest=root/name;h=hashlib.sha256();total=0;deadline=time.monotonic()+90
+              with opener.open(urllib.request.Request(RELEASE+name,headers={"User-Agent":"wang-audio-bytecodec-alignment-witness/1","Accept-Encoding":"identity"}),timeout=20) as r,dest.open("xb") as f:
+                  u=urllib.parse.urlsplit(r.url);need(r.status==200 and redirect.count==1 and u.hostname=="release-assets.githubusercontent.com" and u.path==terminal and r.headers.get("Content-Length")==str(n),"release-terminal")
+                  while True:
+                      need(time.monotonic()<deadline,"release-deadline")
+                      data=r.read(min(1024*1024,n-total+1))
+                      if not data:break
+                      total+=len(data);need(total<=n,"release-extent");h.update(data);f.write(data)
+              need(total==n and h.hexdigest()==digest,"release-integrity");disk()
+              return dest
+          def extract_wang(archive):
+              dest=root/"wang";selected=0;expanded=0
+              with tarfile.open(archive,"r:gz") as tar:
+                  for entry in tar:
+                      p=pathlib.PurePosixPath(entry.name)
+                      need(not p.is_absolute() and ".." not in p.parts and (entry.isfile() or entry.isdir()),"archive-member")
+                      if entry.isfile():expanded+=entry.size;need(expanded<=256*1024**2,"archive-expanded-cap")
+                      if p.name=="wang" and entry.isfile():
+                          selected+=1;need(selected==1 and entry.size==BINARY_BYTES,"binary-extent")
+                          h=hashlib.sha256();total=0
+                          with tar.extractfile(entry) as stream,dest.open("xb") as out:
+                              while True:
+                                  data=stream.read(1024*1024)
+                                  if not data:break
+                                  total+=len(data);need(total<=BINARY_BYTES,"binary-extent");h.update(data);out.write(data)
+                          need(total==BINARY_BYTES and h.hexdigest()==BINARY_SHA,"binary-integrity")
+              need(selected==1,"binary-identity")
+              with dest.open("rb") as f:header=f.read(20)
+              need(header[:6]==b"\x7fELF\x02\x01" and struct.unpack_from("<H",header,18)[0]==62,"binary-architecture")
+              dest.chmod(0o700);disk();return dest
+          
+          def machine_result(raw,mode,names):
+              def unique_pairs(pairs):
+                  value={}
+                  for key,item in pairs:
+                      need(key not in value,"machine-duplicate-key")
+                      value[key]=item
+                  return value
+              def invalid_constant(value):
+                  need(False,"machine-json-constant")
+              d=json.loads(raw.decode("utf8",errors="strict"),object_pairs_hook=unique_pairs,parse_constant=invalid_constant)
+              need(type(d) is dict and d.get("format")=="wang-tests-result/1" and d.get("ok") is True and d.get("scope")==("executed-vm-tests" if mode=="Source" else "executed-wbc-tests") and d.get("diagnostics")==[] and d.get("exact") is True and d.get("filter")=="AlignedByteCodecEmptyWav","machine-mode")
+              counts=d.get("counts")
+              expected={"files":1,"passed":len(names),"failed":0,"skipped":0,"unsupported":0,"total":len(names)}
+              need(type(counts) is dict and counts==expected and all(type(v) is int for v in counts.values()),"machine-counts")
+              files=d.get("files")
+              need(type(files) is list and len(files)==1 and type(files[0]) is dict,"machine-files")
+              file=files[0];file_counts=file.get("counts")
+              need(file.get("status")=="pass" and file.get("diagnostics")==[] and file.get("excluded")==[] and type(file_counts) is dict and file_counts=={k:v for k,v in expected.items() if k!="files"} and all(type(v) is int for v in file_counts.values()),"machine-file")
+              rows=file.get("cases")
+              need(type(rows) is list and len(rows)==len(names) and all(type(r) is dict and type(r.get("name")) is str and r.get("status")=="pass" and r.get("diagnostics")==[] and r.get("output")=="" and r.get("skip_reason") is None for r in rows) and {r["name"] for r in rows}==names,"machine-cases")
+              return {"scope":d["scope"],"counts":counts,"cases":sorted(r["name"] for r in rows)}
+          
+          
+          PUBLIC_COMMIT="090522f96fb8807257cd5109c7f921a60283caba"
+          PUBLIC_TREE="ba2b71b50d5b267055fba179bb689a6ce10edacc"
+          PUBLIC_URL="https://github.com/neko233-com/wang-bytes"
+          SOURCE_TEST="import \"../src/Audio.wang\" as Audio;\n\n@Test\nfn AlignedByteCodecEmptyWav(){\n    const header = \"524946462e00000057415645666d742010000000010001002256000066020100030018004a554e4b010000007e006461746100000000\";\n    AssertEq(Audio.Detect(header), \"wav\");\n    const info = Audio.ParseWav(header);\n    Assert(info.Ok);\n    AssertEq(info.Format, \"wav\");\n    AssertEq(info.Channels, 1);\n    AssertEq(info.SampleRate, 22050);\n    AssertEq(info.Bits, 24);\n    AssertEq(info.ByteRate, 66150);\n    AssertEq(info.DataOffset, 108);\n    AssertEq(info.DataBytes, 0);\n    AssertEq(info.DurationMs, 0);\n    Assert(!Audio.ParseWav(\"524946462e00000057415645666d742010000000010001002256000067020100030018004a554e4b010000007e006461746100000000\").Ok);\n}\n".encode()
+          FIXTURE_PATH="tests/AudioByteCodecAlignment.test.wang"
+          LOCK_BYTES="version = 3\n\n[[packages]]\nname = \"ByteCodec\"\ngit = \"https://github.com/neko233-com/wang-bytes\"\nselector = \"branch\"\ntag = \"main\"\ncommit = \"090522f96fb8807257cd5109c7f921a60283caba\"\n".encode()
+          SIDECAR_BYTES="schema = \"wang-toolchain/1\"\n\n[wang]\nversion = \"1.1.0\"\ntag = \"v1.1.0\"\n".encode()
+          GIT="/usr/bin/git"
+          def ordinary_dir(path):
+              need(path.resolve(strict=True)==path and path.is_dir() and not path.is_symlink(),"ordinary-owned-dir")
+          def check_sources(folder,guards=STAGED):
+              ordinary_dir(folder)
+              for name,info in guards.items():
+                  path=folder/name
+                  need(path.resolve(strict=True)==path and path.is_file() and not path.is_symlink() and path.stat().st_size==info["bytes"],"source-identity")
+                  raw=path.read_bytes()
+                  need(len(raw)==info["bytes"] and sha(raw)==info["sha256"] and gitid(raw)==info["git"],"source-integrity")
+          def git_read(label,folder,args,expect=None,accept_nonzero=False):
+              global project
+              prior=project;project=folder
+              try:
+                  raw,status=run(label,[GIT,"-c","core.hooksPath=/dev/null","-c","core.autocrlf=false","-c","core.eol=lf","-c","commit.gpgsign=false",*args],30,accept_nonzero=accept_nonzero)
+                  need(receipt["commands"][-1]["stderr_bytes"]==0,"git-stderr")
+                  if expect is not None:need(raw==expect,"git-content")
+                  return raw,status
+              finally:project=prior
+          def check_tree(label,folder):
+              raw,_=git_read(label,folder,["ls-tree","-r","-z","HEAD"])
+              want={("100644 blob "+info["git"]+"\t"+name).encode() for name,info in STAGED.items()}
+              rows=raw.split(b"\0")
+              need(rows[-1]==b"" and len(rows)==len(want)+1 and set(rows[:-1])==want,"exact-git-tree-leaves")
+              check_sources(folder)
+          def identity(raw):
+              return {"bytes":len(raw),"git":gitid(raw),"sha256":sha(raw)}
+          def write_owned(path,raw):
+              path.parent.mkdir(parents=True,exist_ok=True)
+              need(not path.exists() and not path.is_symlink(),"new-owned-file")
+              with path.open("xb") as f:f.write(raw)
+          
+          def frozen_lock():
+              path=consumer/"wang.lock"
+              need(path.resolve(strict=True)==path and path.is_file() and not path.is_symlink() and path.read_bytes()==LOCK_BYTES,"lock-changed")
+          def cache_repo():
+              namespace=wang_home/"pkg"/"installed-v1";ordinary_dir(namespace)
+              generations=list(namespace.iterdir())
+              need(len(generations)==1 and re.fullmatch("[0-9a-f]{64}",generations[0].name) is not None,"one-cache-generation")
+              ordinary_dir(generations[0]);installed=generations[0]/"repo";ordinary_dir(installed)
+              return installed
+          def frozen_installed():
+              frozen_lock()
+              need(cache_repo()==installed,"cache-generation-changed")
+              check_sources(installed)
+              need(env["GIT_ALLOW_PROTOCOL"]=="","offline-protocol")
+              check_sources(consumer,AUDIO);need((consumer/FIXTURE_PATH).read_bytes()==SOURCE_TEST,"fixture-frozen")
+          def verify_installed(label,installed):
+              git_read(label+"-head",installed,["rev-parse","HEAD"],(PUBLIC_COMMIT+"\n").encode())
+              git_read(label+"-tree-id",installed,["rev-parse","HEAD^{tree}"],(PUBLIC_TREE+"\n").encode())
+              _,detached=git_read(label+"-detached",installed,["symbolic-ref","-q","HEAD"],b"",accept_nonzero=True)
+              need(detached==1,"detached-head")
+              git_read(label+"-origin",installed,["config","--local","--no-includes","--get-all","remote.origin.url"],(PUBLIC_URL+"\n").encode())
+              git_read(label+"-ref",installed,["config","--local","--no-includes","--get-all","wang.install-full-ref"],b"refs/heads/main\n")
+              git_read(label+"-raw-ref",installed,["config","--local","--no-includes","--get-all","wang.install-raw-ref"],(PUBLIC_COMMIT+"\n").encode())
+              git_read(label+"-clean",installed,["status","--porcelain","--untracked-files=all"],b"")
+              check_tree(label+"-leaves",installed)
+          
+          try:
+              need(shutil.disk_usage(root).free>=2*GIB,"free-scratch")
+              need(os.path.isfile(GIT) and not os.path.islink(GIT) and os.access(GIT,os.X_OK),"runner-git")
+              consumer=root/"consumer";user_home=root/"user-home";wang_home=root/"wang-home";git_only=root/"git-only"
+              for folder in (consumer,user_home,git_only):
+                  folder.mkdir(mode=0o700);ordinary_dir(folder)
+              git_path=git_only/"git";git_path.symlink_to(GIT)
+              need(list(git_only.iterdir())==[git_path] and git_path.resolve(strict=True)==pathlib.Path(GIT),"git-only-path")
+              config=root/"empty.gitconfig";write_owned(config,b"")
+              need(not wang_home.exists(),"fresh-wang-home")
+              check_sources(repo,AUDIO)
+              for name,info in AUDIO.items():write_owned(consumer/name,(repo/name).read_bytes())
+              check_sources(consumer,AUDIO)
+              need(sha(SOURCE_TEST)=="5a038ebaf3bcc62865e3255621768933b95f4e316d60122907308505614fef60" and gitid(SOURCE_TEST)=="473739a30cd862303a4bfa2cb1da50737a07b0e0","fixture-constant")
+              need((consumer/"wang-toolchain.toml").read_bytes()==SIDECAR_BYTES and tomllib.loads(SIDECAR_BYTES.decode())=={"schema":"wang-toolchain/1","wang":{"version":"1.1.0","tag":"v1.1.0"}},"sidecar")
+              manifest=tomllib.loads((consumer/"wang.toml").read_text())
+              need(manifest["package"]["name"]=="wang-audio" and manifest["package"]["version"]=="0.27.0" and manifest["package"]["entry"]=="src/Audio.wang" and manifest["dependencies"]=={"ByteCodec":{"git":PUBLIC_URL,"branch":"main"}},"manifest-shape")
+              frozen_lock()
+              need(tomllib.loads(LOCK_BYTES.decode())=={"version":3,"packages":[{"name":"ByteCodec","git":PUBLIC_URL,"selector":"branch","tag":"main","commit":PUBLIC_COMMIT}]},"exact-lock-shape")
+              write_owned(consumer/FIXTURE_PATH,SOURCE_TEST)
+              receipt["fixture"]=identity(SOURCE_TEST);receipt["candidate_meta"]={"wang.lock":identity(LOCK_BYTES),"wang-toolchain.toml":identity(SIDECAR_BYTES)}
+              receipt["staged"]=AUDIO;receipt["upstream_leaves"]=STAGED
+              # Known compiler custody follows the previous reviewed receipt/archive
+              # worker. No global Latest lookup, installer, provider or C toolchain.
+              meta=acquire(PACKAGE_RECEIPT,2380,PACKAGE_RECEIPT_SHA,PACKAGE_RECEIPT_TERMINAL)
+              package=json.loads(meta.read_bytes())
+              need(package["version"]=="1.1.0" and package["cwang"]=="0" and package["target"]=="x86_64-unknown-linux-musl" and package["source_commit"]=="76c103d5d01efbaba60bd3506e4306779b919fa8" and package["archive"]["bytes"]==ARCHIVE_BYTES and package["archive"]["sha256"]==ARCHIVE_SHA and package["payload"]["wang"]["bytes"]==BINARY_BYTES and package["payload"]["wang"]["sha256"]==BINARY_SHA,"official-release-receipt")
+              receipt["release"]={"source":package["source_commit"],"archive_sha256":ARCHIVE_SHA,"archive_bytes":ARCHIVE_BYTES,"receipt_sha256":PACKAGE_RECEIPT_SHA,"binary_sha256":BINARY_SHA,"binary_bytes":BINARY_BYTES}
+              archive=acquire(ARCHIVE,ARCHIVE_BYTES,ARCHIVE_SHA,ARCHIVE_TERMINAL);wang=extract_wang(archive)
+              version,_=run("version",[wang,"--version"],15)
+              need(version==b"wang 1.1.0\n" and receipt["commands"][-1]["stderr_bytes"]==0,"stock-version")
+          
+              # Only one approved named public HTTPS dependency; standard certificate verification,
+              # no redirect, credentials, rewrite, alternate protocol or installed fallback.
+              env={**env,"PATH":str(git_only),"HOME":str(user_home),"WANG_HOME":str(wang_home),"GIT_CONFIG_GLOBAL":str(config),"GIT_CONFIG_SYSTEM":"/dev/null","GIT_CONFIG_NOSYSTEM":"1","GIT_CONFIG_COUNT":"5","GIT_CONFIG_KEY_0":"credential.helper","GIT_CONFIG_VALUE_0":"","GIT_CONFIG_KEY_1":"http.followRedirects","GIT_CONFIG_VALUE_1":"false","GIT_CONFIG_KEY_2":"http.sslVerify","GIT_CONFIG_VALUE_2":"true","GIT_CONFIG_KEY_3":"core.hooksPath","GIT_CONFIG_VALUE_3":"/dev/null","GIT_CONFIG_KEY_4":"core.autocrlf","GIT_CONFIG_VALUE_4":"false","GIT_TERMINAL_PROMPT":"0","GIT_OPTIONAL_LOCKS":"0","GIT_NO_REPLACE_OBJECTS":"1","GIT_ALLOW_PROTOCOL":"https"}
+              branch=(PUBLIC_COMMIT+"\trefs/heads/main\n").encode()
+              git_read("https-pre-main",consumer,["ls-remote","--heads",PUBLIC_URL,"refs/heads/main"],branch)
+              git_read("https-old-tag",consumer,["ls-remote","--tags","--refs",PUBLIC_URL,"refs/tags/v0.1.0"],b"79281ecec18af861c228e6a39a5a25c54d31bb33\trefs/tags/v0.1.0\n")
+              need(not wang_home.exists(),"cold-install")
+              _,_=run("https-exact-install",[wang,"get",".","--install","ByteCodec","--commit",PUBLIC_COMMIT],90)
+              need(receipt["commands"][-1]["stderr_bytes"]==0,"install-stderr");frozen_lock()
+              git_read("https-post-main",consumer,["ls-remote","--heads",PUBLIC_URL,"refs/heads/main"],branch)
+              git_read("https-post-old-tag",consumer,["ls-remote","--tags","--refs",PUBLIC_URL,"refs/tags/v0.1.0"],b"79281ecec18af861c228e6a39a5a25c54d31bb33\trefs/tags/v0.1.0\n")
+              receipt["upstream"]={"url":PUBLIC_URL,"selector":"branch","ref":"refs/heads/main","commit":PUBLIC_COMMIT,"tree":PUBLIC_TREE,"pre_post_main_exact":True,"acquisition_protocol":"https","offline_protocol":"","git_only_path":True}
+              installed=cache_repo()
+              env["GIT_ALLOW_PROTOCOL"]=""
+              verify_installed("before",installed);frozen_installed()
+              _,_=run("frozen-offline-get",[wang,"get","."],45)
+              need(receipt["commands"][-1]["stderr_bytes"]==0,"offline-get-stderr");frozen_installed()
+              strict,_=run("strict-installed-root",[wang,"check",".","--ownership"],45)
+              need(receipt["commands"][-1]["stderr_bytes"]==0 and re.fullmatch(rb"ok: [0-9]+ module\(s\), [0-9]+ function\(s\), [0-9]+ struct\(s\)\nownership: ok \(single-owner model\)\n",strict) is not None,"strict-result")
+              frozen_installed()
+              target=consumer/"tests/AudioByteCodecAlignment.test.wang"
+              names={"AlignedByteCodecEmptyWav"}
+              for mode,flags in (("Source",["--result-json"]),("WBC",["--wbc","--wbc-timeout-ms","30000","--result-json"]),("Native",["--native","--native-timeout-ms","30000","-v"])):
+                  raw,status=run(mode,[wang,"test",target,"AlignedByteCodecEmptyWav","--exact","--strict","-j","1",*flags],90,accept_nonzero=True)
+                  frozen_installed()
+                  if status!=0 or receipt["commands"][-1]["stderr_bytes"]!=0:
+                      receipt["modes"][mode]={"status":"Failed","exit":status};continue
+                  try:
+                      if mode=="Native":
+                          out=raw.decode("utf8")
+                          tests=[line for line in out.splitlines() if line.startswith("test ")]
+                          summaries=[line for line in out.splitlines() if line.startswith("native:")]
+                          need(sorted(tests)==sorted("test "+name+" ... ok" for name in names) and summaries==["native: "+str(len(names))+" passed, 0 failed, 0 unsupported, 1 file(s)"],"native-results")
+                          result={"passed":len(names),"failed":0,"unsupported":0,"files":1,"cases":sorted(names)}
+                      else:result=machine_result(raw,mode,names)
+                      receipt["modes"][mode]={"status":"Passed",**result}
+                  except (Refusal,ValueError,UnicodeError) as e:
+                      receipt["modes"][mode]={"status":"Failed","classification":type(e).__name__}
+              need(set(receipt["modes"])=={"Source","WBC","Native"} and all(row["status"]=="Passed" for row in receipt["modes"].values()),"selected-modes")
+              need(cache_repo()==installed,"cache-generation-changed")
+              verify_installed("after",installed);frozen_lock()
+          
+              frozen_installed()
+              receipt["frozen_lock"]=True;receipt["cache_generations"]=1;receipt["installed_exact_tree_and_raw_leaves"]=True
+              receipt["status"]="Passed";receipt["stage"]="complete"
+          except Refusal as e:receipt["failure_code"]=str(e)
+          except Exception as e:receipt["failure_type"]=type(e).__name__
+          finally:
+              try:shutil.rmtree(root);receipt["cleanup"]=not root.exists() and not root.is_symlink()
+              except OSError:receipt["cleanup"]=False
+              if not receipt["cleanup"]:receipt["status"]="Failed";receipt["stage"]="cleanup"
+              encoded=json.dumps(receipt,ensure_ascii=True,separators=(",",":")).encode();need(len(encoded)<=65536,"receipt-bound")
+              print("WANG_AUDIO_BYTECODEC_ALIGNMENT_RECEIPT",encoded.decode("ascii"))
+          sys.exit(0 if receipt["status"]=="Passed" and receipt["cleanup"] else 1)
+          WANG_AUDIO_BYTECODEC_ALIGNMENT_WORKER
+          test "$(wc -c < "$WITNESS_ROOT/worker.py" | tr -d '[:space:]')" = 34083
+          printf '%s  %s\n' '60e0fa5c2d366b9dd48a35f123dc380c029960b6ddc8556976522f4bce18b840' "$WITNESS_ROOT/worker.py" | sha256sum -c -
+          /usr/bin/python3.12 -I -B "$WITNESS_ROOT/worker.py"
+      - name: Remove only the exact owned witness scratch
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ -z "${WITNESS_ROOT:-}" ]]; then printf '%s\n' 'owned scratch not created'; exit 0; fi
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          expected="$RUNNER_TEMP/wang-audio-bytecodec-alignment-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          test "$WITNESS_ROOT" = "$expected"
+          test ! -L "$WITNESS_ROOT"
+          if [[ -e "$WITNESS_ROOT" ]]; then
+            test -d "$WITNESS_ROOT"
+            rm -rf --one-file-system -- "$WITNESS_ROOT"
+          fi
+          test ! -e "$WITNESS_ROOT" && test ! -L "$WITNESS_ROOT"
+          printf '%s\n' 'owned witness scratch removed'
