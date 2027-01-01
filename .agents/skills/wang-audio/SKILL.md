@@ -9,9 +9,9 @@ description: "Inspect audio magic and WAV headers/duration for Wang import tooli
 Use the exact package API, not a guessed standard-library equivalent.
 
 - Package: `wang-audio`, manifest version `0.27.0`, entry `src/Audio.wang`.
-- Source revision: `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` (reviewed source, not a release tag).
+- Source revision: `0f82d445935b86660e9cb54062990512e71ecc96` (reviewed unchanged source, not a release tag). Previous reviewed source reference `3a3efc82bf5a26c4a7cd4ec7ddd854b9c4bc5ee1` is historical.
 - Catalog source evidence: `not catalogued (not a runtime proof)` (historical proof may differ from the source revision).
-- Declared dependency aliases: ByteCodec. Preserve a checked lock and the configured shared cache.
+- Declared dependency alias: `ByteCodec`, exact v3 lock of `https://github.com/neko233-com/wang-bytes`, named branch `main`, commit `090522f96fb8807257cd5109c7f921a60283caba`. Preserve the checked lock and configured shared cache. The canonical `wang-toolchain.toml` declares Wang 1.1.0 (`v1.1.0`); use official stock `CWANG=0`.
 - Read `wang.toml`, `src/Audio.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
 - For a new consumer, the named-ref descriptor is `Audio = { git = "https://github.com/neko233-com/wang-audio", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import Audio;`. Do not silently update an existing lock.
 
@@ -33,7 +33,9 @@ Use the exact package API, not a guessed standard-library equivalent.
 
 Complete little-endian RIFF PCM only (8/16/24/32-bit): declared container, chunk sizes/padding, block/rate metadata and data alignment are checked; partial/truncated or unsupported WAV returns Ok=false. DataOffset is a hex-string character index, DataBytes is a byte count. Detect is a magic-only hint, distinguishes ADTS from MP3, not a decoder. WavDurationMs returns 0 for invalid/unrepresentable inputs, uses checked exact floor arithmetic.
 
-Current receipt: stock0 strict root ownership0, VM2/2 on 1975465d, exact installed ByteCodec e5fda831; native not repeated in this source-only stage.
+Current dependency alignment receipt: [run 53211052177](https://github.com/neko233-com/wang-audio/actions/runs/53211052177), exact metadata-only validation candidate `7fdd4adcff1cace8df3d4217c7bcb01f4a7ede19`, official stock Wang 1.1.0 Linux x64 `CWANG=0`. One cold public HTTPS install of ByteCodec `090522f96fb8807257cd5109c7f921a60283caba` on named `main` with exact pre/post ref, then empty-protocol offline get, cache/raw/lock/source unchanged; strict ownership 37 modules, 756 functions, 98 structs, zero diagnostics. Selected `AlignedByteCodecEmptyWav` ephemeral structural fixture: empty 54-byte RIFF PCM header, mono 24-bit 22050 Hz, byte rate 66150, odd JUNK and zero pad, data offset 108 hex characters, zero data bytes/duration; corrupted declared byte rate 66151 refused. Source VM/WBC/native each 1/1 (3 actual), all stderr empty and scratch cleanup true. No PCM samples, media, installed Audio consumer, native declaration enforcement, historical-suite rerun, other target, global Latest, device or playback claim. The fixture is not a committed test path; prior published tags and historical evidence remain unchanged.
+
+Historical receipt: stock0 strict root ownership0, VM2/2 on 1975465d, exact installed ByteCodec e5fda831; native not repeated in this source-only stage.
 
 ## Raw PCM API
 
