@@ -2,7 +2,7 @@
 """Independent coefficient and exact fixed-point oracle for explicit profiles."""
 import math,struct
 Q=1<<30;TAPS=48
-PROFILES=[(48000,16000),(48000,24000),(44100,48000),(48000,44100)]
+PROFILES=[(48000,16000),(48000,24000),(44100,48000),(48000,44100),(24000,16000)]
 def coefficients(a,b):
     phases=b//math.gcd(a,b);cutoff=.94*min(1.,b/a);rows=[]
     for phase in range(phases):

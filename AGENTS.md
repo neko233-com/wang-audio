@@ -27,7 +27,7 @@
 
 - Development FLAC PCM24 and variable-block decoder validates declared prior count, strictly ordered canonical sample index and bounded frame geometry; digest extracts exact signed little-endian 3 bytes from Q31. Encoder supports exact PCM16/24 constant/verbatim only.
 
-- Exact Q31 conversion is separate from codec/container: mono/stereo, checked budgets, linear preview only vs explicit 48-tap four-profile FIR. `NewQ31LinearStream` bounded generation and no-consumption backpressure; no claimed high-quality streaming/hardware. Coefficients generated independently by `scripts/ResampleReference.py`.
+- Exact Q31 conversion is separate from codec/container: mono/stereo, checked budgets, linear preview only vs explicit 48-tap fixed-profile FIR (including 24→16 kHz). `NewQ31LinearStream` bounded generation and no-consumption backpressure; no claimed high-quality streaming/hardware. Coefficients generated independently by `scripts/ResampleReference.py`.
 
 - `CaptureMixer` is an owner-local recording sample-clock/mix boundary only. Host authorization remains separate; use exact generation/route-epoch consent and sample-index timebase, no hidden capture/resampler or cross-thread promise.
 

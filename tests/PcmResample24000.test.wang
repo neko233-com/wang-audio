@@ -1,0 +1,58 @@
+import "../src/PcmConvert.wang" as Pcm;
+import Binary;
+
+fn Tone24000(pattern:bytes,frames:int32)->bytes{
+    const data=Bytes.New(frames*4);
+    for i in 0..frames{Binary.write_signed_le(data,i*4,4,Binary.read_signed_le(pattern,(i%12)*4,4));}
+    return data;
+}
+@Test
+fn Bandlimited24000To16000ImpulseAndDc(){
+    const impulse=Bytes.New(65*4);Binary.write_signed_le(impulse,32*4,4,1073741824);
+    const got=Pcm.ResampleQ31Bandlimited(impulse,1,24000,16000,43*4);
+    Assert(got.Ok);AssertEq(got.Frames,43);AssertEq(got.Channels,1);AssertEq(got.SampleRate,16000);
+    AssertEq(Crypto.HexEncode(got.Data),"000000000000000000000000000000000000000000000000c05600000095fdffabff06003149f1ffd7cd1900f567d8ff67de350071c0bfff149d3f00c684d6ff3acdeeff6f70870081be9cfed9ef0b0306a3ecf8f888e021cc10a6127c5d5ff835108c04ef170efda161eb017f13c9fefb14ba00799f99ff157e31007b0fedffb68b03000e7d0200c881fcff72630200cd11ffff9b1000000000000000000000000000000000000000000000");
+    const dc=Bytes.New(9*8);
+    for i in 0..9{Binary.write_signed_le(dc,i*8,4,-2147483648);Binary.write_signed_le(dc,i*8+4,4,2147483647);}
+    const held=Pcm.ResampleQ31Bandlimited(dc,2,24000,16000,48);Assert(held.Ok);AssertEq(held.Frames,6);
+    AssertEq(Crypto.HexEncode(held.Data),Crypto.HexEncode(dc.Slice(0,48)));
+    Assert(Pcm.ResampleQ31Bandlimited(Bytes.New(0),1,24000,16000,0).Ok);
+    Assert(!Pcm.ResampleQ31Bandlimited(impulse,1,24000,16000,171).Ok);
+    Assert(!Pcm.ResampleQ31Bandlimited(impulse,1,24000,44100,1024).Ok);
+}
+@Test
+fn Bandlimited24000To16000PassbandAndAlias(){
+    const low=Tone24000(Crypto.HexDecodeBytes("000000000065cd1dbc7f9e3300ca9a3bbc7f9e330065cd1d00000000009b32e2448061cc003665c4448061cc009b32e2"),2401);
+    const high=Tone24000(Crypto.HexDecodeBytes("000000000065cd1d448061cc00ca9a3b448061cc0065cd1d00000000009b32e2bc7f9e33003665c4bc7f9e33009b32e2"),2401);
+    const pass=Pcm.ResampleQ31Bandlimited(low,1,24000,16000,6400);
+    const stop=Pcm.ResampleQ31Bandlimited(high,1,24000,16000,6400);
+    Assert(pass.Ok);Assert(stop.Ok);AssertEq(pass.Frames,1600);AssertEq(stop.Frames,1600);
+    var peakPass:int64=0;var peakAlias:int64=0;
+    for i in 32..1568{
+        var a=Binary.read_signed_le(pass.Data,i*4,4);if(a<0){a=-a;}if(a>peakPass){peakPass=a;}
+        var b=Binary.read_signed_le(stop.Data,i*4,4);if(b<0){b=-b;}if(b>peakAlias){peakAlias=b;}
+    }
+    // Fixed independent Q30 oracle: 2k preserved; 10k would alias to 6k.
+    AssertEq(peakPass,999994984);AssertEq(peakAlias,117481);
+}
+@Test
+fn Bandlimited24000To16000UnevenStreamAndAtomicFlush(){
+    const data=Tone24000(Crypto.HexDecodeBytes("000000000065cd1dbc7f9e3300ca9a3bbc7f9e330065cd1d00000000009b32e2448061cc003665c4448061cc009b32e2"),2401);
+    const full=Pcm.ResampleQ31Bandlimited(data,1,24000,16000,6400);Assert(full.Ok);
+    const s=Pcm.NewQ31BandlimitedStream(1,24000,16000,2401);
+    const g=s.Generation();Assert(g>0);
+    const a=s.Feed(g,data.Slice(0,17*4),0);Assert(a.Ok);AssertEq(a.Frames,0);
+    Assert(!s.Feed(g,data.Slice(17*4,1020*4),0).Ok);AssertEq(s.InputFrames(),17);AssertEq(s.OutputFrames(),0);
+    const b=s.Feed(g,data.Slice(17*4,1020*4),6400);Assert(b.Ok);AssertEq(b.Frames,664);
+    const c=s.Feed(g,data.Slice(1020*4,data.Len()),6400);Assert(c.Ok);AssertEq(c.Frames,921);
+    AssertEq(s.InputFrames(),2401);AssertEq(s.OutputFrames(),1585);
+    Assert(!s.Finish(g,59).Ok);Assert(!s.Finished());AssertEq(s.OutputFrames(),1585);
+    const d=s.Finish(g,60);Assert(d.Ok);AssertEq(d.Frames,15);Assert(s.Finished());AssertEq(s.OutputFrames(),1600);
+    AssertEq(Crypto.HexEncode(b.Data),Crypto.HexEncode(full.Data.Slice(0,664*4)));
+    AssertEq(Crypto.HexEncode(c.Data),Crypto.HexEncode(full.Data.Slice(664*4,1585*4)));
+    AssertEq(Crypto.HexEncode(d.Data),Crypto.HexEncode(full.Data.Slice(1585*4,6400)));
+    Assert(!s.Finish(g,0).Ok);
+    Assert(s.Reset(g));Assert(!s.Feed(g,data.Slice(0,4),0).Ok);
+    Assert(s.Cancel(s.Generation()));
+    const invalid=Pcm.NewQ31BandlimitedStream(1,24000,44100,2401);AssertEq(invalid.Generation(),0);
+}
