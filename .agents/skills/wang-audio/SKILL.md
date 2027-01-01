@@ -258,3 +258,9 @@ Use EncodeAiffPcmQ31 for bounded finite signed BE classic AIFF mono/stereo, expl
 - Use `EncodeCafPcmQ31(samples, rate, channels, bits, littleEndian, maxOutputBytes)` for finite finalized CAF v1 exact signed integer PCM from complete Q31LE frames. Explicit BE/LE, flags 0/2, one frame per packet, integer rate 8–192 kHz, mono/stereo, widths 8/16/24/32, no implicit quantization.
 - Bound both buffers ≤64MiB and caller cap; reject all unaligned low bits before allocation. CAF's exact desc32/data + zero edit count header is 68 bytes, no odd-byte padding, empty legal. No unknown-length data, packets tables, metadata, float, compression, file/device/installed support assertion.
 - Preserve reader and AIFF/old codecs. Qualify only new tiny exact independent wire and decoder roundtrip/refusal fixtures.
+
+### Explicit AIFF-C integer PCM import
+
+- Use `InspectAifcPcm` and `DecodeAifcPcmQ31` for the separate AIFF-C v1 `NONE`/ `sowt` signed PCM profile, mono/stereo widths 8/16/24/32, exact integer binary80 rate 8–192 kHz; `LittleEndian` is source byte order. Decoded result is detached Q31LE. Do not change classic AIFF/Detect or claim generic AIFF-C.
+- Required exact FVER (0xA2805140), COMM, SSND, opaque Pascal compression name with even internal storage and zero pad, chunk extent/outer pad, unblocked zero-offset SSND and exact complete logical frames. Any required chunk order accepted, ancillary extent-checked/skipped; input/output≤64 MiB, ≤4096 chunks, explicit bounded window, no partial output on refusal. Name count14→15 may validly consume a former zero pad, so test true invalid extent count16 instead.
+- New focused synthetic cases only: `tests/AifcPcm.test.wang`, exact strict Source/WBC/native 6 selected each under official Wang1.1.0 Linux x64; Source initial malformed fixture corrected and only that case rerun. No compressed, float, encode, physical device, installed consumer or other-platform claim.

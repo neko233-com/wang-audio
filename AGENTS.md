@@ -71,3 +71,8 @@
 - AIFF signed BE PCM export (development) must validate complete Q31LE frame geometry, exact requested-width alignment before allocation, canonical integer binary80 and FORM/COMM/SSND/pad, no implicit lossy quantization, rate conversion or AIFF-C claim. Tiny independent original struct oracle and existing reader roundtrip only.
 
 - Canonical CAF export `EncodeCafPcmQ31`: preserve finalized CAF v1 signed packed LPCM flags 0/2, explicit endianness, exactly aligned Q31LE source, bounded complete frames, integer binary64 rate and no odd-byte pad. Do not add implicit quantization, unknown-size stream, metadata, device or compression claims. Keep the existing reader and other codecs unchanged; verify tiny independently packed vectors and exact roundtrip/refusal.
+
+### AIFF-C bounded integer import (development)
+
+- Route only explicit `InspectAifcPcm` / `DecodeAifcPcmQ31` for AIFF-C v1 `NONE` big-endian or `sowt` little-endian signed PCM, complete mono/stereo 8/16/24/32 and exact integer 8–192k. Preserve classic AIFF APIs/Detect. Require one exact FVER/COMM/SSND, check Pascal opaque name extent and its internal pad, separate outer chunk pad, complete frames/window, caps before allocation; never treat the compression name as authoritative text.
+- Keep the bounded original synthetic golden and malformed fixtures, no old-suite reruns or claims of compression, floating PCM, metadata, device, installed or general conformance.

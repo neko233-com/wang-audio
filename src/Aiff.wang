@@ -99,3 +99,60 @@ pub fn EncodeAiffPcmQ31(samples:bytes,rate:int32,channels:int32,bits:int32,maxOu
     if(dataBytes%2!=0){out[54+dataBytes as int32]=0;}
     return new AiffBuffer{Ok:true,Error:"",Data:out,Channels:channels,SampleRate:rate,Frames:frames};
 }
+
+// Bounded AIFF-C v1 uncompressed integer PCM import (Apple AIFF-C, 1991).
+// Distinct opt-in profile; classic AIFF parser/metadata/API remain unchanged.
+pub class AifcPcmInfo{Ok:bool;Error:string;Channels:int32;SampleRate:int32;Bits:int32;BlockAlign:int32;Frames:int32;DataOffset:int32;DataBytes:int32;LittleEndian:bool;}
+fn BadAifcPcmInfo(e:string)->AifcPcmInfo{return new AifcPcmInfo{Ok:false,Error:e,Channels:0,SampleRate:0,Bits:0,BlockAlign:0,Frames:0,DataOffset:0,DataBytes:0,LittleEndian:false};}
+pub fn InspectAifcPcm(data:bytes,maxInputBytes:int32)->AifcPcmInfo{
+    const n=data.Len();
+    if(maxInputBytes<72||maxInputBytes>67108864||n<72||n>maxInputBytes){return BadAifcPcmInfo("InputExtent");}
+    if(Binary.read_be(data,0,4)!=0x464f524d||Binary.read_be(data,4,4)!=n as int64-8||Binary.read_be(data,8,4)!=0x41494643){return BadAifcPcmInfo("Form");}
+    var pos:int32=12;var chunks:int32=0;var fver=false;var comm=false;var ssnd=false;
+    var channels:int32=0;var rate:int32=0;var bits:int32=0;var frames:int64=0;
+    var dataOffset:int32=0;var dataBytes:int32=0;var littleEndian=false;
+    while(pos<n){
+        if(pos>n-8||chunks>=4096){return BadAifcPcmInfo("ChunkExtent");}chunks+=1;
+        const id=Binary.read_be(data,pos,4);const size=Binary.read_be(data,pos+4,4);const body=pos+8;
+        if(size>n as int64-body as int64||size+size%2>n as int64-body as int64){return BadAifcPcmInfo("ChunkExtent");}
+        const end=body+size as int32;
+        if(size%2!=0&&data[end]!=0){return BadAifcPcmInfo("ChunkPad");}
+        if(id==0x46564552){
+            if(fver||size!=4||Binary.read_be(data,body,4)!=2726318400){return BadAifcPcmInfo("FormatVersion");}
+            fver=true;
+        }else if(id==0x434f4d4d){
+            if(comm||size<24||size>278){return BadAifcPcmInfo("CommonChunk");}
+            // Compression name is an uninterpreted Pascal string. Its count
+            // excludes the internal zero pad; the padded storage is even.
+            const nameBytes=1+data[body+22] as int32;
+            if(size!=(22+nameBytes+nameBytes%2) as int64){return BadAifcPcmInfo("CompressionName");}
+            if(nameBytes%2!=0&&data[body+22+nameBytes]!=0){return BadAifcPcmInfo("CompressionName");}
+            const compression=Binary.read_be(data,body+18,4);
+            if(compression!=0x4e4f4e45&&compression!=0x736f7774){return BadAifcPcmInfo("CompressionType");}
+            littleEndian=compression==0x736f7774;
+            channels=Binary.read_be(data,body,2) as int32;frames=Binary.read_be(data,body+2,4);bits=Binary.read_be(data,body+6,2) as int32;
+            rate=IntegerRate(data,body+8);
+            if(channels<1||channels>2||rate==0||(bits!=8&&bits!=16&&bits!=24&&bits!=32)){return BadAifcPcmInfo("PcmProfile");}
+            comm=true;
+        }else if(id==0x53534e44){
+            if(ssnd||size<8||Binary.read_be(data,body,4)!=0||Binary.read_be(data,body+4,4)!=0){return BadAifcPcmInfo("SoundChunk");}
+            dataOffset=body+8;dataBytes=(size-8) as int32;ssnd=true;
+        }
+        pos=end+(size%2) as int32;
+    }
+    if(!fver||!comm||!ssnd||pos!=n){return BadAifcPcmInfo("RequiredChunks");}
+    const align=channels*(bits/8);
+    if(frames>(dataBytes as int64)/(align as int64)||frames*(align as int64)!=dataBytes as int64){return BadAifcPcmInfo("FrameExtent");}
+    return new AifcPcmInfo{Ok:true,Error:"",Channels:channels,SampleRate:rate,Bits:bits,BlockAlign:align,Frames:frames as int32,DataOffset:dataOffset,DataBytes:dataBytes,LittleEndian:littleEndian};
+}
+pub fn DecodeAifcPcmQ31(data:bytes,firstFrame:int32,frameCount:int32,maxInputBytes:int32,maxOutputBytes:int32)->AiffBuffer{
+    const m=InspectAifcPcm(data,maxInputBytes);
+    if(!m.Ok){return BadBuffer(m.Error);}
+    if(firstFrame<0||frameCount<0||firstFrame>m.Frames||frameCount>m.Frames-firstFrame||maxOutputBytes<0||maxOutputBytes>67108864){return BadBuffer("Window");}
+    const count=(frameCount as int64)*(m.Channels as int64);const size=count*4;
+    if(size>maxOutputBytes as int64||size>67108864){return BadBuffer("OutputLimit");}
+    const width=m.Bits/8;const start=m.DataOffset+firstFrame*m.BlockAlign;
+    const out=Bytes.New(size as int32);
+    for i in 0..count as int32{Binary.write_signed_le(out,i*4,4,PcmInteger.ReadIntegerQ31(data,start+i*width,width,m.LittleEndian,false));}
+    return new AiffBuffer{Ok:true,Error:"",Data:out,Channels:m.Channels,SampleRate:m.SampleRate,Frames:frameCount};
+}
