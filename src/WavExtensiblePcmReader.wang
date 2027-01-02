@@ -1,0 +1,71 @@
+// Separate opt-in canonical RIFF68 known-final WAVEFORMATEXTENSIBLE PCM.
+// Caller supplies exact header, whole interleaved frame chunks and explicit
+// terminal zero pad where needed. No file/device I/O, provenance or sink ack.
+import "WavWire.wang" as Wire;
+import "PcmIntegerQ31.wang" as PcmInteger;
+import Binary;
+
+pub class WavExtensiblePcmChunk{Ok:bool;Error:string;Epoch:int64;Offset:int64;FirstFrame:int64;Frames:int32;Channels:int32;SampleRate:int32;ContainerBits:int32;ValidBits:int32;SpeakerMask:int64;Data:bytes;}
+fn Refuse(e:string)->WavExtensiblePcmChunk{return new WavExtensiblePcmChunk{Ok:false,Error:e,Epoch:0,Offset:0,FirstFrame:0,Frames:0,Channels:0,SampleRate:0,ContainerBits:0,ValidBits:0,SpeakerMask:0,Data:Bytes.New(0)};}
+pub class WavExtensiblePcmReader{
+ private rate:int32;private channels:int32;private bits:int32;private validBits:int32;private mask:int64;private align:int32;
+ private declaredFrames:int64;private declaredBytes:int64;private paddingBytes:int32;
+ private epoch:int64;private offset:int64;private frames:int64;private active:bool;private done:bool;private why:string;
+ pub fn Ready()->bool{return self.active;}
+ pub fn Finished()->bool{return self.done;}
+ pub fn Error()->string{return self.why;}
+ pub fn Epoch()->int64{return self.epoch;}
+ pub fn SampleRate()->int32{return self.rate;}
+ pub fn Channels()->int32{return self.channels;}
+ pub fn ContainerBits()->int32{return self.bits;}
+ pub fn ValidBits()->int32{return self.validBits;}
+ pub fn SpeakerMask()->int64{return self.mask;}
+ // WAVEFORMATEXTENSIBLE channels are in ascending speaker-bit order.
+ pub fn SpeakerAt(index:int32)->int64{
+  if(index<0||index>=self.channels){return 0;}
+  var bit:int64=1;var seen:int32=0;var bits=self.mask;
+  for i in 0..18{if(bits%2!=0){if(seen==index){return bit;}seen+=1;}bits/=2;bit*=2;}
+  return 0;
+ }
+ pub fn HeaderBytes()->int32{if(self.epoch<=0){return 0;}return 68;}
+ pub fn DeclaredFrames()->int64{return self.declaredFrames;}
+ pub fn DeclaredDataBytes()->int64{return self.declaredBytes;}
+ pub fn DeclaredPaddingBytes()->int32{return self.paddingBytes;}
+ pub fn AcceptedFrames()->int64{return self.frames;}
+ pub fn NextOffset()->int64{return self.offset;}
+ // Frame-aligned input and detached Q31 output each <=1MiB. Validate all
+ // left-aligned unused low bits before allocating output or advancing state.
+ // Uses the same integer scalar rule as the existing bounded WAV decoder.
+ pub fn ReadQ31(epoch:int64,expectedOffset:int64,raw:bytes,maxOutputBytes:int32)->WavExtensiblePcmChunk{
+  if(!self.active||epoch!=self.epoch||expectedOffset!=self.offset){return Refuse("State");}
+  const n=raw.Len();if(n<1||n>1048576||n%self.align!=0){return Refuse("InputExtent");}
+  const width=self.bits/8;const count=n/self.align;const samples=n/width;const outBytes=samples*4;
+  if(count as int64>self.declaredFrames-self.frames||n as int64>68+self.declaredBytes-self.offset){return Refuse("FrameLimit");}
+  if(outBytes>1048576||maxOutputBytes<outBytes){return Refuse("OutputLimit");}
+  if(self.validBits<self.bits){
+   var divisor:int64=1;for j in 0..(self.bits-self.validBits){divisor*=2;}
+   for i in 0..samples{if(Binary.read_le(raw,i*width,width)%divisor!=0){return Refuse("PaddingBits");}}
+  }
+  const out=Bytes.New(outBytes);
+  for i in 0..samples{Binary.write_signed_le(out,i*4,4,PcmInteger.ReadIntegerQ31(raw,i*width,width,true,true));}
+  const result=new WavExtensiblePcmChunk{Ok:true,Error:"",Epoch:self.epoch,Offset:self.offset,FirstFrame:self.frames,Frames:count,Channels:self.channels,SampleRate:self.rate,ContainerBits:self.bits,ValidBits:self.validBits,SpeakerMask:self.mask,Data:out};
+  self.offset+=n as int64;self.frames+=count as int64;return result;
+ }
+ pub fn AcceptPadding(epoch:int64,expectedOffset:int64,raw:bytes)->bool{
+  if(!self.active||epoch!=self.epoch||expectedOffset!=self.offset||self.paddingBytes!=1||self.frames!=self.declaredFrames||
+     self.offset!=68+self.declaredBytes||raw.Len()!=1){return false;}
+  if(raw[0]!=0){return false;}self.offset+=1;return true;
+ }
+ pub fn Finish(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch||self.frames!=self.declaredFrames||self.offset!=68+self.declaredBytes+self.paddingBytes as int64){return false;}
+  self.active=false;self.done=true;return true;
+ }
+ pub fn Cancel(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.why="Cancelled";return true;
+ }
+}
+pub fn NewWavExtensiblePcmReader(header:bytes,epoch:int64)->WavExtensiblePcmReader{
+ const h=Wire.InspectKnownExtensiblePcmHeader(header);
+ if(!h.Ok||epoch<=0){var why="Epoch";if(!h.Ok){why=h.Error;}return new WavExtensiblePcmReader{rate:0,channels:0,bits:0,validBits:0,mask:0,align:0,declaredFrames:0,declaredBytes:0,paddingBytes:0,epoch:0,offset:0,frames:0,active:false,done:false,why:why};}
+ return new WavExtensiblePcmReader{rate:h.SampleRate,channels:h.Channels,bits:h.ContainerBits,validBits:h.ValidBits,mask:h.SpeakerMask,align:h.BlockAlign,declaredFrames:h.Frames,declaredBytes:h.DataBytes,paddingBytes:h.PaddingBytes,epoch:epoch,offset:68,frames:0,active:true,done:false,why:""};
+}

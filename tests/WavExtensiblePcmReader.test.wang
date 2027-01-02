@@ -1,0 +1,78 @@
+import "../src/Audio.wang" as Audio;
+import "../src/WavWire.wang" as Wire;
+
+// Independent synthetic 96 kHz stereo FL/FR, 24 valid bits in 32-bit words.
+// Neither musical material nor a claimed external encoder-produced file.
+@Test fn KnownExtensiblePcmSequential24In32(){
+ const full=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b7164617461100000000000008000ffff7f00ffffff00010000");AssertEq(full.Len(),84);
+ const header=full.Slice(0,68);
+ const h=Audio.InspectKnownExtensiblePcmHeader(header);
+ Assert(h.Ok);AssertEq(h.SampleRate,96000);AssertEq(h.Channels,2);AssertEq(h.ContainerBits,32);AssertEq(h.ValidBits,24);AssertEq(h.SpeakerMask,3);
+ AssertEq(h.BlockAlign,8);AssertEq(h.DataOffset,68);AssertEq(h.DataBytes,16);AssertEq(h.Frames,2);AssertEq(h.PaddingBytes,0);AssertEq(h.FileBytes,84);
+ Assert(!Audio.InspectKnownPcm24Header(header).Ok);Assert(!Audio.NewWavPcm24Reader(header,1).Ready());
+ const all=Audio.DecodeWavExtensiblePcmQ31(full,0,2,84,16);Assert(all.Ok);AssertEq(Crypto.HexEncode(all.Data),"0000008000ffff7f00ffffff00010000");
+ const r=Audio.NewWavExtensiblePcmReader(header,7);Assert(r.Ready());AssertEq(r.Epoch(),7);AssertEq(r.HeaderBytes(),68);
+ AssertEq(r.SampleRate(),96000);AssertEq(r.ContainerBits(),32);AssertEq(r.ValidBits(),24);AssertEq(r.SpeakerMask(),3);AssertEq(r.SpeakerAt(0),1);AssertEq(r.SpeakerAt(1),2);AssertEq(r.SpeakerAt(-1),0);AssertEq(r.SpeakerAt(2),0);
+ AssertEq(r.DeclaredFrames(),2);AssertEq(r.DeclaredDataBytes(),16);AssertEq(r.NextOffset(),68);
+ const firstRaw=full.Slice(68,76);
+ Assert(!r.ReadQ31(6,68,firstRaw,8).Ok);Assert(!r.ReadQ31(7,69,firstRaw,8).Ok);Assert(!r.ReadQ31(7,68,firstRaw.Slice(0,7),8).Ok);
+ const cap=r.ReadQ31(7,68,firstRaw,7);Assert(!cap.Ok);AssertEq(cap.Error,"OutputLimit");AssertEq(cap.Data.Len(),0);
+ // Last sample of the second frame has a nonzero unused bit: reject the
+ // entire two-frame call, do not emit the otherwise valid first frame.
+ const both=full.Slice(68,84);both[12]=1;
+ const bad=r.ReadQ31(7,68,both,16);Assert(!bad.Ok);AssertEq(bad.Error,"PaddingBits");AssertEq(bad.Data.Len(),0);AssertEq(bad.Frames,0);AssertEq(bad.Offset,0);AssertEq(r.NextOffset(),68);AssertEq(r.AcceptedFrames(),0);
+ const first=r.ReadQ31(7,68,firstRaw,8);Assert(first.Ok);AssertEq(first.Epoch,7);AssertEq(first.FirstFrame,0);AssertEq(first.Offset,68);AssertEq(first.Frames,1);
+ AssertEq(first.SampleRate,96000);AssertEq(first.Channels,2);AssertEq(first.ContainerBits,32);AssertEq(first.ValidBits,24);AssertEq(first.SpeakerMask,3);
+ AssertEq(Crypto.HexEncode(first.Data),"0000008000ffff7f");firstRaw[0]=1;AssertEq(Crypto.HexEncode(first.Data),"0000008000ffff7f");
+ AssertEq(r.NextOffset(),76);AssertEq(r.AcceptedFrames(),1);Assert(!r.Finish(7));
+ const late=both.Slice(8,16);const refused=r.ReadQ31(7,76,late,8);Assert(!refused.Ok);AssertEq(refused.Error,"PaddingBits");AssertEq(refused.Data.Len(),0);AssertEq(r.NextOffset(),76);AssertEq(r.AcceptedFrames(),1);
+ const last=r.ReadQ31(7,76,full.Slice(76,84),8);Assert(last.Ok);AssertEq(last.FirstFrame,1);AssertEq(last.Offset,76);AssertEq(last.Frames,1);AssertEq(Crypto.HexEncode(last.Data),"00ffffff00010000");
+ AssertEq(r.NextOffset(),84);AssertEq(r.AcceptedFrames(),2);Assert(!r.AcceptPadding(7,84,Crypto.HexDecodeBytes("00")));
+ Assert(!r.ReadQ31(7,84,full.Slice(68,76),8).Ok);Assert(r.Finish(7));Assert(r.Finished());Assert(!r.Ready());Assert(!r.Finish(7));Assert(!r.Cancel(7));
+}
+
+fn VerifyExtensibleProfile(hex:string,q31:string,ch:int32,rate:int32,bits:int32,valid:int32,mask:int64,frames:int32){
+ const file=Crypto.HexDecodeBytes(hex);const header=file.Slice(0,68);const h=Audio.InspectKnownExtensiblePcmHeader(header);
+ Assert(h.Ok);AssertEq(h.SampleRate,rate);AssertEq(h.Channels,ch);AssertEq(h.ContainerBits,bits);AssertEq(h.ValidBits,valid);AssertEq(h.SpeakerMask,mask);
+ AssertEq(h.BlockAlign,ch*(bits/8));AssertEq(h.Frames,frames);AssertEq(h.DataBytes,frames*ch*(bits/8));AssertEq(h.FileBytes,file.Len());
+ const r=Audio.NewWavExtensiblePcmReader(header,9);Assert(r.Ready());
+ if(mask%2==1){AssertEq(r.SpeakerAt(0),1);}else{AssertEq(r.SpeakerAt(0),4);}
+ const decoded=r.ReadQ31(9,68,file.Slice(68,68+h.DataBytes as int32),frames*ch*4);Assert(decoded.Ok);AssertEq(decoded.Frames,frames);AssertEq(Crypto.HexEncode(decoded.Data),q31);
+ const whole=Audio.DecodeWavExtensiblePcmQ31(file,0,frames,file.Len(),frames*ch*4);Assert(whole.Ok);AssertEq(Crypto.HexEncode(whole.Data),q31);
+ if(h.PaddingBytes==1){const at=r.NextOffset();Assert(!r.Finish(9));Assert(!r.AcceptPadding(9,at,Crypto.HexDecodeBytes("01")));AssertEq(r.NextOffset(),at);Assert(r.AcceptPadding(9,at,Crypto.HexDecodeBytes("00")));Assert(!r.AcceptPadding(9,at+1,Crypto.HexDecodeBytes("00")));}
+ AssertEq(r.NextOffset(),file.Len());Assert(r.Finish(9));
+}
+@Test fn KnownExtensiblePcmSequentialWidthsAndLayout(){
+ VerifyExtensibleProfile("524946464800000057415645666d742028000000feff02000077010000ca08000600180016001800030000000100000000001000800000aa00389b71646174610c000000000080ffff7fffffff010000","0000008000ffff7f00ffffff00010000",2,96000,24,24,3,2);
+ VerifyExtensibleProfile("524946464000000057415645666d742028000000feff0100401f0000401f00000100080016000400040000000100000000001000800000aa00389b7164617461030000000080f000","000000800000000000000070",1,8000,8,4,4,3);
+ VerifyExtensibleProfile("524946464000000057415645666d742028000000feff010080bb0000007701000200100016000c00040000000100000000001000800000aa00389b7164617461040000000080f07f","000000800000f07f",1,48000,16,12,4,2);
+ VerifyExtensibleProfile("524946464800000057415645666d742028000000feff030000ee0200002823000c00200016002000070000000100000000001000800000aa00389b71646174610c000000ffffffff01000000ffffff7f","ffffffff01000000ffffff7f",3,192000,32,32,7,1);
+ VerifyExtensibleProfile("524946465400000057415645666d742028000000feff0800007701000028230018001800160018003f0600000100000000001000800000aa00389b716461746118000000000080ffffff000000010000020000ffff7f2a0000d6ffff","0000008000ffffff00000000000100000002000000ffff7f002a000000d6ffff",8,96000,24,24,1599,1);
+ const wide=Audio.NewWavExtensiblePcmReader(Crypto.HexDecodeBytes("524946465400000057415645666d742028000000feff0800007701000028230018001800160018003f0600000100000000001000800000aa00389b716461746118000000"),13);
+ AssertEq(wide.SpeakerAt(0),1);AssertEq(wide.SpeakerAt(5),32);AssertEq(wide.SpeakerAt(6),512);AssertEq(wide.SpeakerAt(7),1024);AssertEq(wide.SpeakerAt(8),0);
+ const surround=Audio.NewWavExtensiblePcmReader(Crypto.HexDecodeBytes("524946464800000057415645666d742028000000feff030000ee0200002823000c00200016002000070000000100000000001000800000aa00389b71646174610c000000"),11);
+ AssertEq(surround.SpeakerAt(0),1);AssertEq(surround.SpeakerAt(1),2);AssertEq(surround.SpeakerAt(2),4);AssertEq(surround.SpeakerAt(3),0);
+ const unsigned=Audio.NewWavExtensiblePcmReader(Crypto.HexDecodeBytes("524946464000000057415645666d742028000000feff0100401f0000401f00000100080016000400040000000100000000001000800000aa00389b716461746103000000"),12);
+ const bad=unsigned.ReadQ31(12,68,Crypto.HexDecodeBytes("81"),4);Assert(!bad.Ok);AssertEq(bad.Error,"PaddingBits");AssertEq(unsigned.NextOffset(),68);
+}
+@Test fn KnownExtensiblePcmSequentialHeaderBounds(){
+ const big=Crypto.HexDecodeBytes("52494646fcffffff57415645666d742028000000feff020000ee0200007017000800200016001800030000000100000000001000800000aa00389b7164617461c0ffffff");const h=Audio.InspectKnownExtensiblePcmHeader(big);
+ Assert(h.Ok);AssertEq(h.Frames,536870904);AssertEq(h.DataBytes,4294967232);AssertEq(h.FileBytes,4294967300);
+ const r=Audio.NewWavExtensiblePcmReader(big,3);Assert(r.Ready());Assert(r.ReadQ31(3,68,Crypto.HexDecodeBytes("0000008000ffff7f"),8).Ok);
+ AssertEq(r.NextOffset(),76);AssertEq(r.AcceptedFrames(),1);Assert(!r.Finish(3));Assert(!r.Cancel(2));Assert(r.Cancel(3));Assert(!r.Ready());Assert(!r.Finished());AssertEq(r.Error(),"Cancelled");
+ const empty=Crypto.HexDecodeBytes("524946463c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746100000000");const e=Audio.NewWavExtensiblePcmReader(empty,4);
+ Assert(e.Ready());AssertEq(e.DeclaredFrames(),0);AssertEq(e.NextOffset(),68);Assert(e.Finish(4));Assert(!Audio.NewWavExtensiblePcmReader(empty,0).Ready());
+ const good=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");Assert(!Audio.InspectKnownExtensiblePcmHeader(good.Slice(0,67)).Ok);
+ const badMask=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");badMask[40]=0;Assert(!Audio.InspectKnownExtensiblePcmHeader(badMask).Ok);
+ const wrongMask=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");wrongMask[40]=7;Assert(!Audio.NewWavExtensiblePcmReader(wrongMask,1).Ready());
+ const reserved=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");reserved[42]=4;Assert(!Audio.InspectKnownExtensiblePcmHeader(reserved).Ok);
+ const valid=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");valid[38]=0;Assert(!Audio.InspectKnownExtensiblePcmHeader(valid).Ok);
+ const badCb=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");badCb[36]=21;Assert(!Audio.InspectKnownExtensiblePcmHeader(badCb).Ok);
+ const guid=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");guid[44]=3;Assert(!Audio.InspectKnownExtensiblePcmHeader(guid).Ok);
+ const align=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");align[32]=4;Assert(!Audio.InspectKnownExtensiblePcmHeader(align).Ok);
+ const byteRate=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");byteRate[28]=1;Assert(!Audio.InspectKnownExtensiblePcmHeader(byteRate).Ok);
+ const extent=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");extent[4]=75;Assert(!Audio.InspectKnownExtensiblePcmHeader(extent).Ok);
+ const unaligned=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");unaligned[64]=15;Assert(!Audio.InspectKnownExtensiblePcmHeader(unaligned).Ok);
+ const overflow=Crypto.HexDecodeBytes("52494646fcffffff57415645666d742028000000feff020000ee0200007017000800200016001800030000000100000000001000800000aa00389b7164617461c0ffffff");overflow[64]=200;Assert(!Audio.InspectKnownExtensiblePcmHeader(overflow).Ok);
+ const rf=Crypto.HexDecodeBytes("524946464c00000057415645666d742028000000feff02000077010000b80b000800200016001800030000000100000000001000800000aa00389b716461746110000000");rf[0]=82;rf[1]=70;rf[2]=54;rf[3]=52;Assert(!Audio.InspectKnownExtensiblePcmHeader(rf).Ok);
+}

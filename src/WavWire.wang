@@ -138,3 +138,21 @@ pub fn InspectKnownPcm24Header(raw:bytes)->KnownPcm24Header{
  for i in 0..n{if(expected[i]!=raw[i]){return BadKnownPcm24Header("HeaderProfile");}}
  return new KnownPcm24Header{Ok:true,Error:"",Rf64:rf,SampleRate:rate as int32,Channels:ch as int32,BlockAlign:align as int32,DataOffset:n,DataBytes:size,Frames:frames,PaddingBytes:(size%2) as int32,FileBytes:n as int64+size+size%2};
 }
+
+// Canonical known-final RIFF68 WAVEFORMATEXTENSIBLE integer PCM only.
+// No ancillary chunks, RF64/BW64, unknown final length or payload claim.
+pub class KnownExtensiblePcmHeader{Ok:bool;Error:string;SampleRate:int32;Channels:int32;ContainerBits:int32;ValidBits:int32;SpeakerMask:int64;BlockAlign:int32;DataOffset:int32;DataBytes:int64;Frames:int64;PaddingBytes:int32;FileBytes:int64;}
+fn BadKnownExtensiblePcmHeader(e:string)->KnownExtensiblePcmHeader{return new KnownExtensiblePcmHeader{Ok:false,Error:e,SampleRate:0,Channels:0,ContainerBits:0,ValidBits:0,SpeakerMask:0,BlockAlign:0,DataOffset:0,DataBytes:0,Frames:0,PaddingBytes:0,FileBytes:0};}
+pub fn InspectKnownExtensiblePcmHeader(raw:bytes)->KnownExtensiblePcmHeader{
+ if(raw.Len()!=68){return BadKnownExtensiblePcmHeader("HeaderExtent");}
+ if(Binary.read_le(raw,0,4)!=0x46464952){return BadKnownExtensiblePcmHeader("HeaderProfile");}
+ const ch=Binary.read_le(raw,22,2);const rate=Binary.read_le(raw,24,4);const bits=Binary.read_le(raw,34,2);
+ const valid=Binary.read_le(raw,38,2);const mask=Binary.read_le(raw,40,4);
+ if(!ValidExtensiblePcm(ch,rate,bits,valid,mask)){return BadKnownExtensiblePcmHeader("HeaderProfile");}
+ const align=ch*(bits/8);const size=Binary.read_le(raw,64,4);
+ if(size<0||size%align!=0||size+size%2+60>4294967295){return BadKnownExtensiblePcmHeader("HeaderExtent");}
+ const frames=size/align;const expected=Bytes.New(68);
+ if(!WriteExtensiblePcmHeader(expected,rate as int32,ch as int32,bits as int32,valid as int32,mask,frames)){return BadKnownExtensiblePcmHeader("HeaderExtent");}
+ for i in 0..68{if(expected[i]!=raw[i]){return BadKnownExtensiblePcmHeader("HeaderProfile");}}
+ return new KnownExtensiblePcmHeader{Ok:true,Error:"",SampleRate:rate as int32,Channels:ch as int32,ContainerBits:bits as int32,ValidBits:valid as int32,SpeakerMask:mask,BlockAlign:align as int32,DataOffset:68,DataBytes:size,Frames:frames,PaddingBytes:(size%2) as int32,FileBytes:68+size+size%2};
+}
