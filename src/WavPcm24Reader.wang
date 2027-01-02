@@ -1,0 +1,57 @@
+// Opt-in canonical packed PCM24 sequential reader. Caller supplies exact
+// RIFF44/RF6480 header and whole interleaved frames, then the explicit zero
+// pad byte when required. No file I/O, provenance or sink acknowledgement.
+import "WavWire.wang" as Wire;
+import "PcmIntegerQ31.wang" as PcmInteger;
+import Binary;
+pub class WavPcm24Chunk{Ok:bool;Error:string;Epoch:int64;Offset:int64;FirstFrame:int64;Frames:int32;Channels:int32;SampleRate:int32;Data:bytes;}
+fn Refuse(e:string)->WavPcm24Chunk{return new WavPcm24Chunk{Ok:false,Error:e,Epoch:0,Offset:0,FirstFrame:0,Frames:0,Channels:0,SampleRate:0,Data:Bytes.New(0)};}
+pub class WavPcm24Reader{
+ private rate:int32;private channels:int32;private align:int32;private headerBytes:int32;private declaredFrames:int64;private declaredBytes:int64;private paddingBytes:int32;private rf64:bool;
+ private epoch:int64;private offset:int64;private frames:int64;private active:bool;private done:bool;private why:string;
+ pub fn Ready()->bool{return self.active;}
+ pub fn Finished()->bool{return self.done;}
+ pub fn Error()->string{return self.why;}
+ pub fn Epoch()->int64{return self.epoch;}
+ pub fn SampleRate()->int32{return self.rate;}
+ pub fn Channels()->int32{return self.channels;}
+ pub fn Rf64()->bool{return self.rf64;}
+ pub fn HeaderBytes()->int32{return self.headerBytes;}
+ pub fn DeclaredFrames()->int64{return self.declaredFrames;}
+ pub fn DeclaredDataBytes()->int64{return self.declaredBytes;}
+ pub fn DeclaredPaddingBytes()->int32{return self.paddingBytes;}
+ pub fn AcceptedFrames()->int64{return self.frames;}
+ pub fn NextOffset()->int64{return self.offset;}
+ // Complete frame-aligned PCM24LE input up to 768KiB; exact detached signed
+ // Q31LE output up to 1MiB. No quantization, resampling or channel conversion.
+ pub fn ReadPcm24(epoch:int64,expectedOffset:int64,raw:bytes,maxOutputBytes:int32)->WavPcm24Chunk{
+  if(!self.active||epoch!=self.epoch||expectedOffset!=self.offset){return Refuse("State");}
+  const n=raw.Len();if(n<1||n>786432||n%self.align!=0){return Refuse("InputExtent");}
+  const count=n/self.align;const samples=n/3;const outBytes=samples*4;
+  if(count as int64>self.declaredFrames-self.frames||n as int64>self.headerBytes as int64+self.declaredBytes-self.offset){return Refuse("FrameLimit");}
+  if(maxOutputBytes<outBytes){return Refuse("OutputLimit");}
+  const out=Bytes.New(outBytes);
+  for i in 0..samples{Binary.write_signed_le(out,i*4,4,PcmInteger.ReadIntegerQ31(raw,i*3,3,true,false));}
+  const result=new WavPcm24Chunk{Ok:true,Error:"",Epoch:self.epoch,Offset:self.offset,FirstFrame:self.frames,Frames:count,Channels:self.channels,SampleRate:self.rate,Data:out};
+  self.offset+=n as int64;self.frames+=count as int64;return result;
+ }
+ // Canonical odd-data padding is separate from samples and required once
+ // at the exact physical offset. A failed call does not consume it.
+ pub fn AcceptPadding(epoch:int64,expectedOffset:int64,raw:bytes)->bool{
+  if(!self.active||epoch!=self.epoch||expectedOffset!=self.offset||self.paddingBytes!=1||self.frames!=self.declaredFrames||
+     self.offset!=self.headerBytes as int64+self.declaredBytes||raw.Len()!=1){return false;}
+  if(raw[0]!=0){return false;}self.offset+=1;return true;
+ }
+ pub fn Finish(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch||self.frames!=self.declaredFrames||self.offset!=self.headerBytes as int64+self.declaredBytes+self.paddingBytes as int64){return false;}
+  self.active=false;self.done=true;return true;
+ }
+ pub fn Cancel(epoch:int64)->bool{
+  if(!self.active||epoch!=self.epoch){return false;}self.active=false;self.why="Cancelled";return true;
+ }
+}
+pub fn NewWavPcm24Reader(header:bytes,epoch:int64)->WavPcm24Reader{
+ const h=Wire.InspectKnownPcm24Header(header);
+ if(!h.Ok||epoch<=0){var why="Epoch";if(!h.Ok){why=h.Error;}return new WavPcm24Reader{rate:0,channels:0,align:0,headerBytes:0,declaredFrames:0,declaredBytes:0,paddingBytes:0,rf64:false,epoch:0,offset:0,frames:0,active:false,done:false,why:why};}
+ return new WavPcm24Reader{rate:h.SampleRate,channels:h.Channels,align:h.BlockAlign,headerBytes:h.DataOffset,declaredFrames:h.Frames,declaredBytes:h.DataBytes,paddingBytes:h.PaddingBytes,rf64:h.Rf64,epoch:epoch,offset:h.DataOffset as int64,frames:0,active:true,done:false,why:""};
+}

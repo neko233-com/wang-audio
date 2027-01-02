@@ -96,3 +96,45 @@ pub fn InspectKnownPcm16Header(raw:bytes)->KnownPcm16Header{
  for i in 0..n{if(expected[i]!=raw[i]){return BadKnownHeader("HeaderProfile");}}
  return new KnownPcm16Header{Ok:true,Error:"",Rf64:rf,SampleRate:rate as int32,Channels:ch as int32,BlockAlign:align as int32,DataOffset:n,DataBytes:size,Frames:frames,FileBytes:n as int64+size};
 }
+
+// Explicit known-final packed PCM24 profile. Shares the existing classic
+// and RF64 fmt/data authority; unlike PCM16 a mono payload can be odd.
+// The declared-data cap excludes the physical terminal RIFF padding byte.
+pub fn Pcm24Extent(rate:int32,channels:int32,frames:int64,rf64:bool)->int64{
+ if(!ValidRawFormat(1,channels as int64,rate as int64,24)||frames<0){return -1;}
+ const align=channels*3;if(frames>1099511627776/(align as int64)){return -1;}
+ const size=frames*(align as int64);
+ if(!rf64&&size+size%2+36>4294967295){return -1;}return size;
+}
+pub fn NewPcm24Header(rate:int32,channels:int32,frames:int64,rf64:bool)->bytes{
+ const size=Pcm24Extent(rate,channels,frames,rf64);if(size<0){return Bytes.New(0);}
+ if(!rf64){const out=Bytes.New(44);if(!WriteClassicHeader(out,rate,channels,24,1,frames)){return Bytes.New(0);}return out;}
+ const out=Bytes.New(80);
+ Binary.write_le(out,0,4,0x34364652);Binary.write_le(out,4,4,4294967295);Binary.write_le(out,8,4,0x45564157);
+ Binary.write_le(out,12,4,0x34367364);Binary.write_le(out,16,4,28);
+ Binary.write_le(out,20,8,size+size%2+72);Binary.write_le(out,28,8,size);Binary.write_le(out,36,8,frames);Binary.write_le(out,44,4,0);
+ WriteFmt(out,48,rate,channels,24,1);WriteData(out,72,4294967295);return out;
+}
+// Strict canonical RIFF44/RF6480 only: no ancillary chunks, extensible
+// fmt, unknown size or general RF64 acceptance. No payload integrity claim.
+pub class KnownPcm24Header{Ok:bool;Error:string;Rf64:bool;SampleRate:int32;Channels:int32;BlockAlign:int32;DataOffset:int32;DataBytes:int64;Frames:int64;PaddingBytes:int32;FileBytes:int64;}
+fn BadKnownPcm24Header(e:string)->KnownPcm24Header{return new KnownPcm24Header{Ok:false,Error:e,Rf64:false,SampleRate:0,Channels:0,BlockAlign:0,DataOffset:0,DataBytes:0,Frames:0,PaddingBytes:0,FileBytes:0};}
+pub fn InspectKnownPcm24Header(raw:bytes)->KnownPcm24Header{
+ const n=raw.Len();if(n!=44&&n!=80){return BadKnownPcm24Header("HeaderExtent");}
+ const rf=n==80;var at:int32=12;var size:int64=0;
+ if(rf){
+  if(Binary.read_le(raw,0,4)!=0x34364652){return BadKnownPcm24Header("HeaderProfile");}
+  if(raw[26]!=0||raw[27]!=0||raw[34]!=0||raw[35]!=0||raw[42]!=0||raw[43]!=0){return BadKnownPcm24Header("HeaderExtent");}
+  size=Binary.read_le(raw,28,4)+Binary.read_le(raw,32,2)*4294967296;at=48;
+ }else{
+  if(Binary.read_le(raw,0,4)!=0x46464952){return BadKnownPcm24Header("HeaderProfile");}
+  size=Binary.read_le(raw,40,4);
+ }
+ const ch=Binary.read_le(raw,at+10,2);const rate=Binary.read_le(raw,at+12,4);
+ if(!ValidRawFormat(1,ch,rate,24)){return BadKnownPcm24Header("HeaderProfile");}
+ const align=ch*3;if(size<0||size>1099511627776||size%align!=0){return BadKnownPcm24Header("HeaderExtent");}
+ const frames=size/align;const expected=NewPcm24Header(rate as int32,ch as int32,frames,rf);
+ if(expected.Len()!=n){return BadKnownPcm24Header("HeaderExtent");}
+ for i in 0..n{if(expected[i]!=raw[i]){return BadKnownPcm24Header("HeaderProfile");}}
+ return new KnownPcm24Header{Ok:true,Error:"",Rf64:rf,SampleRate:rate as int32,Channels:ch as int32,BlockAlign:align as int32,DataOffset:n,DataBytes:size,Frames:frames,PaddingBytes:(size%2) as int32,FileBytes:n as int64+size+size%2};
+}

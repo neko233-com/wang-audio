@@ -15,6 +15,7 @@ import "Caf.wang" as CafCodec;
 import "PcmIntegerQ31.wang" as PcmInteger;
 import "WavPcm16Writer.wang" as WavWriterCodec;
 import "WavPcm16Reader.wang" as WavReaderCodec;
+import "WavPcm24Reader.wang" as WavPcm24ReaderCodec;
 import "CaptureMixer.wang" as CaptureCodec;
 import "WavAdpcm.wang" as ImaCodec;
 import "G711.wang" as VoiceCodec;
@@ -431,6 +432,8 @@ pub fn NewWavPcm16Writer(rate:int32,channels:int32,frames:int64,rf64:bool,epoch:
 // Strict canonical known-final PCM16 RIFF44/RF6480 metadata and sequential reader.
 pub fn InspectKnownPcm16Header(raw:bytes)->WavWireCodec.KnownPcm16Header{return WavWireCodec.InspectKnownPcm16Header(raw);}
 pub fn NewWavPcm16Reader(header:bytes,epoch:int64)->WavReaderCodec.WavPcm16Reader{return WavReaderCodec.NewWavPcm16Reader(header,epoch);}
+pub fn InspectKnownPcm24Header(raw:bytes)->WavWireCodec.KnownPcm24Header{return WavWireCodec.InspectKnownPcm24Header(raw);}
+pub fn NewWavPcm24Reader(header:bytes,epoch:int64)->WavPcm24ReaderCodec.WavPcm24Reader{return WavPcm24ReaderCodec.NewWavPcm24Reader(header,epoch);}
 
 pub fn NewFlac16SequentialWriter(rate:int32,channels:int32,declaredFrames:int64,epoch:int64)->FlacCodec.Flac16SequentialWriter{return FlacCodec.NewFlac16SequentialWriter(rate,channels,declaredFrames,epoch);}
 
