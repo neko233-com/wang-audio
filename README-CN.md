@@ -381,3 +381,9 @@ v0.26 后开发：显式 `EncodeFlac24Rice(samples,rate,channels,maxOutputBytes,
 独立 Python 数值参考核对全部两相系数与 65 帧冲激输出。合成单声道 2401 输入帧得到 1600 输出帧；输入幅值 1,000,000,000，去除端点后 2 kHz 峰值 999,994,984，10 kHz 混叠峰值 117,481。精确双声道极值 DC、空输入、预算不足、17/1003/1381 帧不均匀分段与 15 帧尾部、过时代次、未支持配对控制；流式与批处理逐字节相等。上述仅为定向数值证据，不代表通用音质、实际 ASR/模型、设备或实时性能。
 
 官方 Wang 1.1.0 macOS ARM64 CWANG=0、空 PATH、单 worker，直接 PcmConvert 定向验收：严格所有权检查103函数/3模块/0诊断，Source VM/WBC/native 各3/3，共9次实际执行，零不支持/跳过，四个 stderr 为空，隔离临时目录已清理。公开 Audio.wang 转发保持不变；未测试独立安装消费者、历史全套、其他平台或真实模型推理；旧标签及工具链/锁文件保持不变。
+
+## 标准已知长度 PCM24 顺序读取（开发版）
+
+显式选择 `InspectKnownPcm24Header(raw)` / `NewWavPcm24Reader(header, epoch)`，仅支持已知最终大小的标准 RIFF44 / RF6480 有符号紧凑 PCM24，单/双声道、8–192 kHz。声明数据上限 1 TiB，仅为逻辑头；RIFF 另校验含填充的 32 位长度。`ReadPcm24(epoch, expectedOffset, raw, maxOutputBytes)` 只接收完整交错帧，输入最多 786,432 字节，输出独立有符号 Q31LE（signed24 ×256），最多 1,048,576 字节并受调用方预算约束。拒绝不推进帧数或偏移。奇数数据必须在物理末尾通过 `AcceptPadding` 显式提交一个零字节，再 `Finish`；过时代次/偏移、多余样本/填充、不完整数据均拒绝。调用方独占所有者并串行调用、显式取消。不做隐式转换、文件 I/O、写入器、设备、通用/扩展 WAV 或输出端确认；原 PCM16、全缓冲及默认 API 保持不变。
+
+实际开发源码 `f691349b5f430bbd72dc00da3beb9e115a8dc54f`，官方 Wang 1.1.0 Linux x64、`CWANG=0`，[run 53245597773](https://github.com/neko233-com/wang-audio/actions/runs/53245597773)：锁定 ByteCodec `090522f96fb8807257cd5109c7f921a60283caba` HTTPS 安装后离线解析，仅一份缓存、12 个原始文件核验、锁不变；严格所有权检查 38 模块/781 函数/101 结构体。仅对 `tests/WavPcm24Reader.test.wang` 三个小型合成用例 Source/Native 各 3/3。4 GiB/1 TiB 仅逻辑头，覆盖普通小样本极值、填充与拒绝；未测 WBC、历史全套、真实大文件、音乐/播放、设备性能、其他平台或发布新 Audio 标签。
