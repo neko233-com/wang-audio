@@ -1,0 +1,30 @@
+import "../src/Audio.wang" as Audio;
+
+// Exact 80-byte original, nonmusical synthetic PCM from the independently
+// executed FFmpeg 7.1.6-0+deb13u1 external producer. Output SHA256:
+// fa1d47e36da2bf933a64362b6066e4a3ff4f0cae510cfb753ff70e2aaafa224d.
+// FFmpeg is not a test dependency. These exact bytes also match the earlier
+// hand-built whole-buffer fixture; this case exercises incremental split reads.
+@Test fn ExternalExtensiblePcm24StereoSplit(){
+ const raw=Crypto.HexDecodeBytes("524946464800000057415645666d742028000000feff02000077010000ca08000600180016001800030000000100000000001000800000aa00389b71646174610c000000000080ffff7fffffff010000");
+ AssertEq(raw.Len(),80);
+ const header=raw.Slice(0,68);const h=Audio.InspectKnownExtensiblePcmHeader(header);
+ Assert(h.Ok);AssertEq(h.SampleRate,96000);AssertEq(h.Channels,2);AssertEq(h.ContainerBits,24);AssertEq(h.ValidBits,24);AssertEq(h.SpeakerMask,3);
+ AssertEq(h.DataOffset,68);AssertEq(h.BlockAlign,6);AssertEq(h.DataBytes,12);AssertEq(h.Frames,2);AssertEq(h.PaddingBytes,0);AssertEq(h.FileBytes,80);
+ Assert(!Audio.InspectKnownPcm24Header(header).Ok);
+ const whole=Audio.DecodeWavExtensiblePcmQ31(raw,0,2,80,16);
+ Assert(whole.Ok);AssertEq(whole.Data.Len(),16);AssertEq(Crypto.HexEncode(whole.Data),"0000008000ffff7f00ffffff00010000");
+ const r=Audio.NewWavExtensiblePcmReader(header,17);
+ Assert(r.Ready());AssertEq(r.DeclaredFrames(),2);AssertEq(r.DeclaredDataBytes(),12);AssertEq(r.SpeakerAt(0),1);AssertEq(r.SpeakerAt(1),2);AssertEq(r.NextOffset(),68);
+ const first=r.ReadQ31(17,68,raw.Slice(68,74),8);
+ Assert(first.Ok);AssertEq(first.Offset,68);AssertEq(first.FirstFrame,0);AssertEq(first.Frames,1);AssertEq(first.Data.Len(),8);
+ AssertEq(Crypto.HexEncode(first.Data),"0000008000ffff7f");AssertEq(Crypto.HexEncode(first.Data),Crypto.HexEncode(whole.Data.Slice(0,8)));
+ AssertEq(r.NextOffset(),74);AssertEq(r.AcceptedFrames(),1);Assert(!r.Finish(17));
+ const refused=r.ReadQ31(17,74,raw.Slice(74,80),7);
+ Assert(!refused.Ok);AssertEq(refused.Error,"OutputLimit");AssertEq(refused.Data.Len(),0);AssertEq(r.NextOffset(),74);AssertEq(r.AcceptedFrames(),1);
+ const last=r.ReadQ31(17,74,raw.Slice(74,80),8);
+ Assert(last.Ok);AssertEq(last.Offset,74);AssertEq(last.FirstFrame,1);AssertEq(last.Frames,1);AssertEq(last.Data.Len(),8);
+ AssertEq(Crypto.HexEncode(last.Data),"00ffffff00010000");AssertEq(Crypto.HexEncode(last.Data),Crypto.HexEncode(whole.Data.Slice(8,16)));
+ AssertEq(r.NextOffset(),80);AssertEq(r.AcceptedFrames(),2);Assert(!r.AcceptPadding(17,80,Crypto.HexDecodeBytes("00")));
+ Assert(r.Finish(17));Assert(r.Finished());Assert(!r.Ready());
+}
